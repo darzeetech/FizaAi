@@ -10,7 +10,6 @@ import {
 import QRCode from 'react-qr-code';
 import { useParams, useSearchParams } from 'react-router-dom';
 
-
 type AnyRecord = Record<string, any>;
 
 const publicTrackingRequest = async (
@@ -42,17 +41,29 @@ const publicTrackingRequest = async (
 
 const firstNumber = (...values: any[]) => {
   for (const value of values) {
-    if (value === null || value === undefined || value === '') continue;
+    if (value === null || value === undefined || value === '') {
+      continue;
+    }
     const parsed = Number(value);
-    if (Number.isFinite(parsed)) return parsed;
+
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
   }
+
   return 0;
 };
 
 const formatDate = (value?: string | null) => {
-  if (!value) return '';
+  if (!value) {
+    return '';
+  }
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
+
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
   return new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',
@@ -88,10 +99,7 @@ const formatMoney = (amount: any, currency: any) => {
 };
 
 const getItemName = (item: AnyRecord, index = 0) =>
-  item?.outfit_alias ||
-  item?.outfit_type_name ||
-  item?.outfit_type ||
-  `Item ${index + 1}`;
+  item?.outfit_alias || item?.outfit_type_name || item?.outfit_type || `Item ${index + 1}`;
 
 const getMeasurementGroups = (item: AnyRecord) =>
   item?.measurement_details?.inner_measurement_details || [];
@@ -112,20 +120,13 @@ const getOptionGroups = (item: AnyRecord): Array<[string, AnyRecord[]]> => {
 
       const rows = groups
         .map((option: AnyRecord) => {
-          const values = Array.isArray(option?.values)
-            ? option.values.filter(Boolean)
-            : [];
+          const values = Array.isArray(option?.values) ? option.values.filter(Boolean) : [];
           const imageMap =
-            option?.image_urls && typeof option.image_urls === 'object'
-              ? option.image_urls
-              : {};
+            option?.image_urls && typeof option.image_urls === 'object' ? option.image_urls : {};
           const imageEntries = values
             .map((value: string) => ({
               label: value,
-              url:
-                imageMap?.[value]?.image_url ||
-                imageMap?.[value]?.url ||
-                '',
+              url: imageMap?.[value]?.image_url || imageMap?.[value]?.url || '',
             }))
             .filter((entry: AnyRecord) => entry.url);
 
@@ -152,20 +153,15 @@ const getOptionGroups = (item: AnyRecord): Array<[string, AnyRecord[]]> => {
     return newGroups;
   }
 
-  if (
-    item?.order_item_stitch_options &&
-    typeof item.order_item_stitch_options === 'object'
-  ) {
-    return Object.entries(item.order_item_stitch_options).map(
-      ([side, rows]) => [
-        side,
-        (Array.isArray(rows) ? rows : []).map((option: AnyRecord) => ({
-          ...option,
-          id: option?.order_stitch_option_id,
-          imageEntries: [],
-        })),
-      ]
-    );
+  if (item?.order_item_stitch_options && typeof item.order_item_stitch_options === 'object') {
+    return Object.entries(item.order_item_stitch_options).map(([side, rows]) => [
+      side,
+      (Array.isArray(rows) ? rows : []).map((option: AnyRecord) => ({
+        ...option,
+        id: option?.order_stitch_option_id,
+        imageEntries: [],
+      })),
+    ]);
   }
 
   return [];
@@ -177,32 +173,28 @@ const normalizePieceKey = (value: any) =>
     .replace(/[^a-z0-9]/g, '');
 
 const getPieceSections = (item: AnyRecord) => {
-  const measurements = Array.isArray(getMeasurementGroups(item))
-    ? getMeasurementGroups(item)
-    : [];
+  const measurements = Array.isArray(getMeasurementGroups(item)) ? getMeasurementGroups(item) : [];
   const options = getOptionGroups(item);
   const newState = Array.isArray(item?.new_stitch_options_state)
     ? item.new_stitch_options_state
     : [];
 
-  const sections: AnyRecord[] = measurements.map(
-    (group: AnyRecord, index: number) => {
-      const label =
-        group?.atomic_outfit_display_name ||
-        group?.atomic_outfit_name ||
-        group?.outfit_type_heading ||
-        `Piece ${index + 1}`;
+  const sections: AnyRecord[] = measurements.map((group: AnyRecord, index: number) => {
+    const label =
+      group?.atomic_outfit_display_name ||
+      group?.atomic_outfit_name ||
+      group?.outfit_type_heading ||
+      `Piece ${index + 1}`;
 
-      return {
-        key: group?.atomic_outfit_id
-          ? `id:${group.atomic_outfit_id}`
-          : `label:${normalizePieceKey(label)}`,
-        label,
-        measurementGroup: group,
-        options: [],
-      };
-    }
-  );
+    return {
+      key: group?.atomic_outfit_id
+        ? `id:${group.atomic_outfit_id}`
+        : `label:${normalizePieceKey(label)}`,
+      label,
+      measurementGroup: group,
+      options: [],
+    };
+  });
 
   options.forEach(([label, rows], index) => {
     const state = newState[index];
@@ -210,9 +202,7 @@ const getPieceSections = (item: AnyRecord) => {
     const normalizedLabel = normalizePieceKey(label);
 
     let section = sections.find((candidate: AnyRecord) =>
-      id
-        ? candidate.key === `id:${id}`
-        : normalizePieceKey(candidate.label) === normalizedLabel
+      id ? candidate.key === `id:${id}` : normalizePieceKey(candidate.label) === normalizedLabel
     );
 
     if (!section && sections[index] && sections[index].options.length === 0) {
@@ -239,15 +229,18 @@ const getPriceRows = (item: AnyRecord) => {
   if (Array.isArray(item?.price_breakup_summary_list)) {
     return item.price_breakup_summary_list;
   }
+
   if (Array.isArray(item?.price_breakup)) {
     return item.price_breakup;
   }
+
   return [];
 };
 
 const priceRowAmount = (row: AnyRecord) => {
   const quantity = Number(row?.component_quantity);
   const safeQuantity = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+
   return firstNumber(row?.value) * safeQuantity;
 };
 
@@ -265,39 +258,40 @@ const getPriceBuckets = (item: AnyRecord) => {
     const type = String(row?.breakup_type || '').toUpperCase();
     const amount = priceRowAmount(row);
 
-    if (type === 'BASE_PRICE') buckets.base += amount;
-    else if (type === 'OPTIONS') buckets.options += amount;
-    else if (type === 'EXTRA_PRICE') buckets.extra += amount;
-    else if (type === 'DISCOUNT') buckets.discount += Math.abs(amount);
-    else if (type === 'TAX') buckets.tax += amount;
+    if (type === 'BASE_PRICE') {
+      buckets.base += amount;
+    } else if (type === 'OPTIONS') {
+      buckets.options += amount;
+    } else if (type === 'EXTRA_PRICE') {
+      buckets.extra += amount;
+    } else if (type === 'DISCOUNT') {
+      buckets.discount += Math.abs(amount);
+    } else if (type === 'TAX') {
+      buckets.tax += amount;
+    }
   });
 
   return {
     ...buckets,
-    estimatedTotal:
-      buckets.base +
-      buckets.options +
-      buckets.extra +
-      buckets.tax -
-      buckets.discount,
+    estimatedTotal: buckets.base + buckets.options + buckets.extra + buckets.tax - buckets.discount,
   };
 };
 
 const getItemTotal = (item: AnyRecord) => {
-  const explicit = [
-    item?.item_price_including_taxes,
-    item?.item_total,
-    item?.total_amount,
-  ];
+  const explicit = [item?.item_price_including_taxes, item?.item_total, item?.total_amount];
 
   for (const value of explicit) {
     if (value !== null && value !== undefined && value !== '') {
       const parsed = Number(value);
-      if (Number.isFinite(parsed)) return parsed;
+
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
     }
   }
 
   const buckets = getPriceBuckets(item);
+
   return getPriceRows(item).length > 0 ? buckets.estimatedTotal : null;
 };
 
@@ -313,19 +307,29 @@ const statusClasses = (status: any) => {
   if (normalized === 'delivered') {
     return 'bg-[#EAF8F0] text-[#2E7656]';
   }
+
   if (normalized === 'completed') {
     return 'bg-[#EAF0FF] text-[#4260B4]';
   }
-  if (normalized.includes('cutting') || normalized.includes('stitching') || normalized.includes('finishing')) {
+
+  if (
+    normalized.includes('cutting') ||
+    normalized.includes('stitching') ||
+    normalized.includes('finishing')
+  ) {
     return 'bg-[#F1EEFF] text-[#5B5FEC]';
   }
+
   return 'bg-[#F3F1F5] text-[#706875]';
 };
 
 const getUpiId = (link: any) => {
   const raw = String(link || '');
   const match = raw.match(/[?&]pa=([^&]+)/i);
-  if (!match?.[1]) return '';
+
+  if (!match?.[1]) {
+    return '';
+  }
   try {
     return decodeURIComponent(match[1]);
   } catch {
@@ -355,10 +359,12 @@ const FizaOrderTrackingPage: React.FC = () => {
     if (!invoiceOnly) {
       setInvoiceDetailItems([]);
       setLoadingInvoiceItem(false);
+
       return;
     }
 
     const invoiceSummaryItems = data?.invoice?.order_summary?.order_item_summary_list;
+
     if (!Array.isArray(invoiceSummaryItems) || invoiceSummaryItems.length === 0) {
       return;
     }
@@ -370,6 +376,7 @@ const FizaOrderTrackingPage: React.FC = () => {
     if (!needsImageFallback) {
       setInvoiceDetailItems([]);
       setLoadingInvoiceItem(false);
+
       return;
     }
 
@@ -382,11 +389,14 @@ const FizaOrderTrackingPage: React.FC = () => {
           `tracking/track/${encodeURIComponent(trackingId)}?is_invoice=false`
         );
         const raw = response?.data?.order_item_details_list;
+
         if (!cancelled) {
           setInvoiceDetailItems(Array.isArray(raw) ? raw : []);
         }
       } finally {
-        if (!cancelled) setLoadingInvoiceItem(false);
+        if (!cancelled) {
+          setLoadingInvoiceItem(false);
+        }
       }
     };
 
@@ -404,6 +414,7 @@ const FizaOrderTrackingPage: React.FC = () => {
       if (!trackingId) {
         setError('Tracking link is incomplete.');
         setLoading(false);
+
         return;
       }
 
@@ -447,15 +458,9 @@ const FizaOrderTrackingPage: React.FC = () => {
   const rawSummaryItems = summary?.order_item_summary_list;
   const summaryItems = Array.isArray(rawSummaryItems) ? rawSummaryItems : [];
 
-  const total = firstNumber(
-    summary?.total_amount_after_taxes,
-    summary?.total_order_amount
-  );
+  const total = firstNumber(summary?.total_amount_after_taxes, summary?.total_order_amount);
   const paid = firstNumber(summary?.order_advance_recieved);
-  const balance = Math.max(
-    0,
-    firstNumber(summary?.balance_due, total - paid)
-  );
+  const balance = Math.max(0, firstNumber(summary?.balance_due, total - paid));
   const currency =
     summary?.currency ||
     items?.[0]?.currency ||
@@ -475,19 +480,19 @@ const FizaOrderTrackingPage: React.FC = () => {
   const selectedInvoiceSummary = summaryItems.find(
     (item: AnyRecord) => String(item?.id) === selectedItemParam
   );
-  const pricingItem = invoiceOnly
-    ? selectedInvoiceSummary || selectedItem
-    : selectedItem;
+  const pricingItem = invoiceOnly ? selectedInvoiceSummary || selectedItem : selectedItem;
 
   const paymentLink =
-    balance > 0
-      ? invoice?.payment_link || invoice?.redirect_payment_link || ''
-      : '';
+    balance > 0 ? invoice?.payment_link || invoice?.redirect_payment_link || '' : '';
   const upiId = getUpiId(paymentLink || invoice?.redirect_payment_link);
 
   const address = useMemo(() => {
     const raw = invoice?.boutique_address;
-    if (!raw) return '';
+
+    if (!raw) {
+      return '';
+    }
+
     return [
       raw.addressLine1 || raw.address_line1,
       raw.addressLine2 || raw.address_line2,
@@ -500,9 +505,14 @@ const FizaOrderTrackingPage: React.FC = () => {
   }, [invoice?.boutique_address]);
 
   const loadInvoiceLink = async () => {
-    if (invoiceLink) return invoiceLink;
+    if (invoiceLink) {
+      return invoiceLink;
+    }
     const orderId = summary?.order_id;
-    if (!orderId) return '';
+
+    if (!orderId) {
+      return '';
+    }
 
     setLoadingInvoice(true);
     try {
@@ -520,6 +530,7 @@ const FizaOrderTrackingPage: React.FC = () => {
 
       const link = response?.status ? response?.data?.link || '' : '';
       setInvoiceLink(link);
+
       return link;
     } finally {
       setLoadingInvoice(false);
@@ -528,6 +539,7 @@ const FizaOrderTrackingPage: React.FC = () => {
 
   const handleDownload = async () => {
     const link = await loadInvoiceLink();
+
     if (link) {
       window.open(link, '_blank', 'noopener,noreferrer');
     }
@@ -545,6 +557,7 @@ const FizaOrderTrackingPage: React.FC = () => {
     if (navigator.share) {
       try {
         await navigator.share(shareData);
+
         return;
       } catch {
         // user cancelled or native share unavailable; fall through
@@ -560,7 +573,10 @@ const FizaOrderTrackingPage: React.FC = () => {
 
   const openItem = (item: AnyRecord) => {
     const id = item?.id;
-    if (!id) return;
+
+    if (!id) {
+      return;
+    }
 
     const next = new URLSearchParams(searchParams);
     next.set('item', String(id));
@@ -574,7 +590,9 @@ const FizaOrderTrackingPage: React.FC = () => {
   };
 
   const openZoom = (src: string, label: string) => {
-    if (!src) return;
+    if (!src) {
+      return;
+    }
     setZoomImage(src);
     setZoomLabel(label);
     setZoomed(false);
@@ -587,7 +605,9 @@ const FizaOrderTrackingPage: React.FC = () => {
   };
 
   const copyUpiId = async () => {
-    if (!upiId) return;
+    if (!upiId) {
+      return;
+    }
     try {
       await navigator.clipboard.writeText(upiId);
       setCopiedUpi(true);
@@ -639,7 +659,9 @@ const FizaOrderTrackingPage: React.FC = () => {
       ['Discount', buckets.discount],
     ].filter(([, value]) => firstNumber(value) > 0);
 
-    if (chips.length === 0) return null;
+    if (chips.length === 0) {
+      return null;
+    }
 
     return (
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -721,8 +743,10 @@ const FizaOrderTrackingPage: React.FC = () => {
                 {allItemsDelivered
                   ? 'All items have been delivered.'
                   : deliveredCount > 0
-                  ? `${deliveredCount} of ${items.length} items delivered · Track each item below`
-                  : `${items.length} ${items.length === 1 ? 'item' : 'items'} · Track each item below`}
+                    ? `${deliveredCount} of ${items.length} items delivered · Track each item below`
+                    : `${items.length} ${
+                        items.length === 1 ? 'item' : 'items'
+                      } · Track each item below`}
               </div>
             )}
           </div>
@@ -853,7 +877,8 @@ const FizaOrderTrackingPage: React.FC = () => {
               </div>
             ) : (
               <p className="mt-3 text-sm leading-6 text-[#817A86]">
-                A payment link is not available for this invoice. Please contact the business for payment.
+                A payment link is not available for this invoice. Please contact the business for
+                payment.
               </p>
             )}
           </section>
@@ -871,7 +896,8 @@ const FizaOrderTrackingPage: React.FC = () => {
             <div className="px-1">
               <h2 className="text-lg font-extrabold text-[#241F2A]">Items</h2>
               <p className="mt-1 text-xs font-semibold text-[#8E8793]">
-                Invoice-level totals are shown here. Open an item for measurements, options and other order details.
+                Invoice-level totals are shown here. Open an item for measurements, options and
+                other order details.
               </p>
             </div>
 
@@ -885,8 +911,7 @@ const FizaOrderTrackingPage: React.FC = () => {
                 const detailedItem = invoiceDetailItems.find(
                   (detail: AnyRecord) => String(detail?.id) === String(item?.id)
                 );
-                const image =
-                  item?.outfit_type_image_link || detailedItem?.outfit_type_image_link;
+                const image = item?.outfit_type_image_link || detailedItem?.outfit_type_image_link;
 
                 return (
                   <button
@@ -997,7 +1022,8 @@ const FizaOrderTrackingPage: React.FC = () => {
             <div className="px-1">
               <h2 className="text-lg font-extrabold text-[#241F2A]">Your items</h2>
               <p className="mt-1 text-xs font-semibold text-[#8E8793]">
-                Status is tracked per item. Tap an item for pricing, measurements, options and references.
+                Status is tracked per item. Tap an item for pricing, measurements, options and
+                references.
               </p>
             </div>
 
@@ -1038,7 +1064,9 @@ const FizaOrderTrackingPage: React.FC = () => {
                             </div>
                             <div className="mt-1 text-xs font-semibold text-[#948D99]">
                               {item?.order_type || ''}
-                              {item?.pieces ? ` · ${item.pieces} ${item.pieces === 1 ? 'piece' : 'pieces'}` : ''}
+                              {item?.pieces
+                                ? ` · ${item.pieces} ${item.pieces === 1 ? 'piece' : 'pieces'}`
+                                : ''}
                               {item?.item_quantity > 1 ? ` · Qty ${item.item_quantity}` : ''}
                             </div>
                           </div>
@@ -1114,7 +1142,8 @@ const FizaOrderTrackingPage: React.FC = () => {
             Discover more with Fiza
           </div>
           <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[#807986]">
-            Explore businesses and designs on Fiza. Sign in to bring your eligible orders from different Darzee businesses together.
+            Explore businesses and designs on Fiza. Sign in to bring your eligible orders from
+            different Darzee businesses together.
           </p>
           <a
             href="/"
@@ -1142,7 +1171,8 @@ const FizaOrderTrackingPage: React.FC = () => {
                   {getItemName(selectedItem)}
                 </div>
                 <div className="mt-0.5 text-xs font-semibold text-[#918A96]">
-                  {invoiceOnly ? 'Invoice item breakdown' : 'Item details'} · Order #{summary?.boutique_order_id || summary?.order_id || '-'}
+                  {invoiceOnly ? 'Invoice item breakdown' : 'Item details'} · Order #
+                  {summary?.boutique_order_id || summary?.order_id || '-'}
                 </div>
               </div>
               <button
@@ -1158,64 +1188,65 @@ const FizaOrderTrackingPage: React.FC = () => {
             <div className="space-y-4 p-4 pb-8">
               {!invoiceOnly && (
                 <>
-              <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-extrabold text-[#241F2A]">Item status</div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {selectedItem?.status && (
-                        <span
-                          className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${statusClasses(
-                            selectedItem.status
-                          )}`}
-                        >
-                          {selectedItem.status}
-                        </span>
-                      )}
-                      {selectedItem?.item_quantity > 1 && (
-                        <span className="rounded-full bg-[#F5F3F6] px-3 py-1.5 text-xs font-bold text-[#706875]">
-                          Qty {selectedItem.item_quantity}
-                        </span>
+                  <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-extrabold text-[#241F2A]">Item status</div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {selectedItem?.status && (
+                            <span
+                              className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${statusClasses(
+                                selectedItem.status
+                              )}`}
+                            >
+                              {selectedItem.status}
+                            </span>
+                          )}
+                          {selectedItem?.item_quantity > 1 && (
+                            <span className="rounded-full bg-[#F5F3F6] px-3 py-1.5 text-xs font-bold text-[#706875]">
+                              Qty {selectedItem.item_quantity}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {getItemTotal(selectedItem) !== null && (
+                        <div className="text-right">
+                          <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#A29AA6]">
+                            Item total
+                          </div>
+                          <div className="mt-1 text-lg font-extrabold text-[#241F2A]">
+                            {formatMoney(
+                              getItemTotal(selectedItem),
+                              selectedItem?.currency || currency
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
-                  {getItemTotal(selectedItem) !== null && (
-                    <div className="text-right">
-                      <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#A29AA6]">
-                        Item total
-                      </div>
-                      <div className="mt-1 text-lg font-extrabold text-[#241F2A]">
-                        {formatMoney(
-                          getItemTotal(selectedItem),
-                          selectedItem?.currency || currency
+
+                    {(selectedItem?.trial_date || selectedItem?.delivery_date) && (
+                      <div className="mt-4 grid grid-cols-2 gap-3">
+                        {selectedItem?.trial_date && (
+                          <div className="rounded-2xl bg-[#F8F7FB] p-3">
+                            <div className="text-[11px] font-bold text-[#9A929E]">Trial date</div>
+                            <div className="mt-1 text-sm font-extrabold text-[#322B36]">
+                              {formatDate(selectedItem.trial_date)}
+                            </div>
+                          </div>
+                        )}
+                        {selectedItem?.delivery_date && (
+                          <div className="rounded-2xl bg-[#F8F7FB] p-3">
+                            <div className="text-[11px] font-bold text-[#9A929E]">
+                              Delivery date
+                            </div>
+                            <div className="mt-1 text-sm font-extrabold text-[#322B36]">
+                              {formatDate(selectedItem.delivery_date)}
+                            </div>
+                          </div>
                         )}
                       </div>
-                    </div>
-                  )}
-                </div>
-
-                {(selectedItem?.trial_date || selectedItem?.delivery_date) && (
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    {selectedItem?.trial_date && (
-                      <div className="rounded-2xl bg-[#F8F7FB] p-3">
-                        <div className="text-[11px] font-bold text-[#9A929E]">Trial date</div>
-                        <div className="mt-1 text-sm font-extrabold text-[#322B36]">
-                          {formatDate(selectedItem.trial_date)}
-                        </div>
-                      </div>
                     )}
-                    {selectedItem?.delivery_date && (
-                      <div className="rounded-2xl bg-[#F8F7FB] p-3">
-                        <div className="text-[11px] font-bold text-[#9A929E]">Delivery date</div>
-                        <div className="mt-1 text-sm font-extrabold text-[#322B36]">
-                          {formatDate(selectedItem.delivery_date)}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-
+                  </section>
                 </>
               )}
 
@@ -1256,7 +1287,10 @@ const FizaOrderTrackingPage: React.FC = () => {
                             {isDiscount ? '-' : ''}
                             {formatMoney(
                               Math.abs(priceRowAmount(row)),
-                              row?.currency || pricingItem?.currency || selectedItem?.currency || currency
+                              row?.currency ||
+                                pricingItem?.currency ||
+                                selectedItem?.currency ||
+                                currency
                             )}
                           </div>
                         </div>
@@ -1281,217 +1315,204 @@ const FizaOrderTrackingPage: React.FC = () => {
                 <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5">
                   <div className="text-sm font-extrabold text-[#241F2A]">Piece details</div>
                   <div className="mt-3 space-y-4">
-                    {getPieceSections(selectedItem).map(
-                      (piece: AnyRecord, pieceIndex: number) => {
-                        const group = piece.measurementGroup;
-                        const rows = Array.isArray(group?.measurement_details_list)
-                          ? group.measurement_details_list
-                          : [];
-                        const groupImage = group?.outfit_image_link || '';
-                        const pieceOptions = Array.isArray(piece.options)
-                          ? piece.options
-                          : [];
+                    {getPieceSections(selectedItem).map((piece: AnyRecord, pieceIndex: number) => {
+                      const group = piece.measurementGroup;
+                      const rows = Array.isArray(group?.measurement_details_list)
+                        ? group.measurement_details_list
+                        : [];
+                      const groupImage = group?.outfit_image_link || '';
+                      const pieceOptions = Array.isArray(piece.options) ? piece.options : [];
 
-                        return (
-                          <div
-                            key={piece.key || pieceIndex}
-                            className="rounded-2xl border border-[#EEEAF1] bg-[#FBFAFC] p-3"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="text-sm font-extrabold text-[#3A333E]">
-                                {piece.label || `Piece ${pieceIndex + 1}`}
-                              </div>
-
-                              {groupImage && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openZoom(groupImage, `${piece.label} measurement reference`)
-                                  }
-                                  className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E9E4EC] bg-white"
-                                  aria-label="View measurement image"
-                                >
-                                  <img
-                                    src={groupImage}
-                                    alt=""
-                                    className="h-full w-full object-contain"
-                                  />
-                                  <span className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
-                                    <FaEye size={9} />
-                                  </span>
-                                </button>
-                              )}
+                      return (
+                        <div
+                          key={piece.key || pieceIndex}
+                          className="rounded-2xl border border-[#EEEAF1] bg-[#FBFAFC] p-3"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="text-sm font-extrabold text-[#3A333E]">
+                              {piece.label || `Piece ${pieceIndex + 1}`}
                             </div>
 
-                            {rows.length > 0 && (
-                              <div className="mt-3">
-                                <div className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8B8290]">
-                                  Measurements
-                                </div>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                                  {rows.map((row: AnyRecord, rowIndex: number) => (
-                                    <div
-                                      key={row?.name || row?.title || rowIndex}
-                                      className="flex items-center justify-between gap-2 border-b border-[#F0ECF2] py-1.5 text-xs"
-                                    >
-                                      <div className="flex min-w-0 items-center gap-2">
-                                        {row?.image_link && (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              openZoom(
-                                                row.image_link,
-                                                row?.title || row?.name || 'Measurement'
-                                              )
-                                            }
-                                            className="h-6 w-6 shrink-0 overflow-hidden rounded-md border border-[#E9E4EC] bg-white"
-                                            aria-label="View measurement image"
-                                          >
-                                            <img
-                                              src={row.image_link}
-                                              alt=""
-                                              className="h-full w-full object-contain"
-                                            />
-                                          </button>
-                                        )}
-                                        <span className="truncate font-semibold text-[#756D79]">
-                                          {row?.title || row?.name || 'Measurement'}
-                                        </span>
-                                      </div>
-                                      <span className="shrink-0 font-extrabold text-[#2F2832]">
-                                        {row?.value ?? '-'}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                            {pieceOptions.length > 0 && (
-                              <div className="mt-4 border-t border-[#ECE7EF] pt-3">
-                                <div className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8B8290]">
-                                  Options
-                                </div>
-                                <div className="space-y-3">
-                                  {pieceOptions.map(
-                                    (option: AnyRecord, optionIndex: number) => {
-                                      const images = Array.isArray(option?.imageEntries)
-                                        ? option.imageEntries
-                                        : [];
-
-                                      return (
-                                        <div
-                                          key={
-                                            option?.id ||
-                                            option?.order_stitch_option_id ||
-                                            optionIndex
-                                          }
-                                          className="rounded-xl bg-white p-3"
-                                        >
-                                          <div className="text-xs font-semibold text-[#7B7480]">
-                                            {option?.label || 'Option'}
-                                          </div>
-
-                                          {images.length > 0 ? (
-                                            <>
-                                              <div className="mt-2 grid grid-cols-2 gap-2">
-                                                {images.map(
-                                                  (image: AnyRecord, imageIndex: number) => (
-                                                    <button
-                                                      type="button"
-                                                      key={image?.label || imageIndex}
-                                                      onClick={() =>
-                                                        openZoom(
-                                                          image.url,
-                                                          `${option?.label || 'Option'} · ${image.label}`
-                                                        )
-                                                      }
-                                                      className="overflow-hidden rounded-xl border border-[#EEEAF1] bg-[#F8F7FB] text-left"
-                                                    >
-                                                      <div className="relative h-28 w-full">
-                                                        <img
-                                                          src={image.url}
-                                                          alt=""
-                                                          className="h-full w-full object-contain"
-                                                        />
-                                                        <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
-                                                          <FaEye size={9} />
-                                                        </span>
-                                                      </div>
-                                                      <div className="px-2.5 py-2 text-xs font-extrabold text-[#322B36]">
-                                                        {image.label}
-                                                      </div>
-                                                    </button>
-                                                  )
-                                                )}
-                                              </div>
-                                              <div className="mt-2 text-xs font-semibold text-[#7B7480]">
-                                                Selected:{' '}
-                                                <span className="font-extrabold text-[#322B36]">
-                                                  {option?.value}
-                                                </span>
-                                              </div>
-                                            </>
-                                          ) : (
-                                            <div className="mt-1 text-sm font-extrabold text-[#322B36]">
-                                              {option?.value}
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    }
-                                  )}
-                                </div>
-                              </div>
+                            {groupImage && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openZoom(groupImage, `${piece.label} measurement reference`)
+                                }
+                                className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E9E4EC] bg-white"
+                                aria-label="View measurement image"
+                              >
+                                <img
+                                  src={groupImage}
+                                  alt=""
+                                  className="h-full w-full object-contain"
+                                />
+                                <span className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
+                                  <FaEye size={9} />
+                                </span>
+                              </button>
                             )}
                           </div>
-                        );
-                      }
-                    )}
+
+                          {rows.length > 0 && (
+                            <div className="mt-3">
+                              <div className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8B8290]">
+                                Measurements
+                              </div>
+                              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                                {rows.map((row: AnyRecord, rowIndex: number) => (
+                                  <div
+                                    key={row?.name || row?.title || rowIndex}
+                                    className="flex items-center justify-between gap-2 border-b border-[#F0ECF2] py-1.5 text-xs"
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      {row?.image_link && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openZoom(
+                                              row.image_link,
+                                              row?.title || row?.name || 'Measurement'
+                                            )
+                                          }
+                                          className="h-6 w-6 shrink-0 overflow-hidden rounded-md border border-[#E9E4EC] bg-white"
+                                          aria-label="View measurement image"
+                                        >
+                                          <img
+                                            src={row.image_link}
+                                            alt=""
+                                            className="h-full w-full object-contain"
+                                          />
+                                        </button>
+                                      )}
+                                      <span className="truncate font-semibold text-[#756D79]">
+                                        {row?.title || row?.name || 'Measurement'}
+                                      </span>
+                                    </div>
+                                    <span className="shrink-0 font-extrabold text-[#2F2832]">
+                                      {row?.value ?? '-'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {pieceOptions.length > 0 && (
+                            <div className="mt-4 border-t border-[#ECE7EF] pt-3">
+                              <div className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8B8290]">
+                                Options
+                              </div>
+                              <div className="space-y-3">
+                                {pieceOptions.map((option: AnyRecord, optionIndex: number) => {
+                                  const images = Array.isArray(option?.imageEntries)
+                                    ? option.imageEntries
+                                    : [];
+
+                                  return (
+                                    <div
+                                      key={
+                                        option?.id || option?.order_stitch_option_id || optionIndex
+                                      }
+                                      className="rounded-xl bg-white p-3"
+                                    >
+                                      <div className="text-xs font-semibold text-[#7B7480]">
+                                        {option?.label || 'Option'}
+                                      </div>
+
+                                      {images.length > 0 ? (
+                                        <>
+                                          <div className="mt-2 grid grid-cols-2 gap-2">
+                                            {images.map((image: AnyRecord, imageIndex: number) => (
+                                              <button
+                                                type="button"
+                                                key={image?.label || imageIndex}
+                                                onClick={() =>
+                                                  openZoom(
+                                                    image.url,
+                                                    `${option?.label || 'Option'} · ${image.label}`
+                                                  )
+                                                }
+                                                className="overflow-hidden rounded-xl border border-[#EEEAF1] bg-[#F8F7FB] text-left"
+                                              >
+                                                <div className="relative h-28 w-full">
+                                                  <img
+                                                    src={image.url}
+                                                    alt=""
+                                                    className="h-full w-full object-contain"
+                                                  />
+                                                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
+                                                    <FaEye size={9} />
+                                                  </span>
+                                                </div>
+                                                <div className="px-2.5 py-2 text-xs font-extrabold text-[#322B36]">
+                                                  {image.label}
+                                                </div>
+                                              </button>
+                                            ))}
+                                          </div>
+                                          <div className="mt-2 text-xs font-semibold text-[#7B7480]">
+                                            Selected:{' '}
+                                            <span className="font-extrabold text-[#322B36]">
+                                              {option?.value}
+                                            </span>
+                                          </div>
+                                        </>
+                                      ) : (
+                                        <div className="mt-1 text-sm font-extrabold text-[#322B36]">
+                                          {option?.value}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
               )}
 
-              {!invoiceOnly &&
-                selectedItem?.measurement_details?.measurement_image_link && (
-                  <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5">
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-sm font-extrabold text-[#241F2A]">
-                          Measurement reference
-                        </div>
-                        <div className="mt-1 text-xs font-semibold text-[#8E8793]">
-                          Tap the image to view larger
-                        </div>
+              {!invoiceOnly && selectedItem?.measurement_details?.measurement_image_link && (
+                <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-extrabold text-[#241F2A]">
+                        Measurement reference
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openZoom(
-                            selectedItem.measurement_details.measurement_image_link,
-                            'Measurement reference'
-                          )
-                        }
-                        className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB]"
-                      >
-                        <img
-                          src={selectedItem.measurement_details.measurement_image_link}
-                          alt=""
-                          className="h-full w-full object-contain"
-                        />
-                        <span className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
-                          <FaEye size={9} />
-                        </span>
-                      </button>
+                      <div className="mt-1 text-xs font-semibold text-[#8E8793]">
+                        Tap the image to view larger
+                      </div>
                     </div>
-                  </section>
-                )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openZoom(
+                          selectedItem.measurement_details.measurement_image_link,
+                          'Measurement reference'
+                        )
+                      }
+                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB]"
+                    >
+                      <img
+                        src={selectedItem.measurement_details.measurement_image_link}
+                        alt=""
+                        className="h-full w-full object-contain"
+                      />
+                      <span className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
+                        <FaEye size={9} />
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              )}
 
               {!invoiceOnly && selectedItem?.special_instructions && (
                 <section className="rounded-3xl border border-[#EFE5C6] bg-[#FFF9EE] p-5">
-                  <div className="text-sm font-extrabold text-[#6F603F]">
-                    Special instructions
-                  </div>
+                  <div className="text-sm font-extrabold text-[#6F603F]">Special instructions</div>
                   <div className="mt-2 text-sm leading-6 text-[#4E4636]">
                     {selectedItem.special_instructions}
                   </div>
@@ -1509,6 +1530,7 @@ const FizaOrderTrackingPage: React.FC = () => {
                       {selectedItem.cloth_image_file_details.map(
                         (file: AnyRecord, imageIndex: number) => {
                           const src = file?.short_lived_url || file?.url;
+
                           return src ? (
                             <button
                               type="button"
@@ -1516,11 +1538,7 @@ const FizaOrderTrackingPage: React.FC = () => {
                               onClick={() => openZoom(src, 'Cloth / reference image')}
                               className="relative aspect-square w-full overflow-hidden rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB]"
                             >
-                              <img
-                                src={src}
-                                alt=""
-                                className="h-full w-full object-cover"
-                              />
+                              <img src={src} alt="" className="h-full w-full object-cover" />
                               <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-white/90 text-[#5F3055] shadow">
                                 <FaEye size={9} />
                               </span>
@@ -1531,7 +1549,6 @@ const FizaOrderTrackingPage: React.FC = () => {
                     </div>
                   </section>
                 )}
-
             </div>
           </section>
         </div>
@@ -1547,9 +1564,7 @@ const FizaOrderTrackingPage: React.FC = () => {
           />
           <div className="relative z-10 flex h-full flex-col">
             <div className="flex items-center justify-between gap-3 px-4 py-4 text-white">
-              <div className="min-w-0 truncate text-sm font-extrabold">
-                {zoomLabel || 'Image'}
-              </div>
+              <div className="min-w-0 truncate text-sm font-extrabold">{zoomLabel || 'Image'}</div>
               <button
                 type="button"
                 onClick={closeZoom}

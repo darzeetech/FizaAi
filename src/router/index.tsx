@@ -18,6 +18,7 @@
 // import Invoice from '../pages/Invoice';
 // import Imagegenerate from '../pages/Imagegenerate';
 // import FizaAI from '../pages/Fizaai/aifiza';
+import FizaOrderTrackingPage from '../pages/Fizaai/FizaOrderTrackingPage';
 
 // const allRoutes = [
 //   {
@@ -169,6 +170,10 @@ const allRoutes = [
       // },
 
       { path: '', element: <PublicWrapper Content={FizaAI} showHeader={false} /> },
+      {
+        path: 'order_tracking/:trackingId',
+        element: <FizaOrderTrackingPage />,
+      },
       {
         path: '/:idd/:id',
         element: <PublicWrapper Content={ShareFizaai} showHeader={false} />,

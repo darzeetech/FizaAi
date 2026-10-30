@@ -16,3 +16,6 @@ Focused Jest coverage added for purchase vs reference mode and variant requireme
 
 ## Scoped formatting and build verification
 The legacy full repository CI build reports existing unrelated Prettier/ESLint warnings. This feature runs scoped Prettier on only its changed approval and Business Studio files, followed by TypeScript, focused approval tests and a no-deploy stage build. It does not disable security/payment tests, and global CI remains separately reported. GitHub Actions logs are the developer validation report; no frontend token or customer data logging is added.
+
+## Sent proposal product breakdown and acceptance safety
+The customer approval details display service/Options and PURCHASE products separately, including charged unit price × quantity. Design references and customer-supplied fabrics show Not charged. Before acceptance, the reviewed quote contract rejects inconsistencies between product line prices, materialsSubtotal, serviceSubtotal and the signed quote's subtotal. No schema change; staging verification of revised customer acceptance remains required.

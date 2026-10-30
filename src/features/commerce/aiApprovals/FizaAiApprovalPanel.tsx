@@ -803,7 +803,13 @@ export default function FizaAiApprovalPanel({
                     )}
                     {(
                       [
-                        ['Service subtotal', quote.subtotal],
+                        [
+                          'Service and Options',
+                          quote.serviceSubtotal != null ? quote.serviceSubtotal : quote.subtotal,
+                        ],
+                        ...(quote.materialsSubtotal != null && quote.materialsSubtotal > 0
+                          ? ([['Purchased products', quote.materialsSubtotal]] as Array<[string, number]>)
+                          : []),
                         ['Tax', quote.tax],
                         ['Delivery', quote.delivery],
                         ['Discount', -quote.discount],
@@ -868,12 +874,19 @@ export default function FizaAiApprovalPanel({
                       <div>
                         <h5 className="mb-1 text-xs font-bold">Approved materials</h5>
                         {quote.materials.map((m, i) => (
-                          <p key={i} className="text-xs text-[#766879]">
-                            {m.mode === 'CUSTOMER_SUPPLIED'
-                              ? 'Customer-supplied material'
-                              : m.productName}
-                            {m.variantName ? ' · ' + m.variantName : ''} · Qty {m.quantity || 1}
-                          </p>
+                          <div key={i} className="flex justify-between gap-3 text-xs text-[#766879]">
+                            <span>
+                              {m.mode === 'CUSTOMER_SUPPLIED'
+                                ? 'Customer-supplied material'
+                                : m.productName || 'Merchant fabric'}
+                              {m.variantName ? ' · ' + m.variantName : ''} · Qty {m.quantity || 1}
+                            </span>
+                            <strong>
+                              {m.mode === 'PURCHASE' && m.unitPrice != null
+                                ? money(m.unitPrice * (m.quantity || 1), quote.currency)
+                                : 'Not charged'}
+                            </strong>
+                          </div>
                         ))}
                       </div>
                     )}

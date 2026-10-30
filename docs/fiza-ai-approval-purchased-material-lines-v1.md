@@ -25,3 +25,6 @@ Fiza's approval submission now includes a customer-selected pickup/delivery pref
 
 ## Canonical Option ID handoff
 `BusinessAIStudio.configurationOptionHints` includes numeric public merchant piece/Option IDs and actual value reference IDs only when the public catalog provided all stable identifiers. These are optional and carry no price; unsupported text/counter values still use the existing label-only matching. `approvalSubmission` enforces max 40 unique selection keys, bounded refs, and corresponding customer Option labels. Backend PR #501 snapshots the untrusted hints. Darzee Web PR #80 validates each hint against the current merchant configuration; stale/missing hints never silently select or price a value. No DB schema change, no new sensitive logging. Added focused serialization/validation tests; CI and stage verification pending.
+
+## Latest canonical Option regression coverage
+Customer-side tests now reject repeated Option selection keys and nonpositive merchant piece/Option IDs. The last non-format Fiza commit passed isolated approval/checkout checks; the latest formatting-only commit has `action_required` workflows with no completed checks. These added tests request a fresh validation cycle. No database schema impact, no customer-data logs, no production deploy.

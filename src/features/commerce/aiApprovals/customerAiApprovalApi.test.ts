@@ -107,6 +107,24 @@ describe('Fiza customer AI approval contract and safety', () => {
     );
   });
 
+  it('rejects duplicate submitted Option keys and invalid canonical IDs', () => {
+    const hint = {
+      selectionKey: 'Selection 1',
+      pieceId: 13,
+      optionId: 21,
+      valueRefs: ['value-ref-17'],
+    };
+    expect(() =>
+      approvalSubmission({ ...draft, optionHints: [hint, hint] })
+    ).toThrow(/Option identity/i);
+    expect(() =>
+      approvalSubmission({ ...draft, optionHints: [{ ...hint, pieceId: 0 }] })
+    ).toThrow(/Option identity/i);
+    expect(() =>
+      approvalSubmission({ ...draft, optionHints: [{ ...hint, optionId: -1 }] })
+    ).toThrow(/Option identity/i);
+  });
+
   it('preserves request-level pickup/delivery preference without trusting a shipping price', () => {
     expect(
       approvalSubmission({ ...draft, fulfillmentPreference: 'PICKUP' }).fulfillmentPreference

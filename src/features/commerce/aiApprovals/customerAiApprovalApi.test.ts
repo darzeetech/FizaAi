@@ -190,6 +190,23 @@ describe('Fiza customer AI approval contract and safety', () => {
     expect(reviewedMerchantQuote({ ...quote, approvedProposalJson: '{"total":99}' })).toBeNull();
   });
 
+  it('rejects changed merchant delivery terms and inconsistent customer charges', () => {
+    const itemized = {
+      sourceServiceId: 123, subtotal: 12500, tax: 0, discount: 0,
+      delivery: 149.25, total: 12649.25, requiredAdvance: 0, currency: 'INR',
+      fulfillmentType: 'DELIVERY', deliveryAddressId: 111,
+      destinationPincode: '110001', deliveryPayer: 'CUSTOMER',
+      deliveryMethod: 'SHIPROCKET', deliveryWeightKg: 2, courierRate: 149.25,
+    };
+    const accepted = { ...quote, approvedTotal: 12649.25,
+      approvedProposalJson: JSON.stringify(itemized) };
+    expect(reviewedMerchantQuote(accepted)?.deliveryAddressId).toBe(111);
+    expect(reviewedMerchantQuote({ ...accepted, approvedProposalJson:
+      JSON.stringify({ ...itemized, delivery: 0, total: 12500 }) })).toBeNull();
+    expect(reviewedMerchantQuote({ ...accepted, approvedProposalJson:
+      JSON.stringify({ ...itemized, destinationPincode: 'garbage' }) })).toBeNull();
+  });
+
   it('validates approved product lines before customer acceptance', () => {
     const itemized = {
       sourceServiceId: 123,

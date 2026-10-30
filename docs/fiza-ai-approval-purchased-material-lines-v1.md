@@ -28,3 +28,6 @@ Fiza's approval submission now includes a customer-selected pickup/delivery pref
 
 ## Latest canonical Option regression coverage
 Customer-side tests now reject repeated Option selection keys and nonpositive merchant piece/Option IDs. The last non-format Fiza commit passed isolated approval/checkout checks; the latest formatting-only commit has `action_required` workflows with no completed checks. These added tests request a fresh validation cycle. No database schema impact, no customer-data logs, no production deploy.
+
+## Locked delivery in Fiza checkout
+`reviewedMerchantQuote` validates the approved merchant's saved address ID, destination pincode, payer and courier rate against the signed total. When the merchant has quoted DELIVERY, `FizaAiApprovalPanel.fulfilmentRequest` uses that address for both zero-advance and paid-advance flows and no longer offers another saved address or Pickup. An address deleted after approval triggers a fresh-proposal error. The backend separately verifies ownership, rate and unchanged destination PIN at checkout (PR #502). Added quote-tampering tests. No schema changes or sensitive logs. Both frontend CI and authenticated staging checkout remain pending.

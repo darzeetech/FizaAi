@@ -106,6 +106,13 @@ export type MerchantApprovedQuote = {
   }>;
   options?: Record<string, string>;
   fulfillmentAssumption?: 'PICKUP_ONLY';
+  fulfillmentType?: 'DELIVERY';
+  deliveryAddressId?: number;
+  destinationPincode?: string;
+  deliveryPayer?: 'CUSTOMER' | 'BUSINESS';
+  deliveryMethod?: 'SHIPROCKET';
+  deliveryWeightKg?: number;
+  courierRate?: number;
   revisionHistory?: Array<{
     revision: number;
     sha256: string;
@@ -274,6 +281,24 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
     }, 0);
     if (!Number.isFinite(purchaseTotal) || Math.abs(purchaseTotal - q.materialsSubtotal) > 0.001)
       return null;
+  }
+  // docs/fiza-ai-approval-purchased-material-lines-v1.md:
+  // Treat the approved delivery address, payer, method and charge as immutable.
+  if (q.fulfillmentType != null) {
+    if (q.fulfillmentType !== 'DELIVERY' ||
+        !id(q.deliveryAddressId) ||
+        typeof q.destinationPincode !== 'string' ||
+        !/^[0-9]{6}$/.test(q.destinationPincode) ||
+        q.deliveryMethod !== 'SHIPROCKET' ||
+        !['CUSTOMER', 'BUSINESS'].includes(q.deliveryPayer) ||
+        typeof q.deliveryWeightKg !== 'number' ||
+        !Number.isFinite(q.deliveryWeightKg) || q.deliveryWeightKg <= 0 ||
+        typeof q.courierRate !== 'number' ||
+        !Number.isFinite(q.courierRate) || q.courierRate < 0 ||
+        Math.abs(q.delivery -
+          (q.deliveryPayer === 'CUSTOMER' ? q.courierRate : 0)) > 0.001) {
+      return null;
+    }
   }
   return q as MerchantApprovedQuote;
 }

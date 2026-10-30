@@ -276,6 +276,11 @@ export default function FizaAiApprovalPanel({
   useEffect(() => {
     if (!selected) return;
     const original = originalApprovalDesign(selected);
+    if (quote?.fulfillmentType === 'DELIVERY' && verifiedPositive(quote.deliveryAddressId)) {
+      setFulfilment('delivery');
+      setAddressId(Number(quote.deliveryAddressId));
+      return;
+    }
     if (quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
       setFulfilment('pickup');
       return;
@@ -287,13 +292,27 @@ export default function FizaAiApprovalPanel({
     } else {
       setFulfilment('pickup');
     }
-  }, [selected?.id, selected?.originalDesignJson, quote?.fulfillmentAssumption]);
+  }, [selected?.id, selected?.originalDesignJson, quote?.fulfillmentAssumption,
+    quote?.fulfillmentType, quote?.deliveryAddressId]);
   const submittedPrice = selected ? submittedCustomerQuote(selected) : null;
   const accepted = Boolean(
     selected?.customerAcceptedAt &&
       selected?.acceptedProposalRevision === selected?.proposalRevision
   );
   const fulfilmentRequest = (): ApprovalFulfilment => {
+    if (quote?.fulfillmentType === 'DELIVERY') {
+      if (!verifiedPositive(quote.deliveryAddressId)) {
+        throw new Error('The approved merchant delivery address is unavailable.');
+      }
+      if (!addresses.some((a) => a.id === quote.deliveryAddressId)) {
+        throw new Error('Saved address changed or was deleted. Ask the merchant for a revised quote.');
+      }
+      return {
+        fulfilmentType: 'delivery',
+        deliveryAddressId: quote.deliveryAddressId,
+        measurementRevisionId: null,
+      };
+    }
     if (fulfilment === 'delivery' && quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
       throw new Error(
         'This fixed-price proposal is for pickup only. Ask the business for a separate delivery quote.'
@@ -1064,7 +1083,9 @@ export default function FizaAiApprovalPanel({
                           Proposal accepted · Set fulfilment
                         </p>
                         <div className="grid grid-cols-2 gap-2">
-                          {(quote.fulfillmentAssumption === 'PICKUP_ONLY'
+                          {(quote.fulfillmentType === 'DELIVERY'
+                            ? (['delivery'] as const)
+                            : quote.fulfillmentAssumption === 'PICKUP_ONLY'
                             ? (['pickup'] as const)
                             : (['pickup', 'delivery'] as const)
                           ).map((item) => (
@@ -1092,8 +1113,9 @@ export default function FizaAiApprovalPanel({
                           <label className="block text-xs font-bold">
                             Saved delivery address
                             <select
-                              disabled={busy || !!paymentReview}
-                              value={addressId || ''}
+                              disabled={busy || !!paymentReview || quote.fulfillmentType === 'DELIVERY'}
+                              value={quote.fulfillmentType === 'DELIVERY'
+                                ? quote.deliveryAddressId || '' : addressId || ''}
                               onChange={(e) => setAddressId(Number(e.target.value) || null)}
                               className="mt-2 w-full rounded-xl border p-3 text-sm"
                             >
@@ -1106,7 +1128,9 @@ export default function FizaAiApprovalPanel({
                               ))}
                             </select>
                             <p className="mt-2 font-normal text-[#837588]">
-                              Add a new address in regular Fiza checkout before using this screen.
+                              {quote.fulfillmentType === 'DELIVERY'
+                                ? 'This saved address is part of the locked merchant quotation. Changes require a new proposal.'
+                                : 'Add a new address in regular Fiza checkout before using this screen.'}
                             </p>
                           </label>
                         )}

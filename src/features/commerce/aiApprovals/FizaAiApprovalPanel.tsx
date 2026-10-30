@@ -272,6 +272,22 @@ export default function FizaAiApprovalPanel({
 
   const quote = selected ? reviewedMerchantQuote(selected) : null;
   const source = selected ? originalApprovalDesign(selected) : null;
+
+  useEffect(() => {
+    if (!selected) return;
+    const original = originalApprovalDesign(selected);
+    if (quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
+      setFulfilment('pickup');
+      return;
+    }
+    if (original?.fulfillmentPreference === 'DELIVERY') {
+      setFulfilment('delivery');
+      const preferredAddress = verifiedPositive(original.preferredDeliveryAddressId);
+      if (preferredAddress) setAddressId(preferredAddress);
+    } else {
+      setFulfilment('pickup');
+    }
+  }, [selected?.id, selected?.originalDesignJson, quote?.fulfillmentAssumption]);
   const submittedPrice = selected ? submittedCustomerQuote(selected) : null;
   const accepted = Boolean(
     selected?.customerAcceptedAt &&
@@ -621,6 +637,14 @@ export default function FizaAiApprovalPanel({
             >
               This saved design already has Request #{existingDraftRequest.id}. Review its status
               below instead of submitting again.
+            </p>
+          )}
+          {selected && source?.fulfillmentPreference && (
+            <p role="note" className="rounded-xl border border-[#E4D9E6] bg-white p-3 text-xs text-[#6F5B70]">
+              Requested fulfillment: {source.fulfillmentPreference === 'DELIVERY' ? 'Delivery' : 'Pickup'}.
+              {source.fulfillmentPreference === 'DELIVERY'
+                ? ' The merchant must confirm any shipping cost before you accept the quote.'
+                : ' No delivery charge is expected for pickup.'}
             </p>
           )}
           {canRequest && (

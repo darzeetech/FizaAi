@@ -114,12 +114,12 @@ describe('Fiza customer AI approval contract and safety', () => {
       optionId: 21,
       valueRefs: ['value-ref-17'],
     };
-    expect(() =>
-      approvalSubmission({ ...draft, optionHints: [hint, hint] })
-    ).toThrow(/Option identity/i);
-    expect(() =>
-      approvalSubmission({ ...draft, optionHints: [{ ...hint, pieceId: 0 }] })
-    ).toThrow(/Option identity/i);
+    expect(() => approvalSubmission({ ...draft, optionHints: [hint, hint] })).toThrow(
+      /Option identity/i
+    );
+    expect(() => approvalSubmission({ ...draft, optionHints: [{ ...hint, pieceId: 0 }] })).toThrow(
+      /Option identity/i
+    );
     expect(() =>
       approvalSubmission({ ...draft, optionHints: [{ ...hint, optionId: -1 }] })
     ).toThrow(/Option identity/i);

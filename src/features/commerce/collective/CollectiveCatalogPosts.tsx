@@ -1,0 +1,691 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FaStore, FaSyncAlt } from 'react-icons/fa';
+import PublicCommerceReviews from '../reviews/PublicCommerceReviews';
+import CollectivePostFooter, { CollectivePostSocialActions } from './CollectivePostFooter';
+import CollectiveCommentsSheet from './CollectiveCommentsSheet';
+import {
+  collectiveCatalogMediaHeight,
+  collectiveFeedCardWidth,
+  collectiveUnavailableMediaHeight,
+} from './collectiveFeedSizing';
+import like from '../../../assets/icons/lked.png';
+import notlike from '../../../assets/icons/not-liked.png';
+import favorite from '../../../assets/icons/favoritselected.png';
+import notfavorite from '../../../assets/icons/favorite.png';
+import what from '../../../assets/icons/whatt.png';
+import { api } from '../../../utils/apiRequest';
+import { commerceApiPaths } from '../api/paths';
+import { getPublicCommerce } from '../api/publicCommerceRead';
+import { resolveCommerceBusiness, type CommerceBusinessResolution } from '../business/resolveCommerceBusiness';
+import { normalizeCommerceCatalogResponse } from '../catalog/normalizeCatalogResponse';
+import { normalizeCustomerCommerceDetail } from '../item/normalizeCustomerCommerceDetail';
+import { catalogPriceLabel } from '../pricing/catalogPrice';
+
+
+const CommerceItemSheet = React.lazy(() => import('../item/FizaCommerceItemSheet'));
+import type { CollectiveFeedSort } from '../../fiza-data/collectiveFeedUtils';
+import { canAutoPageCollective } from '../../fiza-data/collectiveAutoPaging';
+type Kind = 'product' | 'service';
+type CatalogItem = Record<string, any> & { type: Kind };
+
+export type PublishedCatalogPost = {
+  id: number;
+  catalogItemId: number;
+  catalogItemType: Kind;
+  username: string;
+  name: string;
+  images: string[];
+  currency: string | null;
+  basePrice: number;
+  likeCount: number;
+  favCount: number;
+  likeByCurrentUser: boolean;
+  addedToFav: boolean;
+  commentsCount?: number;
+  createdAt?: string;
+  merchantName?: string;
+  merchantLogoUrl?: string;
+};
+
+type Props = {
+  /** Backend-published Collective catalog posts, with stable feed IDs. */
+  posts: PublishedCatalogPost[];
+  /** Limit For You to selected posts; Shop loads its own full catalog feed. */
+  browseAll?: boolean;
+  feedSort?: CollectiveFeedSort;
+  scrollRootRef?: React.RefObject<HTMLDivElement>;
+  /**
+   * Preview ONLY: explicit staging business user selected via URL.
+   * Fetches public catalog, never merchant-authenticated data.
+   */
+  previewUsername?: string;
+  onOpenBusiness?: (username: string) => void;
+};
+
+type ResolvedProfile = { info: CommerceBusinessResolution; name: string; logoUrl: string };
+
+function itemName(item: any) {
+  return String(item?.display_name || item?.displayName || item?.name || 'Catalog item');
+}
+function cover(item: any): string {
+  const url = item?.image_url || item?.imageUrl || item?.cover_image_url ||
+    item?.icon_url || item?.iconUrl || item?.image_urls?.[0] || item?.images?.[0] || '';
+  if (typeof url === 'string') return url.trim();
+  return '';
+}
+function displayImages(item: any): string[] {
+  const urls = [cover(item), ...(Array.isArray(item?.image_urls) ? item.image_urls : []),
+    ...(Array.isArray(item?.images) ? item.images : [])];
+  return Array.from(new Set(urls.filter((v): v is string => typeof v === 'string' && Boolean(v.trim()))));
+}
+
+const apiBase = () => String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
+
+async function readPublicProfile(username: string): Promise<ResolvedProfile> {
+  const base = apiBase();
+  if (!base) throw new Error('Darzee staging API is not configured');
+  // Use the same known working public profile API as Lookbook. Direct fetch
+  // against a guessed base path can drop the API prefix and hide currency.
+  const json = await api.getRequest(
+    `portfolio/fetch-by-username?username=${encodeURIComponent(username)}`
+  );
+  if (!json?.status) throw new Error(json?.message || 'Unable to resolve the merchant profile');
+  const data = json?.data || json;
+  const info = resolveCommerceBusiness(data, username);
+  const picture = String(data?.base_info?.profile_picture_url || '').trim();
+  return {
+    info,
+    name: String(data?.base_info?.tailor_name || data?.base_info?.business_name ||
+      data?.tailor_name || username),
+    logoUrl: /^https:\/\//i.test(picture) ? picture : '',
+  };
+}
+
+export function previewCollectiveMerchantFromUrl(): string {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  const value = String(params.get('collectiveShopPreview') || '').trim();
+  // Never form an uncontrolled cross-origin URL or make arbitrary auth calls.
+  return /^[a-zA-Z0-9_-]{1,60}$/.test(value) ? value : '';
+}
+
+export default function CollectiveCatalogPosts({
+  posts, browseAll = true, feedSort = 'latest', scrollRootRef, onOpenBusiness,
+}: Props) {
+  // Customer-facing Collective shows published catalog posts only. Retain
+  // unused preview helpers temporarily for test history, but never load or
+  // inject the old localhost sample-merchant feed into the live experience.
+  const isLocalPreview = false;
+  const [previewUsername, setPreviewUsername] = useState('');
+  const [previewInput, setPreviewInput] = useState('');
+  const [publishedUnavailable, setPublishedUnavailable] = useState(false);
+  const [preview, setPreview] = useState<CatalogItem[]>([]);
+  const [published, setPublished] = useState<PublishedCatalogPost[]>([]);
+  const [publishedPage, setPublishedPage] = useState(0);
+  const [publishedMore, setPublishedMore] = useState(false);
+  const [publishedLoading, setPublishedLoading] = useState(false);
+  const publishedPagingRef = useRef(false);
+  const publishedSentinelRef = useRef<HTMLDivElement | null>(null);
+  const lastShopAutoRef = useRef<{page: number; visibleCount: number} | null>(null);
+  const [selectedPostKey, setSelectedPostKey] = useState<string | null>(null);
+  const [commentsPostId, setCommentsPostId] = useState<number | null>(null);
+  const [expandedItem, setExpandedItem] = useState(false);
+  // Reject stale product detail responses after closing or tapping another post.
+  const activeOpenRequest = useRef(0);
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [profiles, setProfiles] = useState<Record<string, ResolvedProfile>>({});
+  const [itemToOpen, setItemToOpen] = useState<{ item: any; profile: ResolvedProfile } | null>(null);
+  const [opening, setOpening] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [engagement, setEngagement] = useState<Record<number, {liked: boolean; saved: boolean; likes: number; saves: number}>>({});
+
+  const loadPublished = useCallback(async (nextPage: number, append: boolean) => {
+    const base = apiBase();
+    if (!base || publishedPagingRef.current) return;
+    publishedPagingRef.current = true;
+    setPublishedLoading(true);
+    setError('');
+    try {
+      // Ranking comes from the backend BEFORE paging; do not sort only loaded rows.
+      const res = await fetch(
+        `${base}/fiza/collective/catalog_feed?pageNo=${nextPage}&pageSize=${browseAll ? 24 : 2}&sortBy=${feedSort}`,
+        { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } }
+      );
+      if (res.status === 404) {
+        // Catalog-post publication backend is a separate staging draft PR.
+        // Missing route is expected; local preview still uses public catalog.
+        setPublishedUnavailable(true);
+        setPublishedMore(false);
+        return;
+      }
+      if (!res.ok) throw new Error(`Catalog feed unavailable: ${res.status}`);
+      setPublishedUnavailable(false);
+      const body = await res.json();
+      const content = body?.content || body?.data?.content || [];
+      const items: PublishedCatalogPost[] = (Array.isArray(content) ? content : [])
+        .filter((item: any) => Number(item?.catalogItemId) > 0 &&
+          Boolean(item?.portfolioUserName) &&
+          ['CATALOG_PRODUCT','CATALOG_SERVICE'].includes(item?.postKind))
+        .map((item: any) => ({
+          id: Number(item.id),
+          catalogItemId: Number(item.catalogItemId),
+          catalogItemType: item.postKind === 'CATALOG_SERVICE' ? 'service' as const : 'product' as const,
+          username: String(item.portfolioUserName),
+          name: String(item.catalogName || item?.dressInfo?.selectedOutfit || 'Darzee item'),
+          images: Array.isArray(item.images) ? item.images : [],
+          currency: item.catalogCurrency || null,
+          basePrice: Number(item.catalogPrice || 0),
+          likeCount: Number(item.likeCount || 0),
+          favCount: Number(item.favCount || 0),
+          likeByCurrentUser: Boolean(item.likeByCurrentUser),
+          addedToFav: Boolean(item.addedToFav),
+          commentsCount: Number.isSafeInteger(item.commentsCount) &&
+            item.commentsCount >= 0 ? item.commentsCount : undefined,
+          createdAt: item.createdAt,
+          merchantName: item.userInfo?.fullName || item.portfolioUserName,
+        }));
+      setPublished(current => {
+        const map = new Map<number, PublishedCatalogPost>(
+          (append ? current : []).map(item => [item.id, item] as const)
+        );
+        items.forEach(item => map.set(item.id, item));
+        return Array.from(map.values());
+      });
+      setPublishedPage(nextPage);
+      setPublishedMore(!Boolean(body?.isLastPage ?? body?.data?.isLastPage ?? true));
+    } catch (error: any) {
+      // The endpoint is still on a draft backend branch. Do not fabricate
+      // published IDs or fake social counts while awaiting staging deploy.
+      if (browseAll) setError(error?.message || 'Could not load Collective Shop.');
+    } finally {
+      publishedPagingRef.current = false;
+      setPublishedLoading(false);
+    }
+  }, [browseAll, feedSort]);
+
+  // All gets a small real catalog slice; Shop owns the full independently paged feed.
+  useEffect(() => { void loadPublished(0, false); }, [loadPublished]);
+
+  const refreshPreview = useCallback(async (nextPage: number, append: boolean) => {
+    if (!previewUsername) return;
+    setLoading(true);
+    setError('');
+    try {
+      const catalog = await getPublicCommerce(
+        commerceApiPaths.customerCatalog(previewUsername, nextPage, 24)
+      );
+      // Catalog can still be previewed if the public portfolio API is
+      // temporarily unavailable. Never infer a merchant's customer-safe flag.
+      const profile: ResolvedProfile = await readPublicProfile(previewUsername).catch(() => ({
+        info: resolveCommerceBusiness(null, previewUsername),
+        name: previewUsername,
+        logoUrl: '',
+      }));
+      const result = normalizeCommerceCatalogResponse(catalog.data) as CatalogItem[];
+      const products: any = catalog.data?.products || {};
+      const services: any = catalog.data?.services || {};
+      const totalPages = Math.max(Number(products.totalPages || 1), Number(services.totalPages || 1));
+      // The public catalog is the eligibility gate. Do not expose data from
+      // merchant POS endpoints or hidden/deleted items.
+      setPreview(current => {
+        const previous = append ? current : [];
+        const map = new Map<string, CatalogItem>(
+          previous.map(x => [`${x.type}:${x.id}`, x] as const));
+        result.forEach(x => map.set(`${x.type}:${x.id}`, x));
+        return Array.from(map.values());
+      });
+      setPage(nextPage);
+      setMore(nextPage < totalPages);
+      setProfiles(current => ({...current, [previewUsername]: profile}));
+    } catch (reason: any) {
+      setError(reason?.message || 'Could not load this staging catalog');
+    } finally {
+      setLoading(false);
+    }
+  }, [previewUsername]);
+
+  useEffect(() => {
+    setPreview([]);
+    setPage(1);
+    setMore(false);
+    if (previewUsername) void refreshPreview(1, false);
+  }, [previewUsername, refreshPreview]);
+
+  const rows = useMemo(() => {
+    const unique = new Map<number, PublishedCatalogPost>(
+      [...(browseAll ? [] : posts), ...published].map(post => [post.id, post] as const)
+    );
+    const publishedRows = Array.from(unique.values()).filter(p =>
+      Number.isSafeInteger(p.catalogItemId) && p.catalogItemId > 0 &&
+      (p.catalogItemType === 'product' || p.catalogItemType === 'service') &&
+      Boolean(p.username)
+    ).map(post => ({
+      key: `feed:${post.id}`,
+      username: post.username,
+      type: post.catalogItemType,
+      itemId: post.catalogItemId,
+      name: post.name,
+      photos: post.images,
+      priceLabel: catalogPriceLabel({ catalogPrice: post.basePrice, currency: post.currency }, post.currency),
+      currency: post.currency,
+      merchantName: post.merchantName || post.username,
+      merchantLogoUrl: post.merchantLogoUrl || profiles[post.username]?.logoUrl || '',
+      feedId: post.id,
+      post,
+    }));
+    const known = new Set(publishedRows.map(row => `${row.username}:${row.type}:${row.itemId}`));
+    const previewRows = preview.filter(item =>
+      !known.has(`${previewUsername}:${item.type}:${item.id}`)
+    ).map(item => ({
+      key: `preview:${previewUsername}:${item.type}:${item.id}`,
+      username: previewUsername || '',
+      type: item.type,
+      itemId: Number(item.id),
+      name: itemName(item),
+      photos: displayImages(item),
+      priceLabel: catalogPriceLabel({ ...item, price: item.price }, profiles[previewUsername || '']?.info.currency || item?.currency),
+      currency: profiles[previewUsername || '']?.info.currency || String(item?.currency || ''),
+      merchantName: profiles[previewUsername || '']?.name || previewUsername || '',
+      merchantLogoUrl: profiles[previewUsername || '']?.logoUrl || '',
+      feedId: null,
+      post: null,
+    }));
+    return [...publishedRows, ...previewRows];
+  }, [posts, published, preview, previewUsername, profiles, browseAll]);
+
+  useEffect(() => {
+    const root = scrollRootRef?.current;
+    const sentinel = publishedSentinelRef.current;
+    if (!browseAll || !root || !sentinel || !publishedMore ||
+        publishedLoading || !rows.length || error ||
+        !('IntersectionObserver' in window)) return;
+
+    const observer = new IntersectionObserver(entries => {
+      if (!entries[0]?.isIntersecting || publishedPagingRef.current) return;
+      if (!canAutoPageCollective({
+        visibleCount: rows.length, scrollTop: root.scrollTop,
+        scrollHeight: root.scrollHeight, clientHeight: root.clientHeight,
+        page: publishedPage, previousAutoRequest: lastShopAutoRef.current,
+      })) return;
+
+      lastShopAutoRef.current = {page: publishedPage, visibleCount: rows.length};
+      void loadPublished(publishedPage + 1, true);
+    }, {root, rootMargin: '240px 0px'});
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [browseAll, publishedMore, publishedLoading, rows.length, publishedPage,
+    error, loadPublished, scrollRootRef]);
+
+  const getProfile = useCallback(async (username: string) => {
+    if (profiles[username]) return profiles[username];
+    const profile = await readPublicProfile(username);
+    setProfiles(current => ({ ...current, [username]: profile }));
+    return profile;
+  }, [profiles]);
+
+  const openItem = async (row: typeof rows[number]) => {
+    const requestId = ++activeOpenRequest.current;
+    setSelectedPostKey(row.key);
+    setExpandedItem(false);
+    setItemToOpen(null);
+    setOpening(row.key);
+    setError('');
+    try {
+      const profile = await getProfile(row.username);
+      const response = await getPublicCommerce(
+        row.type === 'product'
+          ? commerceApiPaths.customerProductDetails(row.username, row.itemId)
+          : commerceApiPaths.customerServiceDetails(row.username, row.itemId)
+      );
+      const raw = response.data;
+      const normalized = normalizeCustomerCommerceDetail(
+        { id: row.itemId, name: row.name, type: row.type },
+        raw, row.type
+      );
+      if (requestId === activeOpenRequest.current) {
+        setItemToOpen({
+          item: { ...normalized, currency: profile.info.currency || row.currency || '' },
+          profile,
+        });
+      }
+    } catch (reason: any) {
+      if (requestId === activeOpenRequest.current) {
+        setError(reason?.message || 'Unable to open the actual Darzee item');
+      }
+    } finally {
+      if (requestId === activeOpenRequest.current) setOpening('');
+    }
+  };
+
+  const closeItem = () => {
+    activeOpenRequest.current++;
+    setSelectedPostKey(null);
+    setItemToOpen(null);
+    setExpandedItem(false);
+    setOpening('');
+  };
+
+  const toggle = async (post: PublishedCatalogPost, action: 'liked' | 'saved') => {
+    const current = engagement[post.id] || {
+      liked: Boolean(post.likeByCurrentUser), saved: Boolean(post.addedToFav),
+      likes: Number(post.likeCount || 0), saves: Number(post.favCount || 0),
+    };
+    const wanted = !current[action];
+    const path = action === 'liked'
+      ? wanted ? 'like_feed' : 'unlike_feed'
+      : wanted ? 'add_to_fav' : 'remove_from_fav';
+    setEngagement(all => ({...all, [post.id]: {
+      ...current, [action]: wanted,
+      ...(action === 'liked' ? {likes: Math.max(0, current.likes + (wanted ? 1 : -1))}
+        : {saves: Math.max(0, current.saves + (wanted ? 1 : -1))}),
+    }}));
+    try {
+      const response = await api.putRequest(`fiza/collective/${path}?elementId=${post.id}`, {}, false);
+      if (response?.status === false) throw new Error(response?.message || 'Action unavailable');
+    } catch {
+      setEngagement(all => ({...all, [post.id]: current}));
+      setFeedback('Sign in to Fiza to interact with this post.');
+    }
+  };
+
+  const sharePost = async (post: PublishedCatalogPost) => {
+    try {
+      const response = await api.postRequest('collective_link_share/generate', {
+        imageId: post.id,
+        parameters: ['collective'],
+      });
+      const url = String(response?.data?.link || '');
+      if (!url) throw new Error('Share link unavailable');
+      if (navigator.share) await navigator.share({title: post.name, url});
+      else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        setFeedback('Collective post link copied');
+      } else setFeedback(url);
+    } catch {
+      setFeedback('Unable to share this post yet.');
+    }
+  };
+
+  const selected = rows.find(row => row.key === selectedPostKey) || null;
+  const selectedSocial = selected?.post && (engagement[selected.post.id] || {
+    liked: Boolean(selected.post.likeByCurrentUser),
+    saved: Boolean(selected.post.addedToFav),
+    likes: Number(selected.post.likeCount || 0),
+    saves: Number(selected.post.favCount || 0),
+  });
+  return (
+    <section className="space-y-4 px-2 py-3 md:px-0" aria-label="Darzee shoppable Collective posts">
+      {browseAll && <div className="rounded-2xl border border-[#E8E1EB] bg-white p-3">
+        <h2 className="text-sm font-extrabold text-[#2B2030]">Shop Collective</h2>
+        <p className="mt-1 text-xs leading-5 text-[#817786]">
+          Real products and services from Darzee businesses. Options and measurements are optional.
+          Prices and checkout availability come from the business.
+        </p>
+        {browseAll && isLocalPreview && (
+          <form className="mt-3 flex flex-wrap gap-2" onSubmit={event => {
+            event.preventDefault();
+            const username = previewInput.trim();
+            if (!/^[a-zA-Z0-9_-]{1,60}$/.test(username)) {
+              setError('Enter a valid Darzee business username.');
+              return;
+            }
+            setError('');
+            setPreviewUsername(username);
+            // Preserve the selected test merchant when the local page reloads.
+            const url = new URL(window.location.href);
+            url.searchParams.set('collectiveShopPreview', username);
+            window.history.replaceState(window.history.state, '', url.toString());
+            if (username === previewUsername) void refreshPreview(1, false);
+          }}>
+            <input value={previewInput} onChange={event => setPreviewInput(event.target.value)}
+              aria-label="Darzee business username"
+              placeholder="Business username" autoComplete="off"
+              className="min-w-0 flex-1 rounded-xl border border-[#E2DAE8] px-3 py-2 text-sm"
+            />
+            <button type="submit"
+              className="rounded-xl bg-[#5F3055] px-4 py-2 text-sm font-bold text-white">
+              Preview real catalog
+            </button>
+          </form>
+        )}
+        {previewUsername && (
+          <p className="mt-2 text-[11px] font-semibold text-[#5B5FEC]">
+            Staging catalog preview · @{previewUsername} · Like, Favorite and Share require published post IDs
+          </p>
+        )}
+        {browseAll && publishedUnavailable && (
+          <p className="mt-2 text-xs text-[#74677B]">
+            Published merchant catalog posts will appear here when available.
+          </p>
+        )}
+        {feedback && <p className="mt-2 text-xs text-[#946076]" role="status">{feedback}</p>}
+      </div>}
+      {error && <div role="alert" className="rounded-xl border border-[#EAD5DF] bg-[#FFF7F8] p-3 text-xs text-[#963E56]">{error}</div>}
+      {browseAll && !rows.length && (loading || publishedLoading) && (
+        <div className="rounded-2xl bg-white p-5 text-center text-sm text-[#74677B]">Loading real Darzee products and services…</div>
+      )}
+      {browseAll && !rows.length && !loading && !publishedLoading && !error && (
+        <div className="rounded-2xl border border-[#E9E1EB] bg-white p-5 text-sm text-[#74677B]">
+          {isLocalPreview
+            ? 'Enter a Darzee business username above and tap Preview real catalog.'
+            : 'There are no published catalog posts available yet.'}
+        </div>
+      )}
+      <div className={browseAll
+        ? "grid grid-cols-2 items-start gap-3 lg:grid-cols-3 xl:grid-cols-4"
+        : "flex flex-col gap-5"}>
+      {(browseAll ? rows : rows.slice(0, 2)).map(row => {
+        const social = row.post && (engagement[row.post.id] || {
+          liked: Boolean(row.post.likeByCurrentUser),
+          saved: Boolean(row.post.addedToFav),
+          likes: Number(row.post.likeCount || 0),
+          saves: Number(row.post.favCount || 0),
+        });
+        // Social controls are shared with AI/Brought to Life.
+        // A catalog preview without a published post ID stays read-only.
+        const socialActions = (
+          <CollectivePostSocialActions
+            liked={Boolean(social?.liked)}
+            saved={Boolean(social?.saved)}
+            likeCount={social?.likes}
+            savedCount={social?.saves}
+            commentsCount={row.post?.commentsCount}
+            onComments={() => setCommentsPostId(row.post?.id ?? null)}
+            onShare={() => { if (row.post) void sharePost(row.post); }}
+            onLike={() => { if (row.post) void toggle(row.post, 'liked'); }}
+            onSave={() => { if (row.post) void toggle(row.post, 'saved'); }}
+            commentsDisabled={!row.post && !isLocalPreview}
+            shareDisabled={!row.post}
+            likeDisabled={!row.post}
+            saveDisabled={!row.post}
+          />
+        );
+        return (
+          <article key={row.key}
+            className={browseAll
+              ? "min-w-0 overflow-hidden rounded-2xl border border-[#E6DEE9] bg-white shadow-sm"
+              : `${collectiveFeedCardWidth} overflow-hidden rounded-[28px] border border-[#E6DEE9] bg-white p-3 shadow-sm md:p-5`}>
+            {browseAll && <header className="flex items-center gap-3 px-4 py-3 md:px-1">
+              <button type="button" disabled={!onOpenBusiness}
+                onClick={() => onOpenBusiness?.(row.username)}
+                aria-label={`View ${row.merchantName} business profile`}
+                className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-default">
+                <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[#F2EAF3] text-[#5F3055]">
+                  <FaStore size={15} aria-hidden="true"/>
+                  {row.merchantLogoUrl && /^https:\/\//i.test(row.merchantLogoUrl) && (
+                    <img src={row.merchantLogoUrl} alt="" loading="lazy"
+                      onError={event => { event.currentTarget.style.display = 'none'; }}
+                      className="absolute inset-0 h-full w-full object-cover"/>
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <strong className="block truncate text-sm text-[#332338]">{row.merchantName}</strong>
+                  <span className="block text-[11px] text-[#8D7F8E]">
+                    {row.type === 'service' ? 'Made-to-order service' : 'Merchant product'}
+                  </span>
+                </span>
+              </button>
+            </header>}
+
+            <button type="button" onClick={() => void openItem(row)}
+              aria-label={`View Collective details for ${row.name}`}
+              className={browseAll
+                ? "relative block aspect-[4/5] w-full overflow-hidden bg-[#F8F9FB]"
+                : `relative mx-auto block w-full overflow-hidden rounded-2xl bg-[#F8F9FB] ${
+                    row.photos[0] ? collectiveCatalogMediaHeight : collectiveUnavailableMediaHeight
+                  }`}>
+              {row.photos[0]
+                ? <img src={row.photos[0]} alt={row.name}
+                    loading="lazy" className="h-full w-full object-contain object-center" />
+                : <span className="grid h-full w-full place-items-center text-sm text-[#978A9C]">Image unavailable</span>}
+              {row.priceLabel && !/unavailable/i.test(row.priceLabel) && (
+                <span className="absolute right-3 top-3 max-w-[75%] truncate rounded-full bg-white/95 px-3 py-2 text-xs font-extrabold text-[#3E2843] shadow-sm">
+                  {row.priceLabel}
+                </span>
+              )}
+            </button>
+
+            {browseAll ? (
+              <div className="space-y-2 px-3 py-3">
+                <button type="button" onClick={() => void openItem(row)}
+                  className="block max-w-full truncate text-left text-sm font-extrabold text-[#241C2A] hover:underline">
+                  {row.name}
+                </button>
+                <PublicCommerceReviews username={row.username} type={row.type}
+                  itemId={row.itemId} compact previewImageUrl={row.photos[0]}
+                  allowLocalSampleToggle={false} />
+                <div className="border-t border-[#F2EDF3] pt-2">{socialActions}</div>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-center pt-2">
+                  <span className="rounded-full bg-[#F0EEFF] px-2.5 py-0.5 text-[10px] font-bold text-[#5B5FEC]">
+                    {row.type === 'service' ? 'Service' : 'Product'}
+                  </span>
+                </div>
+                <CollectivePostFooter
+                  title={row.name}
+                  onTitleClick={() => { void openItem(row); }}
+                  creatorName={row.merchantName}
+                  creatorAvatarUrl={row.merchantLogoUrl}
+                  creatorType={row.type === 'service' ? 'Merchant service' : 'Merchant product'}
+                  onCreatorClick={onOpenBusiness ? () => onOpenBusiness(row.username) : undefined}
+                  socialActions={socialActions}
+                  reviews={
+                    <PublicCommerceReviews username={row.username} type={row.type}
+                      itemId={row.itemId} compact previewImageUrl={row.photos[0]}
+                      allowLocalSampleToggle={false} />
+                  }
+                />
+              </>
+            )}
+          </article>
+        );
+      })}
+      </div>
+      {browseAll && publishedMore && <div ref={publishedSentinelRef} aria-hidden="true" className="h-1" />}
+      {browseAll && publishedLoading && publishedPage > 0 &&
+        <p className="py-4 text-center text-xs text-[#817786]">Loading more Shop posts…</p>}
+      {browseAll && error && (
+        <button type="button" onClick={() => void loadPublished(publishedPage + (publishedPage > 0 ? 1 : 0), publishedPage > 0)}
+          className="mx-auto block rounded-xl border border-[#DED5E0] px-4 py-2 text-xs font-bold text-[#5F3055]">
+          Retry Shop feed
+        </button>
+      )}
+      {previewUsername && more && (
+        <button type="button" disabled={loading} onClick={() => void refreshPreview(page + 1, true)}
+          className="mx-auto flex items-center gap-2 rounded-2xl border border-[#E2D8E7] bg-white px-5 py-3 text-sm font-bold text-[#5F3055] disabled:opacity-50">
+          <FaSyncAlt className={loading ? 'animate-spin' : ''}/>
+          {loading ? 'Loading…' : 'Load more from this business'}
+        </button>
+      )}
+      {selected && !itemToOpen && (
+        <div className="fixed inset-0 z-[280] flex items-end justify-center bg-black/40 md:items-center md:p-6">
+          <section role="dialog" aria-modal="true" aria-label={selected.name}
+            className="flex min-h-[220px] w-full flex-col gap-4 rounded-t-[30px] bg-white p-5 shadow-2xl md:max-w-[600px] md:rounded-[30px]">
+            <div className="flex items-center justify-between gap-3">
+              <strong className="text-lg text-[#25223A]">{selected.name}</strong>
+              <button type="button" onClick={closeItem}
+                aria-label="Close item" className="grid h-10 w-10 place-items-center rounded-full bg-[#F5F2F6]">×</button>
+            </div>
+            {opening === selected.key ? (
+              <p role="status" className="text-sm text-[#81788A]">
+                Loading real Darzee item options and prices…
+              </p>
+            ) : (
+              <>
+                <p role="alert" className="text-sm text-[#9A4353]">
+                  {error || 'Unable to open this item.'}
+                </p>
+                <button type="button" onClick={() => void openItem(selected)}
+                  className="rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white">
+                  Retry loading item
+                </button>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+      {selected && itemToOpen && (
+        <React.Suspense fallback={<div className="fixed inset-0 z-[280] grid place-items-end bg-black/40">
+          <div className="w-full rounded-t-3xl bg-white p-5 text-sm">Preparing item options…</div>
+        </div>}>
+          <CommerceItemSheet
+            item={itemToOpen.item}
+            businessName={itemToOpen.profile.name}
+            previewEnabled={false}
+            presentation="collective"
+            expanded={expandedItem}
+            onExpand={() => setExpandedItem(true)}
+            onCollapse={() => setExpandedItem(false)}
+            socialActions={
+              <div className="space-y-3">
+                <PublicCommerceReviews username={selected.username} type={selected.type}
+                  itemId={selected.itemId} previewImageUrl={selected.photos[0]} />
+                <div className="flex items-center justify-around gap-3 py-1 text-xs text-[#6E5D75]">
+                <button type="button" disabled={!selected.post}
+                  onClick={() => selected.post && void toggle(selected.post, 'liked')}
+                  aria-label={selectedSocial?.liked ? 'Unlike post' : 'Like post'}
+                  className="flex items-center gap-2 disabled:opacity-35">
+                  <img src={selectedSocial?.liked ? like : notlike} alt="" className="h-5 w-auto"/>
+                  Like {selectedSocial?.likes ?? ''}
+                </button>
+                <button type="button" disabled={!selected.post}
+                  onClick={() => selected.post && void toggle(selected.post, 'saved')}
+                  aria-label={selectedSocial?.saved ? 'Remove from favorites' : 'Save to favorites'}
+                  className="flex items-center gap-2 disabled:opacity-35">
+                  <img src={selectedSocial?.saved ? favorite : notfavorite} alt="" className="h-5 w-auto"/>
+                  Favorite
+                </button>
+                <button type="button" disabled={!selected.post && !isLocalPreview}
+                  onClick={() => setCommentsPostId(selected.post?.id ?? null)}
+                  className="text-xs font-bold text-[#5F3055] disabled:opacity-35">
+                  Comments
+                </button>
+                <button type="button" disabled={!selected.post}
+                  onClick={() => selected.post && void sharePost(selected.post)}
+                  aria-label="Share Collective item"
+                  className="flex items-center gap-2 disabled:opacity-35">
+                  <img src={what} alt="" className="h-5 w-auto"/> Share
+                </button>
+                </div>
+              </div>
+            }
+            merchant={{
+              boutiqueId: itemToOpen.profile.info.boutiqueId,
+              portfolioId: itemToOpen.profile.info.portfolioId,
+              username: itemToOpen.profile.info.username,
+              customerSafe: itemToOpen.profile.info.customerSafe &&
+                itemToOpen.profile.info.commerceEnabled,
+            }}
+            onClose={closeItem}
+          />
+        </React.Suspense>
+      )}
+      <CollectiveCommentsSheet postId={commentsPostId} onClose={() => setCommentsPostId(null)} />
+    </section>
+  );
+}

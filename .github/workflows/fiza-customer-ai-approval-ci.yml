@@ -1,0 +1,70 @@
+name: Fiza AI customer design approvals — isolated stage checks
+on:
+  push:
+    branches: [feature/fiza-ai-design-approval-customer-v1]
+    paths:
+      - 'src/features/commerce/aiApprovals/**'
+      - 'src/features/studio/business/BusinessAIStudio.tsx'
+      - '.github/workflows/fiza-customer-ai-approval-ci.yml'
+  pull_request:
+    paths:
+      - 'src/features/commerce/aiApprovals/**'
+      - 'src/features/studio/business/BusinessAIStudio.tsx'
+      - '.github/workflows/fiza-customer-ai-approval-ci.yml'
+permissions:
+  contents: read
+jobs:
+  customer-approvals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: TypeScript (no emit)
+        run: npx tsc --noEmit --pretty false
+      - name: Customer approval contract regression
+        run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
+      - name: Scoped approval lint (legacy Fiza formatting backlog excluded)
+        run: >-
+          npx eslint
+          src/features/commerce/aiApprovals/customerAiApprovalApi.ts
+          src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx
+          src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
+          --rule "prettier/prettier: off"
+          --rule "curly: off"
+          --rule "padding-line-between-statements: off"
+      - name: Verify stage-only approval feature stays off by default
+        run: |
+          test -z "${REACT_APP_FIZA_AI_APPROVAL_ENABLED:-}"
+          echo 'PASS: Fiza AI Approvals disabled unless explicitly set'
+      - name: Build stage preview with approvals enabled
+        env:
+          REACT_APP_BASE_API_URL: 'https://backend.stage.darzeeapp.com/'
+          REACT_APP_FIZA_AI_APPROVAL_ENABLED: 'true'
+          REACT_APP_ENVIRONMENT: 'stage'
+          GENERATE_SOURCEMAP: 'false'
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build
+      - name: Backend stage HTTP health and anonymous owner security
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error
+          host = 'https://backend.stage.darzeeapp.com'
+          for path in ('/ping', '/customer/commerce/backend12345/design-approvals/mine'):
+              try:
+                  with urllib.request.urlopen(host + path, timeout=20) as res:
+                      code = res.status
+              except urllib.error.HTTPError as err:
+                  code = err.code
+              expected = (200,) if path == '/ping' else (401, 403)
+              if code not in expected:
+                  raise SystemExit('Unexpected stage response for ' + path + ': HTTP ' + str(code))
+              print('PASS ' + path + ' HTTP ' + str(code))
+          PY

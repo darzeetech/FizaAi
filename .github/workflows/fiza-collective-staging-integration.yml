@@ -1,0 +1,35 @@
+name: Fiza Collective Staging Integration Checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/pages/Fizaai/**'
+      - 'src/features/commerce/**'
+      - 'src/features/fiza-data/**'
+      - 'src/features/navigation/**'
+      - '.github/workflows/fiza-collective-staging-integration.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      REACT_APP_BASE_API_URL: https://backend.stage.darzeeapp.com/
+      REACT_APP_FIZA_REAL_REVIEWS: 'true'
+      REACT_APP_FIZA_ITEM_REVIEW_MEDIA: 'true'
+      REACT_APP_FIZA_ITEM_REVIEW_VIDEO: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript compile
+        run: npx tsc --noEmit --pretty false
+      - name: Feed and media regression tests
+        run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/fiza-data/collectiveAutoPaging.test.ts src/features/fiza-data/collectiveTimeline.test.ts src/features/fiza-data/collectiveFeedUtils.test.ts src/features/commerce/collective/collectiveVerifiedReviews.test.ts
+      - name: CRA build without deploy
+        run: CI=true npm run build

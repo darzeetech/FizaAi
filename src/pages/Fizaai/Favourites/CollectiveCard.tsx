@@ -211,18 +211,23 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
   };
 
   const handlePrevImage = () => {
-    setCurrentImageIndex((prev) => (prev === 0 ? totalImages - 1 : prev - 1));
+    setCurrentImageIndex((prev) => Math.max(0, prev - 1));
   };
 
   const handleNextImage = () => {
-    setCurrentImageIndex((prev) => (prev === totalImages - 1 ? 0 : prev + 1));
+    setCurrentImageIndex((prev) => Math.min(totalImages - 1, prev + 1));
   };
 
   const handlers = useSwipeable({
-    onSwipedLeft: handleNextImage,
-    onSwipedRight: handlePrevImage,
-    preventScrollOnSwipe: true,
-    trackMouse: true,
+    onSwipedLeft: ({ absX, absY }) => {
+      if (absX > absY * 1.25 && absX >= 50) handleNextImage();
+    },
+    onSwipedRight: ({ absX, absY }) => {
+      if (absX > absY * 1.25 && absX >= 50) handlePrevImage();
+    },
+    delta: 10,
+    preventScrollOnSwipe: false,
+    trackMouse: false,
   });
 
   const formatAddress = (address?: {

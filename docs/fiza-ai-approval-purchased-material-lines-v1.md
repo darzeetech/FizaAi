@@ -1,0 +1,15 @@
+# Fiza AI purchased materials in approval estimates
+
+## Impact analysis
+Business Studio now submits PURCHASE only for buy-with-business selected material variants and REFERENCE for design-only merchant fabrics. A purchase requires a valid variant ID and quantity; the client never sends product selling price as authority. The pre-submit local estimate and pending request breakdown display service/Options separately from purchased products, while Shankh is authoritative for prices and taxes. Product tax remains explicitly pending merchant confirmation; no automatic payment or order is created at submission.
+
+The Fiza approval modal and Studio CTA consume saved server submittedQuote.materialsSubtotal. The customer must still accept the exact approved SHA/revision before checkout.
+
+## Functions and developer diagnostics
+BusinessAIStudio.openCustomerAiApproval; BusinessAIStudio estimate computation; approvalSubmission; submittedCustomerQuote; FizaAiApprovalPanel pending quote display. Use existing error UI/network diagnostics and never log bearer tokens, personal data, or image URLs.
+
+## Schema
+No database schema changes or migrations. Optional response properties and material purchase modes are introduced in JSON contracts. Staging backend PR #500 required before new submissions.
+
+## Validation
+Focused Jest coverage added for purchase vs reference mode and variant requirement. Local build and authenticated staging tests pending: initial purchase subtotal, reference-only zero charge, merchant revision, accepted quote amount, no duplicate cart/products, and order check. No production deployment.

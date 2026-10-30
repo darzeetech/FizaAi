@@ -1,0 +1,712 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  confirmCustomerCheckout, getCheckoutCapabilities, getCheckoutStatus,
+  loadDeliveryAddresses, recoverCustomerCheckout, startCustomerCheckoutPayment,
+  type PreparedCustomerCheckout, type CustomerCheckoutCapabilities,
+} from '../checkout/customerCheckoutApi';
+import { readFizaCheckoutOwner } from '../checkout/checkoutOwner';
+import { payMerchantCheckout } from '../checkout/paymentGateways';
+import {
+  acceptAiApproval, approvalSubmission, listAiApprovals, loadAiApproval,
+  originalApprovalDesign, placeZeroAdvance, prepareAiAdvance, previewImage,
+  reviewedMerchantQuote, approvedOptionRows, submittedCustomerQuote, previousProposalTotal, submitAiApproval,
+  matchingStudioApproval,
+  type CustomerAiApproval, type ApprovalFulfilment, type ApprovalPaymentQuote,
+  type StudioApprovalDraft,
+} from './customerAiApprovalApi';
+
+type Props = {
+  username: string;
+  draft?: StudioApprovalDraft | null;
+  initialRequestId?: number;
+  businessName?: string;
+  onClose: () => void;
+};
+type Address = { id: number; label?: string; line1?: string; city?: string; pincode?: string };
+type Provider = 'RAZORPAY' | 'STRIPE';
+
+function money(amount: number, currency: string): string {
+  try { return new Intl.NumberFormat(undefined, {style: 'currency', currency}).format(amount); }
+  catch { return currency + ' ' + amount.toFixed(2); }
+}
+function date(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString();
+}
+function verifiedPositive(value: unknown): number {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+/** Stage-only Fiza customer approval flow, distinct from cart and ordinary order checkout. */
+export default function FizaAiApprovalPanel({username, draft, initialRequestId, businessName, onClose}: Props) {
+  const ownerOnOpen = useRef(readFizaCheckoutOwner());
+  const [requests, setRequests] = useState<CustomerAiApproval[]>([]);
+  const [selected, setSelected] = useState<CustomerAiApproval | null>(null);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [fulfilment, setFulfilment] = useState<'pickup' | 'delivery'>('pickup');
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressId, setAddressId] = useState<number | null>(null);
+  const [provider, setProvider] = useState<Provider>('RAZORPAY');
+  const [capabilities, setCapabilities] = useState<CustomerCheckoutCapabilities | null>(null);
+  const [paymentReview, setPaymentReview] = useState<ApprovalPaymentQuote | null>(null);
+  const [orderId, setOrderId] = useState<number | null>(null);
+
+  const ensureOwner = useCallback(() => {
+    if (!ownerOnOpen.current || readFizaCheckoutOwner() !== ownerOnOpen.current) {
+      throw new Error('Fiza account changed. Reopen this request after signing in.');
+    }
+  }, []);
+
+  const list = useCallback(async (targetPage: number) => {
+    ensureOwner();
+    const result = await listAiApprovals(username, targetPage);
+    ensureOwner();
+    setRequests(Array.isArray(result.content) ? result.content : []);
+    setHistoryLoaded(true);
+    setPage(targetPage);
+    setTotalPages(Math.max(1, result.totalPages || 1));
+  }, [ensureOwner, username]);
+
+  const reload = async (id: number) => {
+    const result = await loadAiApproval(username, id);
+    ensureOwner();
+    setSelected(result);
+    await list(page);
+    return result;
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setHistoryLoaded(false);
+    listAiApprovals(username, 0).then(result => {
+      if (cancelled || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+      setRequests(Array.isArray(result.content) ? result.content : []);
+      setHistoryLoaded(true);
+      setTotalPages(Math.max(1, result.totalPages || 1));
+      setPage(0);
+    }).catch(reason => {
+      if (!cancelled) setError(reason?.message || 'Unable to load your requests.');
+    }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [username]);
+
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (!selectedId) return;
+    let alive = true;
+    Promise.all([
+      getCheckoutCapabilities(username).catch(() => null),
+      loadDeliveryAddresses(username).catch(() => []),
+    ]).then(([cap, list]) => {
+      if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+      setCapabilities(cap);
+      const rows: Address[] = Array.isArray(list) ? list : [];
+      setAddresses(rows);
+      setAddressId(value => value || rows.find(x => Boolean((x as any).is_default))?.id || rows[0]?.id || null);
+      if (cap?.default_provider === 'STRIPE' || cap?.default_provider === 'RAZORPAY') {
+        setProvider(cap.default_provider);
+      } else if (cap?.providers?.includes('STRIPE')) {
+        setProvider('STRIPE');
+      }
+    });
+    return () => { alive = false; };
+  }, [selectedId, username]);
+
+  const pick = async (approvalId: number) => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    setPaymentReview(null);
+    setOrderId(null);
+    try {
+      await reload(approvalId);
+    } catch (reason: any) {
+      setError(reason?.message || 'Unable to open this request.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const existingDraftRequest = draft
+    ? matchingStudioApproval(requests, draft.imageVersionId, draft.serviceId)
+    : null;
+
+  useEffect(() => {
+    const id = initialRequestId || existingDraftRequest?.id;
+
+    if (!id || !historyLoaded) return;
+
+    let cancelled = false;
+    loadAiApproval(username, id).then(result => {
+      if (!cancelled && ownerOnOpen.current === readFizaCheckoutOwner()) {
+        setSelected(result);
+      }
+    }).catch(reason => {
+      if (!cancelled) setError(reason?.message || 'Unable to load the selected request.');
+    });
+
+    return () => { cancelled = true; };
+  }, [username, initialRequestId, existingDraftRequest?.id, historyLoaded]);
+
+  const send = async () => {
+    if (!draft || busy || !historyLoaded || existingDraftRequest) return;
+    setError('');
+    setNotice('');
+    try { approvalSubmission(draft); }
+    catch (reason: any) { setError(reason?.message || 'Review your design.'); return; }
+    if (!window.confirm('Send this saved design and its proposed materials and Options to the business for review? No payment will be taken.')) return;
+    setBusy(true);
+    try {
+      ensureOwner();
+      const created = await submitAiApproval(username, draft);
+      ensureOwner();
+      await reload(created.id);
+      setNotice('Your design is with the business. No order or payment has been created.');
+    } catch (reason: any) {
+      setError(reason?.message || 'Could not submit your design.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const quote = selected ? reviewedMerchantQuote(selected) : null;
+  const source = selected ? originalApprovalDesign(selected) : null;
+  const submittedPrice = selected ? submittedCustomerQuote(selected) : null;
+  const accepted = Boolean(selected?.customerAcceptedAt &&
+    selected?.acceptedProposalRevision === selected?.proposalRevision);
+  const fulfilmentRequest = (): ApprovalFulfilment => {
+    if (fulfilment === 'delivery' && quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
+      throw new Error('This fixed-price proposal is for pickup only. Ask the business for a separate delivery quote.');
+    }
+    if (fulfilment === 'delivery' && !verifiedPositive(addressId)) {
+      throw new Error('Choose a saved delivery address or use Pickup.');
+    }
+    if (fulfilment === 'pickup' && quote && quote.delivery > 0) {
+      throw new Error('The merchant has quoted delivery charges. Choose a saved delivery address.');
+    }
+    return {
+      fulfilmentType: fulfilment,
+      deliveryAddressId: fulfilment === 'delivery' ? addressId : null,
+      measurementRevisionId: null,
+    };
+  };
+  const checkQuoteBinding = (payment: ApprovalPaymentQuote, original: CustomerAiApproval) => {
+    const current = reviewedMerchantQuote(original);
+    if (!current || payment.approvalId !== original.id ||
+      payment.provider !== provider || payment.currency !== current.currency ||
+      Number(payment.amountDueNow) !== Number(current.requiredAdvance) ||
+      Number(payment.fullOrderTotal) !== Number(current.total) ||
+      Math.abs(Number(payment.balanceLater) - (current.total - current.requiredAdvance)) > 0.001 ||
+      !/^chk_[a-zA-Z0-9_-]+$/.test(payment.checkoutSessionId)) {
+      throw new Error('Approved payment session does not match the accepted merchant quote. No payment started.');
+    }
+  };
+
+  const acceptQuote = async () => {
+    if (!selected || !quote || busy) return;
+    if (!window.confirm('Accept the exact merchant quotation for ' +
+      money(quote.total, quote.currency) + '? This locks revision ' +
+      selected.proposalRevision + '. Checkout is a separate step.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      ensureOwner();
+      await acceptAiApproval(username, selected);
+      await reload(selected.id);
+      setNotice('Accepted. Your design and agreed price are locked. Select how to receive the order.');
+    } catch (reason: any) {
+      setError(reason?.message || 'Acceptance failed. Recheck the current quote.');
+    } finally { setBusy(false); }
+  };
+
+  const submitZero = async () => {
+    if (!selected || !quote || quote.requiredAdvance !== 0 || !accepted || busy) return;
+    let fulfilmentDetails: ApprovalFulfilment;
+    try { fulfilmentDetails = fulfilmentRequest(); }
+    catch (reason: any) { setError(reason.message); return; }
+    if (!window.confirm('Confirm a normal Darzee order for ' +
+      money(quote.total, quote.currency) + ' with no payment now? The full balance will remain due.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      ensureOwner();
+      const placed = await placeZeroAdvance(username, selected.id, fulfilmentDetails);
+      ensureOwner();
+      if (placed.status !== 'CHECKED_OUT' || !verifiedPositive(placed.orderId)) {
+        throw new Error('Darzee did not confirm the order. Verify before retrying.');
+      }
+      setOrderId(placed.orderId);
+      await reload(selected.id);
+      setNotice(placed.alreadyCreated
+        ? 'This order already exists in Darzee. No duplicate was created.'
+        : 'Your business order is confirmed. The balance remains payable to the merchant.');
+    } catch (reason: any) {
+      setError(reason?.message || 'Order is not confirmed. Recheck the request before retrying.');
+    } finally { setBusy(false); }
+  };
+
+  const reviewAdvance = async () => {
+    if (!selected || !quote || quote.requiredAdvance <= 0 || !accepted || busy) return;
+    let fulfilmentDetails: ApprovalFulfilment;
+    try { fulfilmentDetails = fulfilmentRequest(); }
+    catch (reason: any) { setError(reason.message); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      ensureOwner();
+      const result = await prepareAiAdvance(username, selected.id, fulfilmentDetails, provider);
+      ensureOwner();
+      checkQuoteBinding(result, selected);
+      setPaymentReview(result);
+      if (result.status === 'COMPLETED') {
+        await checkExisting(result.checkoutSessionId);
+      } else {
+        setNotice(result.existing
+          ? 'Original payment session recovered. Review its status before starting payment.'
+          : 'Advance quoted by Darzee. No payment gateway has been opened.');
+      }
+    } catch (reason: any) {
+      setError(reason?.message || 'Unable to prepare the locked advance.');
+    } finally { setBusy(false); }
+  };
+
+  const checkExisting = async (sessionId: string) => {
+    ensureOwner();
+    const status = await getCheckoutStatus(username, sessionId);
+    ensureOwner();
+    if (status.status === 'COMPLETED' && verifiedPositive(status.order_id)) {
+      setOrderId(Number(status.order_id));
+      if (selected) await reload(selected.id);
+      setNotice('Darzee confirmed your existing order. Do not pay again.');
+      return true;
+    }
+    const recovered = await recoverCustomerCheckout(username, sessionId);
+    ensureOwner();
+    if (recovered.completed?.order_id && recovered.completed.status === 'COMPLETED') {
+      setOrderId(Number(recovered.completed.order_id));
+      if (selected) await reload(selected.id);
+      setNotice('Your previous payment was recovered and the order is confirmed.');
+      return true;
+    }
+    setNotice('Previous session status: ' +
+      String(recovered.state || status.status) +
+      '. Never pay twice for this approval.');
+    return false;
+  };
+
+  const checkPayment = async () => {
+    if (!paymentReview || busy) return;
+    setBusy(true); setError('');
+    try { await checkExisting(paymentReview.checkoutSessionId); }
+    catch (reason: any) { setError(reason?.message || 'Payment status is not yet available. Do not pay again.'); }
+    finally { setBusy(false); }
+  };
+
+  const pay = async () => {
+    if (!selected || !quote || !accepted || !paymentReview || busy || orderId) return;
+    if (paymentReview.status !== 'READY_TO_PAY') {
+      setError('This payment session was already started. Check previous payment instead.');
+      return;
+    }
+    try { checkQuoteBinding(paymentReview, selected); }
+    catch (reason: any) { setError(reason.message); return; }
+    if (!window.confirm('Start a TEST-MODE ' + provider + ' payment for the approved advance of ' +
+      money(paymentReview.amountDueNow, quote.currency) + '?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      ensureOwner();
+      const started: PreparedCustomerCheckout = await startCustomerCheckoutPayment(
+        username, paymentReview.checkoutSessionId
+      );
+      ensureOwner();
+      if (started.checkout_session_id !== paymentReview.checkoutSessionId ||
+        started.provider !== provider || started.currency !== paymentReview.currency ||
+        Number(started.amount) !== Number(paymentReview.amountDueNow) ||
+        started.status !== 'PAYMENT_PENDING') {
+        throw new Error('Gateway payment differs from the approved advance. Do not pay.');
+      }
+      // The shared payment widget independently rejects non-test Stripe/Razorpay keys.
+      const received = await payMerchantCheckout(started, username, {name: 'Fiza customer'});
+      ensureOwner();
+      const result = await confirmCustomerCheckout(
+        username, paymentReview.checkoutSessionId, received.razorpayPaymentId
+      );
+      ensureOwner();
+      if (result.status !== 'COMPLETED' || !verifiedPositive(result.order_id)) {
+        throw new Error('Payment may have been received, but the order is not confirmed. Check previous payment.');
+      }
+      setOrderId(Number(result.order_id));
+      await reload(selected.id);
+      setNotice('Darzee confirmed your advance and normal order. Remaining balance: ' +
+        money(Number(result.balance_due || paymentReview.balanceLater), quote.currency));
+    } catch (reason: any) {
+      setError((reason?.message || 'Payment status unknown.') +
+        ' Use Check previous payment; never start a second payment.');
+      setPaymentReview(previous => previous
+        ? {...previous, status: 'PAYMENT_PENDING'} : previous);
+    } finally { setBusy(false); }
+  };
+
+  const canRequest = Boolean(draft && historyLoaded && !existingDraftRequest &&
+    verifiedPositive(draft.imageVersionId) && verifiedPositive(draft.serviceId));
+  const providers = (capabilities?.providers || []).filter(
+    (x): x is Provider => x === 'STRIPE' || x === 'RAZORPAY'
+  );
+  const imageViews = Array.isArray(source?.views) ? source?.views || [] : [];
+  const steps = [
+    {name:'Requested', completed: Boolean(selected)},
+    {name:'Business reviewed', completed: Boolean(selected && selected.status !== 'PENDING')},
+    {name:'Customer accepted', completed: accepted},
+    {name:'Order created', completed: Boolean(selected?.status === 'CHECKED_OUT' || orderId)},
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[240] flex items-end justify-center bg-black/60 md:items-center md:p-5"
+      role="presentation">
+      <section role="dialog" aria-modal="true" aria-label="Fiza AI design approvals"
+        className="relative flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-xl md:rounded-[28px]">
+        <header className="flex shrink-0 items-center justify-between border-b border-[#ECE4EE] px-5 py-4">
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-wide text-[#97789A]">Fiza AI x Darzee</p>
+            <h2 className="mt-1 text-lg font-extrabold text-[#302536]">Design approvals</h2>
+            <p className="text-xs text-[#776A7A]">{businessName?.trim() || `Business @${username}`} · Customer-specific quotation</p>
+          </div>
+          <button type="button" onClick={onClose} disabled={busy}
+            aria-label="Close AI approvals" className="rounded-full border border-[#DCD2E0] px-3 py-2 text-sm">✕</button>
+        </header>
+        {quote && selected && (
+          <div className="shrink-0 border-b border-[#ECE4EE] bg-[#FBF7FB] px-5 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold text-[#785E76]">
+                  Merchant quotation · Revision {selected.proposalRevision}
+                </p>
+                <p className="text-xl font-extrabold text-[#302536]">
+                  {money(quote.total, quote.currency)}
+                </p>
+              </div>
+              <div className="text-right text-[11px] text-[#786C7B]">
+                <p>Advance: {money(quote.requiredAdvance, quote.currency)}</p>
+                <p>Balance: {money(quote.total - quote.requiredAdvance, quote.currency)}</p>
+              </div>
+            </div>
+          </div>
+        )}
+        <main className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#F9F7FA] p-4 md:p-5">
+          {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
+          {notice && <p className="rounded-xl border border-purple-200 bg-purple-50 p-3 text-sm text-[#60345B]" role="status">{notice}</p>}
+          {draft && existingDraftRequest && (
+            <p role="status" className="rounded-2xl border border-[#E4D9E6] bg-white p-3 text-sm text-[#614861]">
+              This saved design already has Request #{existingDraftRequest.id}.
+              Review its status below instead of submitting again.
+            </p>
+          )}
+          {canRequest && (
+            <div className="rounded-2xl bg-white p-4 shadow-sm">
+              <h3 className="text-base font-extrabold">Send your saved design for review</h3>
+              <p className="mt-1 text-xs text-[#827488]">
+                {draft?.serviceName} · Saved version #{draft?.imageVersionId}.
+                Darzee will calculate the configured service and Option prices when you submit.
+                The business reviews feasibility and approves the quote. No payment is taken now.
+              </p>
+              <button type="button" disabled={busy} onClick={() => void send()}
+                className="mt-3 w-full rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                {busy ? 'Working…' : 'Request business approval'}
+              </button>
+            </div>
+          )}
+          <section className="rounded-2xl bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold">Your requests</h3>
+              <button type="button" disabled={busy || loading}
+                onClick={() => {setBusy(true); void list(page).catch((e: any) => setError(e.message)).finally(() => setBusy(false));}}
+                className="rounded-xl border px-3 py-1.5 text-xs font-bold">Refresh</button>
+            </div>
+            {loading ? <p className="mt-3 text-xs text-[#887B89]">Loading your requests…</p> :
+              requests.length === 0 ? <p className="mt-3 text-xs text-[#887B89]">No requests for this business yet.</p> :
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {requests.map(request => (
+                    <button type="button" key={request.id} disabled={busy}
+                      onClick={() => void pick(request.id)}
+                      className={'rounded-xl border p-3 text-left text-xs ' +
+                        (selected?.id === request.id ? 'border-[#5F3055] bg-[#F8EFF7]' : 'border-[#ECE4EE]')}>
+                      <div className="flex justify-between gap-2">
+                        <strong>Request #{request.id}</strong><span>{request.status.replace('_',' ')}</span>
+                      </div>
+                      <p className="mt-1 text-[#776A7A]">{date(request.createdAt)}</p>
+                    </button>
+                  ))}
+                </div>}
+            {totalPages > 1 && (
+              <div className="mt-3 flex justify-between text-xs">
+                <button type="button" disabled={busy || page === 0}
+                  onClick={() => {void list(page-1).catch((e: any) => setError(e.message));}}>Previous</button>
+                <span>Page {page+1} / {totalPages}</span>
+                <button type="button" disabled={busy || page+1 >= totalPages}
+                  onClick={() => {void list(page+1).catch((e: any) => setError(e.message));}}>Next</button>
+              </div>
+            )}
+          </section>
+          {selected && <section className="space-y-4 rounded-2xl bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-extrabold">Design #{selected.id}</h3>
+              <strong className="text-xs text-[#68445E]">{selected.status.replace('_', ' ')}</strong>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {steps.map((step, i) => <div key={step.name} className="text-center">
+                <div className={'h-1.5 rounded ' + (step.completed ? 'bg-[#5F3055]' : 'bg-[#E9E1EA]')} />
+                <p className="mt-1 text-[9px] text-[#877A89]">{i+1}. {step.name}</p>
+              </div>)}
+            </div>
+            {imageViews.length > 0 && <div className="flex gap-2 overflow-x-auto">
+              {imageViews.slice(0, 5).map((entry: any, i: number) => previewImage(entry?.imageUrl) && (
+                <img key={String(entry.imageVersionId || i)}
+                  src={previewImage(entry.imageUrl) || undefined}
+                  alt={'Approved design reference ' + (i + 1)}
+                  className="h-32 w-28 shrink-0 rounded-xl border object-contain" loading="lazy" />
+              ))}
+            </div>}
+            {selected.status === 'PENDING' && (
+              <div className="rounded-xl bg-[#F6F1F7] p-3 text-sm text-[#6B5268] space-y-2">
+                <p>Waiting for the business to approve the submitted design. No order or payment exists yet.</p>
+                {submittedPrice && (
+                  <>
+                    <div className="flex justify-between gap-3">
+                      <span>Price calculated by Darzee at submission</span>
+                      <strong>{submittedPrice.total != null && submittedPrice.currency
+                        ? money(submittedPrice.total, submittedPrice.currency)
+                        : 'Needs merchant review'}</strong>
+                    </div>
+                    {submittedPrice.materialsSubtotal != null && submittedPrice.materialsSubtotal > 0 && (
+                      <div className="space-y-1 text-xs">
+                        <div className="flex justify-between gap-2">
+                          <span>Service and Options</span>
+                          <strong>{submittedPrice.serviceBaseSubtotal != null
+                            ? money(submittedPrice.serviceBaseSubtotal + (submittedPrice.optionsPrice || 0),
+                                submittedPrice.currency || 'INR')
+                            : 'Review needed'}</strong>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span>Purchased products</span>
+                          <strong>{money(submittedPrice.materialsSubtotal, submittedPrice.currency || 'INR')}</strong>
+                        </div>
+                        <p>Tax on purchased products requires merchant confirmation.</p>
+                      </div>
+                    )}
+                    <p className="text-xs">
+                      {submittedPrice.ready
+                        ? 'Configured service and Option prices included. Pickup only; delivery is not included.'
+                        : 'Business confirmation needed: ' + submittedPrice.needsConfirmation.join(', ')}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+            {selected.status === 'CANCELLED' && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                <strong>Proposal cancelled by business</strong>
+                <p className="mt-1">{selected.decisionReason || 'Contact the business for a new proposal.'}</p>
+                <p className="mt-1">This quotation can no longer be accepted or used for checkout.</p>
+              </div>
+            )}
+            {selected.status === 'REJECTED' && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
+              The business could not approve this request: {selected.decisionReason || 'No reason provided'}
+            </p>}
+            {['APPROVED', 'CHECKED_OUT'].includes(selected.status) && (
+              quote ? <div className="space-y-3">
+                <h4 className="font-extrabold">Merchant quotation · Revision {selected.proposalRevision}</h4>
+                {selected.proposalRevision > 1 && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    The business has sent an updated proposal. Review these terms and accept the
+                    latest version before checkout. Earlier acceptance does not carry forward.
+                    {previousProposalTotal(quote) != null && (
+                      <p className="mt-1 font-semibold">
+                        Previous total: {money(previousProposalTotal(quote)!, quote.currency)}
+                        {' '}→ Updated total: {money(quote.total, quote.currency)}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {([
+                  ['Service subtotal', quote.subtotal],
+                  ['Tax', quote.tax],
+                  ['Delivery', quote.delivery],
+                  ['Discount', -quote.discount],
+                  ['Final agreed price', quote.total],
+                  ['Advance requested', quote.requiredAdvance],
+                  ['Balance after advance', quote.total - quote.requiredAdvance],
+                ] as Array<[string,number]>).map(([label, amount]) =>
+                  <div key={label} className="flex justify-between gap-3 border-b border-[#F3EBF4] py-1 text-sm">
+                    <span>{label}</span><strong>{money(amount, quote.currency)}</strong>
+                  </div>)}
+                {Array.isArray(quote.extraPrices) && quote.extraPrices.length > 0 && (
+                  <section className="rounded-xl border border-[#e9deeb] p-3">
+                    <h5 className="mb-2 text-xs font-bold">Extra prices (included in subtotal)</h5>
+                    {quote.extraPrices.filter(line => typeof line.name === 'string'
+                      && Number.isFinite(line.amount)).map((line, index) => (
+                      <div key={index} className="flex justify-between text-xs">
+                        <span>{line.name}</span>
+                        <strong>{money(line.amount, quote.currency)}</strong>
+                      </div>
+                    ))}
+                  </section>
+                )}
+                {Array.isArray(quote.taxes) && quote.taxes.length > 0 && (
+                  <section className="rounded-xl border border-[#e9deeb] p-3">
+                    <h5 className="mb-2 text-xs font-bold">Tax breakdown (included in tax total)</h5>
+                    {quote.taxes.filter(line => typeof line.name === 'string'
+                      && Number.isFinite(line.percentage) && Number.isFinite(line.amount))
+                      .map((line, index) => (
+                        <div key={index} className="flex justify-between text-xs">
+                          <span>{line.name} · {line.percentage}%</span>
+                          <strong>{money(line.amount, quote.currency)}</strong>
+                        </div>
+                      ))}
+                  </section>
+                )}
+                {quote.instructions && <p className="whitespace-pre-wrap rounded-xl bg-[#F9F6FA] p-3 text-xs">
+                  Merchant instructions: {quote.instructions}
+                </p>}
+                {Array.isArray(quote.materials) && quote.materials.length > 0 && (
+                  <div>
+                    <h5 className="mb-1 text-xs font-bold">Approved materials</h5>
+                    {quote.materials.map((m, i) => <p key={i} className="text-xs text-[#766879]">
+                      {m.mode === 'CUSTOMER_SUPPLIED' ? 'Customer-supplied material' : m.productName}
+                      {m.variantName ? ' · ' + m.variantName : ''} · Qty {m.quantity || 1}
+                    </p>)}
+                  </div>
+                )}
+                {approvedOptionRows(quote).length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-[#e9deeb] p-3">
+                    <h5 className="mb-1 text-xs font-bold">Merchant-approved Options</h5>
+                    <p className="text-xs text-[#766879]">
+                      These are the business&apos;s final selected Options and charges for this approved revision.
+                    </p>
+                    {approvedOptionRows(quote).map((option, index) => (
+                      <div key={option.pieceId + '-' + option.origin_id + '-' + index}
+                        className="rounded-lg bg-[#F9F6FA] p-2 text-xs">
+                        <div className="flex justify-between gap-2">
+                          <span><strong>{option.label}</strong> · {option.values.join(', ')}</span>
+                          <strong>{money(option.price, quote.currency)}</strong>
+                        </div>
+                        {Object.values(option.image_urls || {}).map((image, idx) => {
+                          const url = previewImage(image.image_url);
+                          return url ? <img key={idx} alt={option.label}
+                            src={url} loading="lazy" className="mt-2 h-20 w-20 rounded object-contain" /> : null;
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {quote.options && Object.keys(quote.options).length > 0 && (
+                  <details className="rounded-xl border border-[#e9deeb] p-3">
+                    <summary className="cursor-pointer text-xs font-bold">Original customer-requested Options</summary>
+                    {Object.entries(quote.options).map(([key, value]) =>
+                      <p key={key} className="mt-1 text-xs text-[#766879]">{key}: {String(value)}</p>)}
+                  </details>
+                )}
+                {!accepted && selected.status === 'APPROVED' && (
+                  <button type="button" disabled={busy} onClick={() => void acceptQuote()}
+                    className="w-full rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+                    Accept this exact proposal
+                  </button>
+                )}
+                {accepted && selected.status !== 'CHECKED_OUT' && (
+                  <div className="space-y-3 rounded-xl border border-[#E7DDEA] p-3">
+                    <p className="text-xs font-bold text-[#5F3055]">Proposal accepted · Set fulfilment</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(quote.fulfillmentAssumption === 'PICKUP_ONLY'
+                        ? ['pickup'] as const : ['pickup','delivery'] as const).map(item =>
+                        <button type="button" key={item} disabled={busy || !!paymentReview}
+                          aria-pressed={fulfilment === item} onClick={() => {setFulfilment(item);setPaymentReview(null);}}
+                          className={'rounded-xl border p-2.5 text-xs font-bold ' +
+                            (fulfilment === item ? 'border-[#5F3055] bg-[#F6EFF7]' : 'border-[#E7DDEA]')}>
+                          {item === 'pickup' ? 'Pickup' : 'Delivery'}
+                        </button>)}
+                    </div>
+                    {fulfilment === 'delivery' && (
+                      <label className="block text-xs font-bold">
+                        Saved delivery address
+                        <select disabled={busy || !!paymentReview} value={addressId || ''}
+                          onChange={e => setAddressId(Number(e.target.value) || null)}
+                          className="mt-2 w-full rounded-xl border p-3 text-sm">
+                          <option value="">Choose saved address</option>
+                          {addresses.map(a => <option key={a.id} value={a.id}>
+                            {a.label || 'Address'} · {a.line1 || ''} · {a.city || ''} {a.pincode || ''}
+                          </option>)}
+                        </select>
+                        <p className="mt-2 font-normal text-[#837588]">
+                          Add a new address in regular Fiza checkout before using this screen.
+                        </p>
+                      </label>
+                    )}
+                    {quote.requiredAdvance === 0 ?
+                      <button type="button" disabled={busy} onClick={() => void submitZero()}
+                        className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
+                        Confirm order · Pay later
+                      </button> : (
+                        <>
+                          <label className="block text-xs font-bold">Pay advance securely
+                            <select value={provider} disabled={busy || !!paymentReview}
+                              onChange={e => setProvider(e.target.value as Provider)}
+                              className="mt-2 w-full rounded-xl border p-3 text-sm">
+                              {providers.map(p => <option key={p} value={p}>{p === 'STRIPE' ? 'Stripe' : 'Razorpay'}</option>)}
+                              {!providers.length && <option value="">No online provider</option>}
+                            </select>
+                          </label>
+                          {!paymentReview ? (
+                            <button type="button" disabled={busy || !providers.includes(provider)}
+                              onClick={() => void reviewAdvance()}
+                              className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
+                              Review locked advance · No payment yet
+                            </button>
+                          ) : <div className="space-y-3 rounded-xl bg-[#F8F2F8] p-3 text-xs">
+                            <p><strong>Advance due now:</strong> {money(paymentReview.amountDueNow, paymentReview.currency)}</p>
+                            <p><strong>Final total:</strong> {money(paymentReview.fullOrderTotal, paymentReview.currency)}</p>
+                            <p><strong>Remaining after payment:</strong> {money(paymentReview.balanceLater, paymentReview.currency)}</p>
+                            {paymentReview.status === 'READY_TO_PAY' && (
+                              <button type="button" disabled={busy} onClick={() => void pay()}
+                                className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
+                                Start test-mode {provider} payment
+                              </button>
+                            )}
+                            <button type="button" disabled={busy} onClick={() => void checkPayment()}
+                              className="w-full rounded-xl border border-[#5F3055] p-3 text-sm font-bold text-[#5F3055] disabled:opacity-50">
+                              Check previous payment / Recover order
+                            </button>
+                            <p className="text-[#7E6B7F]">
+                              This approval can only have one checkout session. Do not repeat a payment with an unknown outcome.
+                            </p>
+                          </div>}
+                        </>
+                      )}
+                  </div>
+                )}
+              </div> : <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
+                The saved quotation does not match the approved terms. Reload before accepting or paying.
+              </p>
+            )}
+            {(selected.status === 'CHECKED_OUT' || orderId) && (
+              <p className="rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">
+                Darzee order confirmed{orderId ? ' · Order #' + orderId : ''}.
+                You can now follow fulfilment and payments in My Orders.
+              </p>
+            )}
+            <button type="button" disabled={busy} onClick={() => void pick(selected.id)}
+              className="w-full rounded-xl border border-[#E1D4E2] p-3 text-xs font-bold">
+              Refresh latest merchant decision
+            </button>
+          </section>}
+        </main>
+        <footer className="shrink-0 border-t border-[#EEE5EE] bg-white p-4 text-center text-[11px] text-[#8E7C90]">
+          Only Darzee can confirm payment and order status. Customer acceptance alone is not payment.
+        </footer>
+      </section>
+    </div>
+  );
+}

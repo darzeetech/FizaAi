@@ -1,0 +1,156 @@
+import {
+  approvalSubmission, originalApprovalDesign, previewImage, reviewedMerchantQuote, submittedCustomerQuote, previousProposalTotal,
+  matchingStudioApproval,
+  type CustomerAiApproval, type StudioApprovalDraft,
+} from './customerAiApprovalApi';
+
+const draft: StudioApprovalDraft = {
+  serviceId: 123,
+  imageVersionId: 456,
+  selectedImageVersionIds: [457, 458],
+  serviceName: 'Custom suit',
+  materials: [{ productId: 98, variantId: 19, pieceIds: ['blazer'], quantity: 2, mode: 'CATALOG' }],
+  options: { 'Selection 1': 'Blazer lapel: peak' },
+  instructions: 'Tailoring reference',
+};
+
+const quote: CustomerAiApproval = {
+  id: 81, serviceId: 123, status: 'APPROVED',
+  proposalRevision: 2, createdAt: '2026-10-23T00:00:00',
+  originalDesignJson: '{"views":[{"imageUrl":"https://example.com/1.png"}]}',
+  approvedProposalJson: JSON.stringify({
+    sourceServiceId: 123, subtotal: 8500, tax: 500, delivery: 300, discount: 100,
+    total: 9200, requiredAdvance: 3000, currency: 'INR',
+  }),
+  approvedTotal: 9200, requiredAdvance: 3000, currency: 'INR',
+  decisionReason: null, acceptedProposalRevision: null,
+  customerAcceptedAt: null, approvedProposalSha256: 'a'.repeat(64),
+};
+
+describe('Fiza customer AI approval contract and safety', () => {
+  it('matches only the immutable source root and service, not unrelated request photos', () => {
+    const original = {
+      ...quote,
+      id: 81,
+      originalDesignJson: JSON.stringify({
+        rootImageVersionId: 456,
+        views: [{ imageVersionId: 456, imageUrl: 'https://example.com/a.png' }],
+      }),
+    };
+    const anotherService = { ...original, id: 82, serviceId: 777 };
+    const newer = { ...original, id: 83, status: 'PENDING' as const };
+
+    expect(matchingStudioApproval([anotherService, original, newer], 456, 123)?.id).toBe(83);
+    expect(matchingStudioApproval([original], 457, 123)).toBeNull();
+    expect(matchingStudioApproval([original], 456, 777)).toBeNull();
+    expect(matchingStudioApproval([{
+      ...original,
+      originalDesignJson: '{"views":[{"imageVersionId":456}]}',
+    }], 456, 123)).toBeNull();
+  });
+
+  it('sends original merchant service / owner image ID and stable idempotency, never price', () => {
+    const request = approvalSubmission(draft);
+    expect(request).toEqual({
+      serviceId: 123, imageVersionId: 456,
+      idempotencyKey: 'fiza-studio-456-123',
+      selectedImageVersionIds: [457, 458],
+      materials: draft.materials, options: draft.options, instructions: draft.instructions,
+    });
+    expect(JSON.stringify(request)).not.toMatch(/approvedTotal|requiredAdvance|price|payment/);
+    expect(approvalSubmission(draft).idempotencyKey).toBe(request.idempotencyKey);
+  });
+
+  it('keeps reference materials uncharged and requires variants for purchases', () => {
+    const purchase = {...draft.materials[0], mode: 'PURCHASE' as const};
+    expect(approvalSubmission({...draft, materials: [purchase]}).materials[0].mode)
+      .toBe('PURCHASE');
+    expect(() => approvalSubmission({...draft, materials: [{...purchase, variantId: null}]}))
+      .toThrow();
+    expect(approvalSubmission({...draft, materials: [{...purchase, mode: 'REFERENCE'}]}).materials[0].mode)
+      .toBe('REFERENCE');
+  });
+
+  it('does not silently truncate a large gallery or accept repeated/root child image IDs', () => {
+    expect(() => approvalSubmission({...draft,selectedImageVersionIds: [1,2,3,4,5]})).toThrow();
+    expect(() => approvalSubmission({...draft,selectedImageVersionIds: [457,457]})).toThrow();
+    expect(() => approvalSubmission({...draft,selectedImageVersionIds: [456]})).toThrow();
+    expect(() => approvalSubmission({...draft,imageVersionId: 0})).toThrow();
+  });
+
+  it('rejects malformed materials and Option values before customer submission', () => {
+    expect(() => approvalSubmission({...draft,materials: [{...draft.materials[0],productId: null}]})).toThrow();
+    expect(() => approvalSubmission({...draft,options: {'piece:key':'unsafe identifier'}})).toThrow();
+    expect(() => approvalSubmission({...draft,instructions: 'a'.repeat(3001)})).toThrow();
+  });
+
+  it('requires exact backend-approved revision/hash and consistent authoritative amounts', () => {
+    expect(reviewedMerchantQuote(quote)?.total).toBe(9200);
+    expect(reviewedMerchantQuote({...quote, status: 'PENDING'})).toBeNull();
+    expect(reviewedMerchantQuote({...quote, approvedProposalSha256: null})).toBeNull();
+    expect(reviewedMerchantQuote({...quote, approvedTotal: 9201})).toBeNull();
+    expect(reviewedMerchantQuote({...quote, requiredAdvance: 10000})).toBeNull();
+    expect(reviewedMerchantQuote({...quote, approvedProposalJson: '{"total":99}'})).toBeNull();
+  });
+
+  it('shows only safe HTTPS saved image references and treats invalid JSON as unavailable', () => {
+    expect(previewImage('javascript:alert(1)')).toBeNull();
+    expect(previewImage('http://example.org/x')).toBeNull();
+    expect(previewImage('https://example.org/x')).toBe('https://example.org/x');
+    expect(originalApprovalDesign(quote)?.views).toHaveLength(1);
+    expect(originalApprovalDesign({...quote, originalDesignJson: 'invalid'})).toBeNull();
+  });
+});
+
+it('surfaces the merchant approved typed Options instead of mistaking original labels for final choices', () => {
+  const saved = {
+    ...quote,
+    approvedProposalJson: JSON.stringify({
+      sourceServiceId: 123, subtotal: 8500, tax: 500, delivery: 300, discount: 100,
+      total: 9200, requiredAdvance: 3000, currency: 'INR',
+      options: { 'Selection 1': 'Blazer — Type: Tuxedo' },
+      checkoutOptions: [{
+        atomic_outfit_id: 13,
+        single_select: [{ origin_id: 21, label: 'Type', values: ['Jodhpuri'], price: 150,
+          image_urls: { Jodhpuri: { image_url: 'https://example.org/option.png' } },
+        }],
+      }],
+    }),
+  };
+  const parsed = reviewedMerchantQuote(saved);
+  expect(parsed?.options?.['Selection 1']).toContain('Tuxedo');
+  expect(parsed?.checkoutOptions?.[0].single_select?.[0].values).toEqual(['Jodhpuri']);
+});
+
+it('displays only the server-frozen submitted quote and rejects untrusted draft amounts', () => {
+  const pending: CustomerAiApproval = {
+    ...quote, status: 'PENDING', approvedProposalJson: null,
+    approvedTotal: null, requiredAdvance: null,
+    originalDesignJson: JSON.stringify({
+      views: [],
+      submittedQuote: {
+        ready: true, needsConfirmation: [], serviceBaseSubtotal: 8100,
+        optionsPrice: 100, subtotal: 8200, tax: 1476, total: 9676,
+        currency: 'INR', fulfillmentAssumption: 'PICKUP_ONLY',
+      },
+    }),
+  };
+  expect(submittedCustomerQuote(pending)?.total).toBe(9676);
+  expect(submittedCustomerQuote(pending)?.fulfillmentAssumption).toBe('PICKUP_ONLY');
+  expect(submittedCustomerQuote({ ...pending, originalDesignJson: '{}' })).toBeNull();
+  expect(submittedCustomerQuote({
+    ...pending, originalDesignJson: JSON.stringify({
+      submittedQuote: { ready: true, total: -1,
+        currency: 'INR', needsConfirmation: [], fulfillmentAssumption: 'PICKUP_ONLY' },
+    }),
+  })).toBeNull();
+});
+
+it('shows the immediately preceding merchant price for a resent proposal', () => {
+  expect(previousProposalTotal({
+    sourceServiceId: 1, subtotal: 900, tax: 0, delivery: 0, discount: 0,
+    total: 900, requiredAdvance: 0, currency: 'INR',
+    revisionHistory: [{ revision: 1, sha256: 'a', quote: { total: 1000 } }],
+  })).toBe(1000);
+  expect(previousProposalTotal(null)).toBeNull();
+});

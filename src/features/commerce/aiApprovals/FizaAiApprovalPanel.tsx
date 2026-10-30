@@ -146,19 +146,23 @@ export default function FizaAiApprovalPanel({
   useEffect(() => {
     if (!draft) return;
     let alive = true;
-    loadDeliveryAddresses(username).then((list) => {
-      if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
-      const rows: Address[] = Array.isArray(list) ? list : [];
-      setAddresses(rows);
-      setRequestAddressId((id) =>
-        id && rows.some((a) => a.id === id)
-          ? id
-          : rows.find((a) => Boolean((a as any).is_default))?.id || rows[0]?.id || null
-      );
-    }).catch(() => {
-      if (alive) setAddresses([]);
-    });
-    return () => { alive = false; };
+    loadDeliveryAddresses(username)
+      .then((list) => {
+        if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+        const rows: Address[] = Array.isArray(list) ? list : [];
+        setAddresses(rows);
+        setRequestAddressId((id) =>
+          id && rows.some((a) => a.id === id)
+            ? id
+            : rows.find((a) => Boolean((a as any).is_default))?.id || rows[0]?.id || null
+        );
+      })
+      .catch(() => {
+        if (alive) setAddresses([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [draft?.serviceId, draft?.imageVersionId, username]);
 
   const selectedId = selected?.id;
@@ -632,9 +636,13 @@ export default function FizaAiApprovalPanel({
                 <div className="flex gap-4 text-sm">
                   {(['pickup', 'delivery'] as const).map((choice) => (
                     <label key={choice} className="flex items-center gap-2">
-                      <input type="radio" name="approval-fulfillment-preference"
-                        value={choice} checked={requestFulfillment === choice}
-                        onChange={() => setRequestFulfillment(choice)} />
+                      <input
+                        type="radio"
+                        name="approval-fulfillment-preference"
+                        value={choice}
+                        checked={requestFulfillment === choice}
+                        onChange={() => setRequestFulfillment(choice)}
+                      />
                       {choice === 'pickup' ? 'Pickup' : 'Delivery'}
                     </label>
                   ))}
@@ -642,9 +650,11 @@ export default function FizaAiApprovalPanel({
                 {requestFulfillment === 'delivery' && (
                   <label className="mt-2 block text-xs">
                     Delivery address (merchant confirms shipping fee)
-                    <select value={requestAddressId || ''}
+                    <select
+                      value={requestAddressId || ''}
                       onChange={(event) => setRequestAddressId(Number(event.target.value) || null)}
-                      className="mt-1 w-full rounded-lg border p-2">
+                      className="mt-1 w-full rounded-lg border p-2"
+                    >
                       <option value="">Choose a saved address</option>
                       {addresses.map((address) => (
                         <option key={address.id} value={address.id}>

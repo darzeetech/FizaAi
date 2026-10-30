@@ -317,10 +317,7 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
   ) {
     throw new Error('Choose a saved delivery address before requesting delivery.');
   }
-  if (
-    draft.fulfillmentPreference !== 'DELIVERY' &&
-    draft.preferredDeliveryAddressId != null
-  ) {
+  if (draft.fulfillmentPreference !== 'DELIVERY' && draft.preferredDeliveryAddressId != null) {
     throw new Error('A pickup request cannot include a delivery address.');
   }
   for (const [key, value] of Object.entries(draft.options)) {

@@ -79,6 +79,12 @@ export default function FizaAiApprovalPanel({
   const [fulfilment, setFulfilment] = useState<'pickup' | 'delivery'>('pickup');
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState<number | null>(null);
+  const [requestFulfillment, setRequestFulfillment] = useState<'pickup' | 'delivery'>(
+    draft?.fulfillmentPreference === 'DELIVERY' ? 'delivery' : 'pickup'
+  );
+  const [requestAddressId, setRequestAddressId] = useState<number | null>(
+    draft?.preferredDeliveryAddressId || null
+  );
   const [provider, setProvider] = useState<Provider>('RAZORPAY');
   const [capabilities, setCapabilities] = useState<CustomerCheckoutCapabilities | null>(null);
   const [paymentReview, setPaymentReview] = useState<ApprovalPaymentQuote | null>(null);
@@ -133,6 +139,27 @@ export default function FizaAiApprovalPanel({
       cancelled = true;
     };
   }, [username]);
+
+  // docs/fiza-ai-approval-fulfillment-v1.md:
+  // Resolve the customer's real saved addresses before allowing delivery request.
+  // A preferred address is a selection, never an authoritative shipping rate.
+  useEffect(() => {
+    if (!draft) return;
+    let alive = true;
+    loadDeliveryAddresses(username).then((list) => {
+      if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+      const rows: Address[] = Array.isArray(list) ? list : [];
+      setAddresses(rows);
+      setRequestAddressId((id) =>
+        id && rows.some((a) => a.id === id)
+          ? id
+          : rows.find((a) => Boolean((a as any).is_default))?.id || rows[0]?.id || null
+      );
+    }).catch(() => {
+      if (alive) setAddresses([]);
+    });
+    return () => { alive = false; };
+  }, [draft?.serviceId, draft?.imageVersionId, username]);
 
   const selectedId = selected?.id;
   useEffect(() => {
@@ -206,7 +233,11 @@ export default function FizaAiApprovalPanel({
     setError('');
     setNotice('');
     try {
-      approvalSubmission(draft);
+      approvalSubmission({
+        ...draft,
+        fulfillmentPreference: requestFulfillment === 'delivery' ? 'DELIVERY' : 'PICKUP',
+        preferredDeliveryAddressId: requestFulfillment === 'delivery' ? requestAddressId : null,
+      });
     } catch (reason: any) {
       setError(reason?.message || 'Review your design.');
       return;
@@ -220,7 +251,11 @@ export default function FizaAiApprovalPanel({
     setBusy(true);
     try {
       ensureOwner();
-      const created = await submitAiApproval(username, draft);
+      const created = await submitAiApproval(username, {
+        ...draft,
+        fulfillmentPreference: requestFulfillment === 'delivery' ? 'DELIVERY' : 'PICKUP',
+        preferredDeliveryAddressId: requestFulfillment === 'delivery' ? requestAddressId : null,
+      });
       ensureOwner();
       await reload(created.id);
       setNotice('Your design is with the business. No order or payment has been created.');
@@ -592,9 +627,43 @@ export default function FizaAiApprovalPanel({
                 the configured service and Option prices when you submit. The business reviews
                 feasibility and approves the quote. No payment is taken now.
               </p>
+              <fieldset className="mt-3 rounded-xl border border-[#E4D9E6] p-3">
+                <legend className="text-xs font-semibold">Preferred fulfillment</legend>
+                <div className="flex gap-4 text-sm">
+                  {(['pickup', 'delivery'] as const).map((choice) => (
+                    <label key={choice} className="flex items-center gap-2">
+                      <input type="radio" name="approval-fulfillment-preference"
+                        value={choice} checked={requestFulfillment === choice}
+                        onChange={() => setRequestFulfillment(choice)} />
+                      {choice === 'pickup' ? 'Pickup' : 'Delivery'}
+                    </label>
+                  ))}
+                </div>
+                {requestFulfillment === 'delivery' && (
+                  <label className="mt-2 block text-xs">
+                    Delivery address (merchant confirms shipping fee)
+                    <select value={requestAddressId || ''}
+                      onChange={(event) => setRequestAddressId(Number(event.target.value) || null)}
+                      className="mt-1 w-full rounded-lg border p-2">
+                      <option value="">Choose a saved address</option>
+                      {addresses.map((address) => (
+                        <option key={address.id} value={address.id}>
+                          {address.label || address.line1 || 'Saved address'}
+                          {address.pincode ? ' · ' + address.pincode : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <p className="mt-2 text-xs text-[#827488]">
+                  {requestFulfillment === 'delivery'
+                    ? 'Shipping is not included until the business confirms the rate.'
+                    : 'Pickup selected. You can review the merchant quote before acceptance.'}
+                </p>
+              </fieldset>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || (requestFulfillment === 'delivery' && !requestAddressId)}
                 onClick={() => void send()}
                 className="mt-3 w-full rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >

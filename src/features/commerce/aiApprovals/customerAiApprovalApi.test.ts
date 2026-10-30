@@ -91,6 +91,17 @@ describe('Fiza customer AI approval contract and safety', () => {
     expect(approvalSubmission(draft).idempotencyKey).toBe(request.idempotencyKey);
   });
 
+  it('preserves request-level pickup/delivery preference without trusting a shipping price', () => {
+    expect(approvalSubmission({...draft, fulfillmentPreference: 'PICKUP'}).fulfillmentPreference)
+      .toBe('PICKUP');
+    expect(approvalSubmission({...draft, fulfillmentPreference: 'DELIVERY',
+      preferredDeliveryAddressId: 17}).preferredDeliveryAddressId).toBe(17);
+    expect(() => approvalSubmission({...draft, fulfillmentPreference: 'DELIVERY'}))
+      .toThrow(/delivery address/i);
+    expect(() => approvalSubmission({...draft, fulfillmentPreference: 'PICKUP',
+      preferredDeliveryAddressId: 17})).toThrow(/pickup/i);
+  });
+
   it('keeps reference materials uncharged and requires variants for purchases', () => {
     const purchase = { ...draft.materials[0], mode: 'PURCHASE' as const };
     expect(approvalSubmission({ ...draft, materials: [purchase] }).materials[0].mode).toBe(

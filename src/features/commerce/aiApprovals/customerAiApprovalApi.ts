@@ -45,6 +45,8 @@ export type StudioApprovalDraft = {
   options: Record<string, string>;
   instructions: string;
   serviceName: string;
+  fulfillmentPreference?: 'PICKUP' | 'DELIVERY';
+  preferredDeliveryAddressId?: number | null;
 };
 
 export type ApprovalFulfilment = {
@@ -303,6 +305,24 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
       throw new Error('Review your merchant materials and variants before requesting approval.');
     }
   }
+  if (
+    draft.fulfillmentPreference != null &&
+    !['PICKUP', 'DELIVERY'].includes(draft.fulfillmentPreference)
+  ) {
+    throw new Error('Choose Pickup or Delivery before sending.');
+  }
+  if (
+    draft.fulfillmentPreference === 'DELIVERY' &&
+    (!id(draft.preferredDeliveryAddressId) || draft.preferredDeliveryAddressId == null)
+  ) {
+    throw new Error('Choose a saved delivery address before requesting delivery.');
+  }
+  if (
+    draft.fulfillmentPreference !== 'DELIVERY' &&
+    draft.preferredDeliveryAddressId != null
+  ) {
+    throw new Error('A pickup request cannot include a delivery address.');
+  }
   for (const [key, value] of Object.entries(draft.options)) {
     if (!/^[a-zA-Z0-9 _.-]{1,120}$/.test(key) || typeof value !== 'string' || value.length > 500) {
       throw new Error('One selected Option cannot be submitted. Review the service Options.');
@@ -316,6 +336,14 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
     materials: draft.materials,
     options: draft.options,
     instructions: draft.instructions,
+    ...(draft.fulfillmentPreference
+      ? {
+          fulfillmentPreference: draft.fulfillmentPreference,
+          ...(draft.preferredDeliveryAddressId != null
+            ? { preferredDeliveryAddressId: draft.preferredDeliveryAddressId }
+            : {}),
+        }
+      : {}),
   };
 }
 

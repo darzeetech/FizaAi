@@ -1117,6 +1117,39 @@ export default function BusinessAIStudio({
       ];
     });
 
+  // docs/fiza-ai-approval-purchased-material-lines-v1.md:
+  // Only forward real merchant catalog IDs and immutable value references.
+  // Free-text / legacy Options stay label-only for merchant review.
+  const configurationOptionHints = () => {
+    let selectionIndex = 0;
+    return choices.flatMap(({ piece, group, index }) => {
+      const chosen = options[`${piece.id}:${groupId(group, index)}`];
+      if (chosen === null || chosen === undefined || chosen === '' ||
+          (Array.isArray(chosen) && !chosen.length) || chosen === 0) return [];
+      selectionIndex += 1;
+      const pieceId = Number(piece.id);
+      const optionId = Number(group?.id);
+      const refs = (Array.isArray(chosen) ? chosen : [chosen]).map((value) => {
+        const found = valuesOf(group).find(
+          (entry: any, i: number) => valueId(entry, i) === String(value)
+        );
+        return found?.ref_id ?? found?.refId ?? null;
+      });
+      if (!Number.isSafeInteger(pieceId) || pieceId <= 0 ||
+          !Number.isSafeInteger(optionId) || optionId <= 0 ||
+          refs.length === 0 ||
+          refs.some((ref) => typeof ref !== 'string' || !ref.trim() || ref.length > 128)) {
+        return [];
+      }
+      return [{
+        selectionKey: 'Selection ' + selectionIndex,
+        pieceId,
+        optionId,
+        valueRefs: refs as string[],
+      }];
+    });
+  };
+
   const buildDesign = (): BusinessDesign | null => {
     if (!selectedService || !business) return null;
     return {
@@ -1436,6 +1469,7 @@ export default function BusinessAIStudio({
       selectedImageVersionIds: selectedImages,
       materials: materialRecords,
       options: requestedOptions,
+      optionHints: configurationOptionHints(),
       instructions: studioOrderOptions.notes,
       serviceName: selectedService.name,
     };

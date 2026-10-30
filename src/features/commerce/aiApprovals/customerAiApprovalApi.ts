@@ -37,12 +37,20 @@ export type MaterialProposal = {
   mode: 'PURCHASE' | 'REFERENCE' | 'CATALOG' | 'CUSTOMER_SUPPLIED';
 };
 
+export type CanonicalApprovalOptionHint = {
+  selectionKey: string;
+  pieceId: number;
+  optionId: number;
+  valueRefs: string[];
+};
+
 export type StudioApprovalDraft = {
   serviceId: number;
   imageVersionId: number;
   selectedImageVersionIds: number[];
   materials: MaterialProposal[];
   options: Record<string, string>;
+  optionHints?: CanonicalApprovalOptionHint[];
   instructions: string;
   serviceName: string;
   fulfillmentPreference?: 'PICKUP' | 'DELIVERY';
@@ -320,6 +328,20 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
   if (draft.fulfillmentPreference !== 'DELIVERY' && draft.preferredDeliveryAddressId != null) {
     throw new Error('A pickup request cannot include a delivery address.');
   }
+  const hints = draft.optionHints || [];
+  if (hints.length > 40) throw new Error('Too many selected merchant Option identities.');
+  const seenHintKeys = new Set<string>();
+  for (const hint of hints) {
+    if (!Object.prototype.hasOwnProperty.call(draft.options, hint.selectionKey) ||
+        seenHintKeys.has(hint.selectionKey) || !id(hint.pieceId) || !id(hint.optionId) ||
+        !Array.isArray(hint.valueRefs) || hint.valueRefs.length < 1 ||
+        hint.valueRefs.length > 16 || new Set(hint.valueRefs).size !== hint.valueRefs.length ||
+        hint.valueRefs.some((ref) => typeof ref !== 'string' ||
+          !ref.trim() || ref.length > 128)) {
+      throw new Error('One selected merchant Option identity is invalid.');
+    }
+    seenHintKeys.add(hint.selectionKey);
+  }
   for (const [key, value] of Object.entries(draft.options)) {
     if (!/^[a-zA-Z0-9 _.-]{1,120}$/.test(key) || typeof value !== 'string' || value.length > 500) {
       throw new Error('One selected Option cannot be submitted. Review the service Options.');
@@ -332,6 +354,7 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
     selectedImageVersionIds: selected,
     materials: draft.materials,
     options: draft.options,
+    ...(hints.length ? { optionHints: hints } : {}),
     instructions: draft.instructions,
     ...(draft.fulfillmentPreference
       ? {

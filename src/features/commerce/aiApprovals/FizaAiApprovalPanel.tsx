@@ -954,6 +954,19 @@ export default function FizaAiApprovalPanel({
                         <strong>{money(amount, quote.currency)}</strong>
                       </div>
                     ))}
+                    {quote.fulfillmentType === 'DELIVERY' && (
+                      <div className="rounded-xl bg-[#F8F2F9] p-3 text-xs text-[#5E4C63]">
+                        <strong>Merchant-approved delivery</strong>
+                        <p className="mt-1">
+                          Shiprocket · Destination PIN {quote.destinationPincode}
+                          {' · '}Paid by {quote.deliveryPayer === 'CUSTOMER' ? 'customer' : 'business'}
+                        </p>
+                        <p className="mt-1">
+                          The approved saved address and courier charge are locked.
+                          Changing the delivery address requires a new proposal.
+                        </p>
+                      </div>
+                    )}
                     {Array.isArray(quote.extraPrices) && quote.extraPrices.length > 0 && (
                       <section className="rounded-xl border border-[#e9deeb] p-3">
                         <h5 className="mb-2 text-xs font-bold">

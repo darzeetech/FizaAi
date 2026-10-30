@@ -13,3 +13,6 @@ No database schema changes or migrations. Optional response properties and mater
 
 ## Validation
 Focused Jest coverage added for purchase vs reference mode and variant requirement. Local build and authenticated staging tests pending: initial purchase subtotal, reference-only zero charge, merchant revision, accepted quote amount, no duplicate cart/products, and order check. No production deployment.
+
+## Scoped formatting and build verification
+The legacy full repository CI build reports existing unrelated Prettier/ESLint warnings. This feature runs scoped Prettier on only its changed approval and Business Studio files, followed by TypeScript, focused approval tests and a no-deploy stage build. It does not disable security/payment tests, and global CI remains separately reported. GitHub Actions logs are the developer validation report; no frontend token or customer data logging is added.

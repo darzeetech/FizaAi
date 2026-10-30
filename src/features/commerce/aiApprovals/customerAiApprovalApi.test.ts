@@ -92,17 +92,19 @@ describe('Fiza customer AI approval contract and safety', () => {
   });
 
   it('accepts bounded canonical merchant Option identity hints without prices', () => {
-    const hints = [{ selectionKey: 'Selection 1', pieceId: 13, optionId: 21,
-      valueRefs: ['value-ref-17'] }];
+    const hints = [
+      { selectionKey: 'Selection 1', pieceId: 13, optionId: 21, valueRefs: ['value-ref-17'] },
+    ];
     expect(approvalSubmission({ ...draft, optionHints: hints }).optionHints).toEqual(hints);
-    expect(() => approvalSubmission({ ...draft,
-      optionHints: [{ ...hints[0], selectionKey: 'Selection 2' }] }))
-      .toThrow(/Option identity/i);
-    expect(() => approvalSubmission({ ...draft,
-      optionHints: [{ ...hints[0], valueRefs: ['x', 'x'] }] }))
-      .toThrow(/Option identity/i);
-    expect(JSON.stringify(approvalSubmission({ ...draft, optionHints: hints })))
-      .not.toMatch(/unitPrice|selectedPrice|optionPrice/i);
+    expect(() =>
+      approvalSubmission({ ...draft, optionHints: [{ ...hints[0], selectionKey: 'Selection 2' }] })
+    ).toThrow(/Option identity/i);
+    expect(() =>
+      approvalSubmission({ ...draft, optionHints: [{ ...hints[0], valueRefs: ['x', 'x'] }] })
+    ).toThrow(/Option identity/i);
+    expect(JSON.stringify(approvalSubmission({ ...draft, optionHints: hints }))).not.toMatch(
+      /unitPrice|selectedPrice|optionPrice/i
+    );
   });
 
   it('preserves request-level pickup/delivery preference without trusting a shipping price', () => {

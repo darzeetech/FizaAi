@@ -1124,8 +1124,14 @@ export default function BusinessAIStudio({
     let selectionIndex = 0;
     return choices.flatMap(({ piece, group, index }) => {
       const chosen = options[`${piece.id}:${groupId(group, index)}`];
-      if (chosen === null || chosen === undefined || chosen === '' ||
-          (Array.isArray(chosen) && !chosen.length) || chosen === 0) return [];
+      if (
+        chosen === null ||
+        chosen === undefined ||
+        chosen === '' ||
+        (Array.isArray(chosen) && !chosen.length) ||
+        chosen === 0
+      )
+        return [];
       selectionIndex += 1;
       const pieceId = Number(piece.id);
       const optionId = Number(group?.id);
@@ -1135,18 +1141,24 @@ export default function BusinessAIStudio({
         );
         return found?.ref_id ?? found?.refId ?? null;
       });
-      if (!Number.isSafeInteger(pieceId) || pieceId <= 0 ||
-          !Number.isSafeInteger(optionId) || optionId <= 0 ||
-          refs.length === 0 ||
-          refs.some((ref) => typeof ref !== 'string' || !ref.trim() || ref.length > 128)) {
+      if (
+        !Number.isSafeInteger(pieceId) ||
+        pieceId <= 0 ||
+        !Number.isSafeInteger(optionId) ||
+        optionId <= 0 ||
+        refs.length === 0 ||
+        refs.some((ref) => typeof ref !== 'string' || !ref.trim() || ref.length > 128)
+      ) {
         return [];
       }
-      return [{
-        selectionKey: 'Selection ' + selectionIndex,
-        pieceId,
-        optionId,
-        valueRefs: refs as string[],
-      }];
+      return [
+        {
+          selectionKey: 'Selection ' + selectionIndex,
+          pieceId,
+          optionId,
+          valueRefs: refs as string[],
+        },
+      ];
     });
   };
 

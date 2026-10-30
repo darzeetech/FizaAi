@@ -332,12 +332,17 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
   if (hints.length > 40) throw new Error('Too many selected merchant Option identities.');
   const seenHintKeys = new Set<string>();
   for (const hint of hints) {
-    if (!Object.prototype.hasOwnProperty.call(draft.options, hint.selectionKey) ||
-        seenHintKeys.has(hint.selectionKey) || !id(hint.pieceId) || !id(hint.optionId) ||
-        !Array.isArray(hint.valueRefs) || hint.valueRefs.length < 1 ||
-        hint.valueRefs.length > 16 || new Set(hint.valueRefs).size !== hint.valueRefs.length ||
-        hint.valueRefs.some((ref) => typeof ref !== 'string' ||
-          !ref.trim() || ref.length > 128)) {
+    if (
+      !Object.prototype.hasOwnProperty.call(draft.options, hint.selectionKey) ||
+      seenHintKeys.has(hint.selectionKey) ||
+      !id(hint.pieceId) ||
+      !id(hint.optionId) ||
+      !Array.isArray(hint.valueRefs) ||
+      hint.valueRefs.length < 1 ||
+      hint.valueRefs.length > 16 ||
+      new Set(hint.valueRefs).size !== hint.valueRefs.length ||
+      hint.valueRefs.some((ref) => typeof ref !== 'string' || !ref.trim() || ref.length > 128)
+    ) {
       throw new Error('One selected merchant Option identity is invalid.');
     }
     seenHintKeys.add(hint.selectionKey);

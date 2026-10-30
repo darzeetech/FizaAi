@@ -86,12 +86,21 @@ export type MerchantApprovedQuote = {
   instructions?: string;
   materialsSubtotal?: number;
   serviceSubtotal?: number;
-  materials?: Array<{ productName?: string; variantName?: string; mode?: string;
-    quantity?: number; pieceIds?: string[]; unitPrice?: number }>;
+  materials?: Array<{
+    productName?: string;
+    variantName?: string;
+    mode?: string;
+    quantity?: number;
+    pieceIds?: string[];
+    unitPrice?: number;
+  }>;
   options?: Record<string, string>;
   fulfillmentAssumption?: 'PICKUP_ONLY';
-  revisionHistory?: Array<{ revision: number; sha256: string;
-    quote: { total?: number; currency?: string } }>;
+  revisionHistory?: Array<{
+    revision: number;
+    sha256: string;
+    quote: { total?: number; currency?: string };
+  }>;
   checkoutOptions?: Array<{
     atomic_outfit_id: number;
     single_select?: ApprovedOption[];
@@ -109,14 +118,18 @@ export type ApprovedOption = {
 };
 
 export function approvedOptionRows(quote: MerchantApprovedQuote | null) {
-  return (quote?.checkoutOptions || []).flatMap(piece =>
-    [...(piece.single_select || []), ...(piece.multi_select || []),
-      ...(piece.input_number || []), ...(piece.multi_line_text || [])]
-      .map(option => ({ pieceId: piece.atomic_outfit_id, ...option }))
+  return (quote?.checkoutOptions || []).flatMap((piece) =>
+    [
+      ...(piece.single_select || []),
+      ...(piece.multi_select || []),
+      ...(piece.input_number || []),
+      ...(piece.multi_line_text || []),
+    ].map((option) => ({ pieceId: piece.atomic_outfit_id, ...option }))
   );
 }
 
-const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : NaN;
+const number = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : NaN;
 const id = (value: unknown): number => {
   const x = Number(value);
   return Number.isSafeInteger(x) && x > 0 ? x : 0;
@@ -156,14 +169,16 @@ export function matchingStudioApproval(
 ): CustomerAiApproval | null {
   if (!id(rootImageVersionId) || !id(serviceId)) return null;
 
-  return approvals
-    .filter((approval) => {
-      if (approval.serviceId !== serviceId) return false;
-      const source = originalApprovalDesign(approval);
+  return (
+    approvals
+      .filter((approval) => {
+        if (approval.serviceId !== serviceId) return false;
+        const source = originalApprovalDesign(approval);
 
-      return id(source?.rootImageVersionId) === rootImageVersionId;
-    })
-    .sort((left, right) => right.id - left.id)[0] || null;
+        return id(source?.rootImageVersionId) === rootImageVersionId;
+      })
+      .sort((left, right) => right.id - left.id)[0] || null
+  );
 }
 
 /** docs/fiza-ai-approval-customer-v1.md: saved backend quote, never client pricing. */
@@ -179,60 +194,90 @@ export type CustomerSubmittedQuote = {
   currency: string | null;
   fulfillmentAssumption: 'PICKUP_ONLY';
 };
-export function submittedCustomerQuote(approval: CustomerAiApproval): CustomerSubmittedQuote | null {
+export function submittedCustomerQuote(
+  approval: CustomerAiApproval
+): CustomerSubmittedQuote | null {
   const source = originalApprovalDesign(approval);
   const quote = source?.submittedQuote;
-  if (!quote || typeof quote.ready !== 'boolean' ||
-      !Array.isArray(quote.needsConfirmation) ||
-      (quote.total != null && (!Number.isFinite(quote.total) || quote.total < 0)) ||
-      (quote.currency != null && !/^[A-Z]{3}$/.test(quote.currency)) ||
-      quote.fulfillmentAssumption !== 'PICKUP_ONLY') return null;
+  if (
+    !quote ||
+    typeof quote.ready !== 'boolean' ||
+    !Array.isArray(quote.needsConfirmation) ||
+    (quote.total != null && (!Number.isFinite(quote.total) || quote.total < 0)) ||
+    (quote.currency != null && !/^[A-Z]{3}$/.test(quote.currency)) ||
+    quote.fulfillmentAssumption !== 'PICKUP_ONLY'
+  )
+    return null;
   return quote as CustomerSubmittedQuote;
 }
 
 export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApprovedQuote | null {
-  if (!['APPROVED', 'CHECKED_OUT'].includes(approval.status) ||
-    !Number.isSafeInteger(approval.proposalRevision) || approval.proposalRevision < 1 ||
-    !/^[0-9a-f]{64}$/.test(approval.approvedProposalSha256 || '')) return null;
+  if (
+    !['APPROVED', 'CHECKED_OUT'].includes(approval.status) ||
+    !Number.isSafeInteger(approval.proposalRevision) ||
+    approval.proposalRevision < 1 ||
+    !/^[0-9a-f]{64}$/.test(approval.approvedProposalSha256 || '')
+  )
+    return null;
   const q = safeJson(approval.approvedProposalJson);
-  if (!q || id(q.sourceServiceId) !== approval.serviceId ||
+  if (
+    !q ||
+    id(q.sourceServiceId) !== approval.serviceId ||
     number(q.total) !== number(approval.approvedTotal) ||
     number(q.requiredAdvance) !== number(approval.requiredAdvance) ||
     q.currency !== approval.currency ||
-    !Number.isFinite(q.subtotal) || !Number.isFinite(q.tax) ||
-    !Number.isFinite(q.delivery) || !Number.isFinite(q.discount) ||
+    !Number.isFinite(q.subtotal) ||
+    !Number.isFinite(q.tax) ||
+    !Number.isFinite(q.delivery) ||
+    !Number.isFinite(q.discount) ||
     [q.subtotal, q.tax, q.delivery, q.discount, q.total, q.requiredAdvance].some(
-      x => typeof x !== 'number' || !Number.isFinite(x) || x < 0
+      (x) => typeof x !== 'number' || !Number.isFinite(x) || x < 0
     ) ||
     Math.abs(q.subtotal + q.tax + q.delivery - q.discount - q.total) > 0.001 ||
-    q.requiredAdvance > q.total || !/^[A-Z]{3}$/.test(q.currency)) return null;
+    q.requiredAdvance > q.total ||
+    !/^[A-Z]{3}$/.test(q.currency)
+  )
+    return null;
   return q as MerchantApprovedQuote;
 }
 
 export function approvalSubmission(draft: StudioApprovalDraft) {
   const selected = draft.selectedImageVersionIds;
-  if (!id(draft.serviceId) || !id(draft.imageVersionId) ||
-    !Array.isArray(selected) || selected.length > 4 || selected.some(v => !id(v)) ||
+  if (
+    !id(draft.serviceId) ||
+    !id(draft.imageVersionId) ||
+    !Array.isArray(selected) ||
+    selected.length > 4 ||
+    selected.some((v) => !id(v)) ||
     new Set(selected).size !== selected.length ||
-    selected.includes(draft.imageVersionId)) {
-    throw new Error('Select one saved Fiza main image and up to four different saved view versions.');
+    selected.includes(draft.imageVersionId)
+  ) {
+    throw new Error(
+      'Select one saved Fiza main image and up to four different saved view versions.'
+    );
   }
-  if (draft.materials.length > 30 || draft.instructions.length > 3000 ||
-    Object.keys(draft.options).length > 40) {
+  if (
+    draft.materials.length > 30 ||
+    draft.instructions.length > 3000 ||
+    Object.keys(draft.options).length > 40
+  ) {
     throw new Error('Too many materials, Options or instructions for the request.');
   }
   for (const material of draft.materials) {
-    if (!id(material.quantity) || !Array.isArray(material.pieceIds) ||
-      material.pieceIds.length > 12 || material.pieceIds.some(x => !/^[a-zA-Z0-9_-]{1,80}$/.test(x)) ||
+    if (
+      !id(material.quantity) ||
+      !Array.isArray(material.pieceIds) ||
+      material.pieceIds.length > 12 ||
+      material.pieceIds.some((x) => !/^[a-zA-Z0-9_-]{1,80}$/.test(x)) ||
       (['CATALOG', 'PURCHASE', 'REFERENCE'].includes(material.mode) && !id(material.productId)) ||
       (material.mode === 'PURCHASE' && !id(material.variantId)) ||
-      (material.mode === 'CUSTOMER_SUPPLIED' && (material.productId || material.variantId))) {
+      (material.mode === 'CUSTOMER_SUPPLIED' && (material.productId || material.variantId))
+    ) {
       throw new Error('Review your merchant materials and variants before requesting approval.');
     }
   }
   for (const [key, value] of Object.entries(draft.options)) {
-    if (!/^[a-zA-Z0-9 _.-]{1,120}$/.test(key) ||
-      typeof value !== 'string' || value.length > 500) {
+    if (!/^[a-zA-Z0-9 _.-]{1,120}$/.test(key) || typeof value !== 'string' || value.length > 500) {
       throw new Error('One selected Option cannot be submitted. Review the service Options.');
     }
   }
@@ -248,64 +293,87 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
 }
 
 /** Authenticated Fiza owner only; no POS token, merchant context, or live API writes. */
-async function approvalRequest<T>(username: string, route: string, options: {
-  method?: 'GET' | 'POST'; body?: unknown;
-} = {}): Promise<T> {
+async function approvalRequest<T>(
+  username: string,
+  route: string,
+  options: {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+  } = {}
+): Promise<T> {
   if (!FIZA_AI_APPROVAL_ENABLED) throw new Error('AI approval pilot is not enabled.');
   const owner = readFizaCheckoutOwner();
   const token = readFizaCustomerToken();
   if (!owner || !token) throw new Error('Sign in to Fiza and verify your phone to review designs.');
   if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) throw new Error('Invalid merchant handle.');
-  if (!/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(route)) {
+  if (
+    !/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(
+      route
+    )
+  ) {
     throw new Error('Unexpected approval endpoint.');
   }
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(base) ||
-    new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
+  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
     throw new Error('AI approval writes are restricted to Darzee staging.');
   }
-  const response = await fetch(base + '/customer/commerce/' +
-    encodeURIComponent(username) + route, {
-    method: options.method || 'GET',
-    cache: 'no-store',
-    credentials: 'omit',
-    headers: {
-      Accept: 'application/json',
-      Authorization: 'Bearer ' + token,
-      ...(options.body === undefined ? {} : {'Content-Type': 'application/json'}),
-    },
-    ...(options.body === undefined ? {} : {body: JSON.stringify(options.body)}),
-  });
+  const response = await fetch(
+    base + '/customer/commerce/' + encodeURIComponent(username) + route,
+    {
+      method: options.method || 'GET',
+      cache: 'no-store',
+      credentials: 'omit',
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + token,
+        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    }
+  );
   const raw = await response.text();
   let json: any = {};
-  try { json = raw ? JSON.parse(raw) : {}; } catch { /* render status only */ }
+  try {
+    json = raw ? JSON.parse(raw) : {};
+  } catch {
+    /* render status only */
+  }
   if (readFizaCheckoutOwner() !== owner) {
     throw new Error('Fiza account changed. Reopen this approval for the signed-in customer.');
   }
   if (!response.ok) {
-    throw new Error(json?.message || json?.detail ||
-      ('AI design approval request failed (HTTP ' + response.status + ')'));
+    throw new Error(
+      json?.message ||
+        json?.detail ||
+        'AI design approval request failed (HTTP ' + response.status + ')'
+    );
   }
   return json as T;
 }
 
 export function submitAiApproval(username: string, draft: StudioApprovalDraft) {
   return approvalRequest<CustomerAiApproval>(username, '/design-approvals', {
-    method: 'POST', body: approvalSubmission(draft),
+    method: 'POST',
+    body: approvalSubmission(draft),
   });
 }
 export function listAiApprovals(username: string, page = 0) {
-  return approvalRequest<ApprovalPage>(username,
-    '/design-approvals/mine?page=' + Math.max(0, page) + '&size=20');
+  return approvalRequest<ApprovalPage>(
+    username,
+    '/design-approvals/mine?page=' + Math.max(0, page) + '&size=20'
+  );
 }
 export function loadAiApproval(username: string, approvalId: number) {
   if (!id(approvalId)) throw new Error('Invalid approval request.');
   return approvalRequest<CustomerAiApproval>(username, '/design-approvals/' + approvalId);
 }
 export function acceptAiApproval(username: string, approval: CustomerAiApproval) {
-  if (!reviewedMerchantQuote(approval)) throw new Error('Reload the approved proposal before accepting.');
+  if (!reviewedMerchantQuote(approval))
+    throw new Error('Reload the approved proposal before accepting.');
   return approvalRequest<CustomerAiApproval>(
-    username, '/design-approvals/' + approval.id + '/accept', {
+    username,
+    '/design-approvals/' + approval.id + '/accept',
+    {
       method: 'POST',
       body: {
         proposalRevision: approval.proposalRevision,
@@ -314,18 +382,28 @@ export function acceptAiApproval(username: string, approval: CustomerAiApproval)
     }
   );
 }
-export function placeZeroAdvance(username: string, approvalId: number, fulfilment: ApprovalFulfilment) {
-  return approvalRequest<OrderPlacement>(username,
+export function placeZeroAdvance(
+  username: string,
+  approvalId: number,
+  fulfilment: ApprovalFulfilment
+) {
+  return approvalRequest<OrderPlacement>(
+    username,
     '/design-approvals/' + approvalId + '/place-zero-advance-order',
-    {method: 'POST', body: fulfilment});
+    { method: 'POST', body: fulfilment }
+  );
 }
 export function prepareAiAdvance(
-  username: string, approvalId: number, fulfilment: ApprovalFulfilment,
+  username: string,
+  approvalId: number,
+  fulfilment: ApprovalFulfilment,
   provider: 'STRIPE' | 'RAZORPAY'
 ) {
-  return approvalRequest<ApprovalPaymentQuote>(username,
+  return approvalRequest<ApprovalPaymentQuote>(
+    username,
     '/design-approvals/' + approvalId + '/prepare-advance',
-    {method: 'POST', body: {fulfilment, provider}});
+    { method: 'POST', body: { fulfilment, provider } }
+  );
 }
 
 /** docs/fiza-ai-approval-customer-v1.md: price delta on merchant resent quotes. */
@@ -333,5 +411,6 @@ export const previousProposalTotal = (quote: MerchantApprovedQuote | null): numb
   const history = quote?.revisionHistory;
   const previous = history?.length ? history[history.length - 1].quote : null;
   return typeof previous?.total === 'number' && Number.isFinite(previous.total)
-    ? previous.total : null;
+    ? previous.total
+    : null;
 };

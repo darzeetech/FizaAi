@@ -281,7 +281,8 @@ export default function FizaAiApprovalPanel({
       setAddressId(Number(quote.deliveryAddressId));
       return;
     }
-    if (quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
+    if (quote?.fulfillmentType === 'PICKUP' ||
+        quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
       setFulfilment('pickup');
       return;
     }
@@ -313,7 +314,9 @@ export default function FizaAiApprovalPanel({
         measurementRevisionId: null,
       };
     }
-    if (fulfilment === 'delivery' && quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
+    if (fulfilment === 'delivery' &&
+        (quote?.fulfillmentType === 'PICKUP' ||
+         quote?.fulfillmentAssumption === 'PICKUP_ONLY')) {
       throw new Error(
         'This fixed-price proposal is for pickup only. Ask the business for a separate delivery quote.'
       );
@@ -1098,7 +1101,8 @@ export default function FizaAiApprovalPanel({
                         <div className="grid grid-cols-2 gap-2">
                           {(quote.fulfillmentType === 'DELIVERY'
                             ? (['delivery'] as const)
-                            : quote.fulfillmentAssumption === 'PICKUP_ONLY'
+                            : quote.fulfillmentType === 'PICKUP' ||
+                              quote.fulfillmentAssumption === 'PICKUP_ONLY'
                             ? (['pickup'] as const)
                             : (['pickup', 'delivery'] as const)
                           ).map((item) => (

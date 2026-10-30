@@ -34,3 +34,6 @@ Customer-side tests now reject repeated Option selection keys and nonpositive me
 
 ## Customer-visible delivery terms
 The itemized merchant quotation now shows the approved delivery method, destination PIN and who pays. The total remains the exact signed proposal amount; the display does not perform a new courier lookup or permit browser price changes. Acceptance of revisions remains mandatory. No schema changes or sensitive diagnostics.
+
+## Signed pickup contract
+New approval proposals with fulfillmentType=PICKUP must have zero delivery fee, no courier payer, and no address override. Fiza verifies this and only exposes Pickup for accepted signed pickup proposals. Added focused regression test. No schema change, no sensitive logs.

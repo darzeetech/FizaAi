@@ -106,7 +106,7 @@ export type MerchantApprovedQuote = {
   }>;
   options?: Record<string, string>;
   fulfillmentAssumption?: 'PICKUP_ONLY';
-  fulfillmentType?: 'DELIVERY';
+  fulfillmentType?: 'PICKUP' | 'DELIVERY';
   deliveryAddressId?: number;
   destinationPincode?: string;
   deliveryPayer?: 'CUSTOMER' | 'BUSINESS';
@@ -283,8 +283,11 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
       return null;
   }
   // docs/fiza-ai-approval-purchased-material-lines-v1.md:
-  // Treat the approved delivery address, payer, method and charge as immutable.
-  if (q.fulfillmentType != null) {
+  // A signed pickup quote cannot secretly turn into a delivery charge.
+  if (q.fulfillmentType === 'PICKUP') {
+    if (q.delivery !== 0 || q.deliveryAddressId != null ||
+        q.courierRate != null || q.deliveryPayer != null) return null;
+  } else if (q.fulfillmentType != null) {
     if (q.fulfillmentType !== 'DELIVERY' ||
         !id(q.deliveryAddressId) ||
         typeof q.destinationPincode !== 'string' ||

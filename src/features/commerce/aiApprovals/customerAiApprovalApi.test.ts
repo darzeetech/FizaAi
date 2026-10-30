@@ -190,6 +190,20 @@ describe('Fiza customer AI approval contract and safety', () => {
     expect(reviewedMerchantQuote({ ...quote, approvedProposalJson: '{"total":99}' })).toBeNull();
   });
 
+  it('accepts signed pickup but rejects any pickup delivery fee', () => {
+    const pickup = {
+      sourceServiceId: 123, subtotal: 8500, tax: 500, discount: 100,
+      delivery: 0, total: 8900, requiredAdvance: 0, currency: 'INR',
+      fulfillmentType: 'PICKUP',
+    };
+    const accepted = { ...quote, approvedTotal: 8900, requiredAdvance: 0,
+      approvedProposalJson: JSON.stringify(pickup) };
+    expect(reviewedMerchantQuote(accepted)?.fulfillmentType).toBe('PICKUP');
+    expect(reviewedMerchantQuote({ ...accepted, approvedTotal: 8901,
+      approvedProposalJson: JSON.stringify({ ...pickup, delivery: 1, total: 8901 }) }))
+      .toBeNull();
+  });
+
   it('rejects changed merchant delivery terms and inconsistent customer charges', () => {
     const itemized = {
       sourceServiceId: 123, subtotal: 12500, tax: 0, discount: 0,

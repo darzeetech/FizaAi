@@ -808,7 +808,9 @@ export default function FizaAiApprovalPanel({
                           quote.serviceSubtotal != null ? quote.serviceSubtotal : quote.subtotal,
                         ],
                         ...(quote.materialsSubtotal != null && quote.materialsSubtotal > 0
-                          ? ([['Purchased products', quote.materialsSubtotal]] as Array<[string, number]>)
+                          ? ([['Purchased products', quote.materialsSubtotal]] as Array<
+                              [string, number]
+                            >)
                           : []),
                         ['Tax', quote.tax],
                         ['Delivery', quote.delivery],
@@ -874,7 +876,10 @@ export default function FizaAiApprovalPanel({
                       <div>
                         <h5 className="mb-1 text-xs font-bold">Approved materials</h5>
                         {quote.materials.map((m, i) => (
-                          <div key={i} className="flex justify-between gap-3 text-xs text-[#766879]">
+                          <div
+                            key={i}
+                            className="flex justify-between gap-3 text-xs text-[#766879]"
+                          >
                             <span>
                               {m.mode === 'CUSTOMER_SUPPLIED'
                                 ? 'Customer-supplied material'

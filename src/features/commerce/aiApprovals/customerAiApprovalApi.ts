@@ -239,21 +239,31 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
   )
     return null;
   if (q.materialsSubtotal != null || q.serviceSubtotal != null) {
-    if (typeof q.materialsSubtotal !== 'number' ||
-        typeof q.serviceSubtotal !== 'number' ||
-        !Number.isFinite(q.materialsSubtotal) || q.materialsSubtotal < 0 ||
-        !Number.isFinite(q.serviceSubtotal) || q.serviceSubtotal < 0 ||
-        Math.abs(q.materialsSubtotal + q.serviceSubtotal - q.subtotal) > 0.001) return null;
+    if (
+      typeof q.materialsSubtotal !== 'number' ||
+      typeof q.serviceSubtotal !== 'number' ||
+      !Number.isFinite(q.materialsSubtotal) ||
+      q.materialsSubtotal < 0 ||
+      !Number.isFinite(q.serviceSubtotal) ||
+      q.serviceSubtotal < 0 ||
+      Math.abs(q.materialsSubtotal + q.serviceSubtotal - q.subtotal) > 0.001
+    )
+      return null;
     const purchases = Array.isArray(q.materials)
       ? q.materials.filter((m: any) => m.mode === 'PURCHASE')
       : [];
     const purchaseTotal = purchases.reduce((sum: number, m: any) => {
-      if (!Number.isFinite(m.unitPrice) || m.unitPrice <= 0 ||
-          !Number.isSafeInteger(m.quantity) || m.quantity <= 0) return NaN;
+      if (
+        !Number.isFinite(m.unitPrice) ||
+        m.unitPrice <= 0 ||
+        !Number.isSafeInteger(m.quantity) ||
+        m.quantity <= 0
+      )
+        return NaN;
       return sum + m.unitPrice * m.quantity;
     }, 0);
-    if (!Number.isFinite(purchaseTotal) ||
-        Math.abs(purchaseTotal - q.materialsSubtotal) > 0.001) return null;
+    if (!Number.isFinite(purchaseTotal) || Math.abs(purchaseTotal - q.materialsSubtotal) > 0.001)
+      return null;
   }
   return q as MerchantApprovedQuote;
 }

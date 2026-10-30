@@ -135,21 +135,40 @@ describe('Fiza customer AI approval contract and safety', () => {
 
   it('validates approved product lines before customer acceptance', () => {
     const itemized = {
-      sourceServiceId: 123, subtotal: 12500, serviceSubtotal: 8500, materialsSubtotal: 4000,
+      sourceServiceId: 123,
+      subtotal: 12500,
+      serviceSubtotal: 8500,
+      materialsSubtotal: 4000,
       materials: [{ mode: 'PURCHASE', productId: 12, variantId: 13, quantity: 1, unitPrice: 4000 }],
-      tax: 500, delivery: 300, discount: 100, total: 13200,
-      requiredAdvance: 0, currency: 'INR',
+      tax: 500,
+      delivery: 300,
+      discount: 100,
+      total: 13200,
+      requiredAdvance: 0,
+      currency: 'INR',
     };
-    const accepted = { ...quote, approvedProposalJson: JSON.stringify(itemized),
-      approvedTotal: 13200, requiredAdvance: 0 };
+    const accepted = {
+      ...quote,
+      approvedProposalJson: JSON.stringify(itemized),
+      approvedTotal: 13200,
+      requiredAdvance: 0,
+    };
     expect(reviewedMerchantQuote(accepted)?.materialsSubtotal).toBe(4000);
-    expect(reviewedMerchantQuote({ ...accepted,
-      approvedProposalJson: JSON.stringify({ ...itemized, materialsSubtotal: 2000 }) }))
-      .toBeNull();
-    expect(reviewedMerchantQuote({ ...accepted,
-      approvedProposalJson: JSON.stringify({ ...itemized, materials:
-        [{ ...itemized.materials[0], unitPrice: 3000 }] }) }))
-      .toBeNull();
+    expect(
+      reviewedMerchantQuote({
+        ...accepted,
+        approvedProposalJson: JSON.stringify({ ...itemized, materialsSubtotal: 2000 }),
+      })
+    ).toBeNull();
+    expect(
+      reviewedMerchantQuote({
+        ...accepted,
+        approvedProposalJson: JSON.stringify({
+          ...itemized,
+          materials: [{ ...itemized.materials[0], unitPrice: 3000 }],
+        }),
+      })
+    ).toBeNull();
   });
 
   it('shows only safe HTTPS saved image references and treats invalid JSON as unavailable', () => {

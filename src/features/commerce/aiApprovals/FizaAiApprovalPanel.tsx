@@ -640,8 +640,12 @@ export default function FizaAiApprovalPanel({
             </p>
           )}
           {selected && source?.fulfillmentPreference && (
-            <p role="note" className="rounded-xl border border-[#E4D9E6] bg-white p-3 text-xs text-[#6F5B70]">
-              Requested fulfillment: {source.fulfillmentPreference === 'DELIVERY' ? 'Delivery' : 'Pickup'}.
+            <p
+              role="note"
+              className="rounded-xl border border-[#E4D9E6] bg-white p-3 text-xs text-[#6F5B70]"
+            >
+              Requested fulfillment:{' '}
+              {source.fulfillmentPreference === 'DELIVERY' ? 'Delivery' : 'Pickup'}.
               {source.fulfillmentPreference === 'DELIVERY'
                 ? ' The merchant must confirm any shipping cost before you accept the quote.'
                 : ' No delivery charge is expected for pickup.'}

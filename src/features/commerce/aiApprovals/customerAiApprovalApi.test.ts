@@ -239,12 +239,14 @@ describe('Fiza customer AI approval contract and safety', () => {
     const accepted = {
       ...quote,
       approvedTotal: 12649.25,
+      requiredAdvance: 0,
       approvedProposalJson: JSON.stringify(itemized),
     };
     expect(reviewedMerchantQuote(accepted)?.deliveryAddressId).toBe(111);
     expect(
       reviewedMerchantQuote({
         ...accepted,
+        approvedTotal: 12500,
         approvedProposalJson: JSON.stringify({ ...itemized, delivery: 0, total: 12500 }),
       })
     ).toBeNull();

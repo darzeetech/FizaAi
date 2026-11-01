@@ -46,3 +46,13 @@ New approval proposals with fulfillmentType=PICKUP must have zero delivery fee, 
 **Validation report:** Windows PowerShell on feature-branch commit `e7e7aafb` installed 1,850 npm packages successfully with `npm ci --ignore-scripts`, then TypeScript reported TS2322 at `FizaAiApprovalPanel.tsx:313`: optional `number | undefined` was assigned to `ApprovalFulfilment.deliveryAddressId: number | null`. This change resolves that type mismatch by using the already validated local number. Re-run `npx tsc --noEmit --pretty false`, customer approval/checkout focused Jest tests and stage-flagged build locally; these have not yet been verified as passing.
 
 **Database schema:** No database schema, migration, table, index, or field change. No backend API contract change. No deployment or merge.
+
+## Signed-delivery regression fixture correction (PowerShell QA, 2026-10-31)
+
+**Impact analysis:** The delivery regression fixture now matches the server's locked total/advance contract: both the merchant proposal and approval response declare a zero advance. The previous fixture inherited `requiredAdvance: 3000` from a general example while its signed proposal required zero, causing `reviewedMerchantQuote` to correctly reject even the valid delivery example. The delivery-fee tampering case now aligns the response total with the manipulated proposal total, so rejection specifically exercises the courier payer/rate constraint rather than an unrelated total mismatch. No production execution logic changes.
+
+**Developer references:** `customerAiApprovalApi.test.ts` exercises `reviewedMerchantQuote` (from `customerAiApprovalApi.ts`) and signed fulfillment rate/address tampering. No new logs, customer data, or payment tokens are recorded.
+
+**Local validation report:** PowerShell on commit `d5b653b`: TypeScript **passed**, four focused Jest suites produced **33 passed / 1 failed**, with failure at `customerAiApprovalApi.test.ts:217` (expected delivery address 111, received undefined because quote validation returned null). Focused Jest and staging-flagged build must be re-run on this correction; no success is claimed yet.
+
+**Database schema:** No tables, fields, indexes, migrations, or schema changes. No backend API, checkout, payment, deploy, or merge change.

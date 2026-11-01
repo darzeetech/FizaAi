@@ -285,21 +285,29 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
   // docs/fiza-ai-approval-purchased-material-lines-v1.md:
   // A signed pickup quote cannot secretly turn into a delivery charge.
   if (q.fulfillmentType === 'PICKUP') {
-    if (q.delivery !== 0 || q.deliveryAddressId != null ||
-        q.courierRate != null || q.deliveryPayer != null) return null;
+    if (
+      q.delivery !== 0 ||
+      q.deliveryAddressId != null ||
+      q.courierRate != null ||
+      q.deliveryPayer != null
+    )
+      return null;
   } else if (q.fulfillmentType != null) {
-    if (q.fulfillmentType !== 'DELIVERY' ||
-        !id(q.deliveryAddressId) ||
-        typeof q.destinationPincode !== 'string' ||
-        !/^[0-9]{6}$/.test(q.destinationPincode) ||
-        q.deliveryMethod !== 'SHIPROCKET' ||
-        !['CUSTOMER', 'BUSINESS'].includes(q.deliveryPayer) ||
-        typeof q.deliveryWeightKg !== 'number' ||
-        !Number.isFinite(q.deliveryWeightKg) || q.deliveryWeightKg <= 0 ||
-        typeof q.courierRate !== 'number' ||
-        !Number.isFinite(q.courierRate) || q.courierRate < 0 ||
-        Math.abs(q.delivery -
-          (q.deliveryPayer === 'CUSTOMER' ? q.courierRate : 0)) > 0.001) {
+    if (
+      q.fulfillmentType !== 'DELIVERY' ||
+      !id(q.deliveryAddressId) ||
+      typeof q.destinationPincode !== 'string' ||
+      !/^[0-9]{6}$/.test(q.destinationPincode) ||
+      q.deliveryMethod !== 'SHIPROCKET' ||
+      !['CUSTOMER', 'BUSINESS'].includes(q.deliveryPayer) ||
+      typeof q.deliveryWeightKg !== 'number' ||
+      !Number.isFinite(q.deliveryWeightKg) ||
+      q.deliveryWeightKg <= 0 ||
+      typeof q.courierRate !== 'number' ||
+      !Number.isFinite(q.courierRate) ||
+      q.courierRate < 0 ||
+      Math.abs(q.delivery - (q.deliveryPayer === 'CUSTOMER' ? q.courierRate : 0)) > 0.001
+    ) {
       return null;
     }
   }

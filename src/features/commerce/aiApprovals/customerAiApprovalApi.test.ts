@@ -192,33 +192,68 @@ describe('Fiza customer AI approval contract and safety', () => {
 
   it('accepts signed pickup but rejects any pickup delivery fee', () => {
     const pickup = {
-      sourceServiceId: 123, subtotal: 8500, tax: 500, discount: 100,
-      delivery: 0, total: 8900, requiredAdvance: 0, currency: 'INR',
+      sourceServiceId: 123,
+      subtotal: 8500,
+      tax: 500,
+      discount: 100,
+      delivery: 0,
+      total: 8900,
+      requiredAdvance: 0,
+      currency: 'INR',
       fulfillmentType: 'PICKUP',
     };
-    const accepted = { ...quote, approvedTotal: 8900, requiredAdvance: 0,
-      approvedProposalJson: JSON.stringify(pickup) };
+    const accepted = {
+      ...quote,
+      approvedTotal: 8900,
+      requiredAdvance: 0,
+      approvedProposalJson: JSON.stringify(pickup),
+    };
     expect(reviewedMerchantQuote(accepted)?.fulfillmentType).toBe('PICKUP');
-    expect(reviewedMerchantQuote({ ...accepted, approvedTotal: 8901,
-      approvedProposalJson: JSON.stringify({ ...pickup, delivery: 1, total: 8901 }) }))
-      .toBeNull();
+    expect(
+      reviewedMerchantQuote({
+        ...accepted,
+        approvedTotal: 8901,
+        approvedProposalJson: JSON.stringify({ ...pickup, delivery: 1, total: 8901 }),
+      })
+    ).toBeNull();
   });
 
   it('rejects changed merchant delivery terms and inconsistent customer charges', () => {
     const itemized = {
-      sourceServiceId: 123, subtotal: 12500, tax: 0, discount: 0,
-      delivery: 149.25, total: 12649.25, requiredAdvance: 0, currency: 'INR',
-      fulfillmentType: 'DELIVERY', deliveryAddressId: 111,
-      destinationPincode: '110001', deliveryPayer: 'CUSTOMER',
-      deliveryMethod: 'SHIPROCKET', deliveryWeightKg: 2, courierRate: 149.25,
+      sourceServiceId: 123,
+      subtotal: 12500,
+      tax: 0,
+      discount: 0,
+      delivery: 149.25,
+      total: 12649.25,
+      requiredAdvance: 0,
+      currency: 'INR',
+      fulfillmentType: 'DELIVERY',
+      deliveryAddressId: 111,
+      destinationPincode: '110001',
+      deliveryPayer: 'CUSTOMER',
+      deliveryMethod: 'SHIPROCKET',
+      deliveryWeightKg: 2,
+      courierRate: 149.25,
     };
-    const accepted = { ...quote, approvedTotal: 12649.25,
-      approvedProposalJson: JSON.stringify(itemized) };
+    const accepted = {
+      ...quote,
+      approvedTotal: 12649.25,
+      approvedProposalJson: JSON.stringify(itemized),
+    };
     expect(reviewedMerchantQuote(accepted)?.deliveryAddressId).toBe(111);
-    expect(reviewedMerchantQuote({ ...accepted, approvedProposalJson:
-      JSON.stringify({ ...itemized, delivery: 0, total: 12500 }) })).toBeNull();
-    expect(reviewedMerchantQuote({ ...accepted, approvedProposalJson:
-      JSON.stringify({ ...itemized, destinationPincode: 'garbage' }) })).toBeNull();
+    expect(
+      reviewedMerchantQuote({
+        ...accepted,
+        approvedProposalJson: JSON.stringify({ ...itemized, delivery: 0, total: 12500 }),
+      })
+    ).toBeNull();
+    expect(
+      reviewedMerchantQuote({
+        ...accepted,
+        approvedProposalJson: JSON.stringify({ ...itemized, destinationPincode: 'garbage' }),
+      })
+    ).toBeNull();
   });
 
   it('validates approved product lines before customer acceptance', () => {

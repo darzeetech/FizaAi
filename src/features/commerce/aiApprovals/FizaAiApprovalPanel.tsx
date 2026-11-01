@@ -281,8 +281,7 @@ export default function FizaAiApprovalPanel({
       setAddressId(Number(quote.deliveryAddressId));
       return;
     }
-    if (quote?.fulfillmentType === 'PICKUP' ||
-        quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
+    if (quote?.fulfillmentType === 'PICKUP' || quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
       setFulfilment('pickup');
       return;
     }
@@ -293,8 +292,13 @@ export default function FizaAiApprovalPanel({
     } else {
       setFulfilment('pickup');
     }
-  }, [selected?.id, selected?.originalDesignJson, quote?.fulfillmentAssumption,
-    quote?.fulfillmentType, quote?.deliveryAddressId]);
+  }, [
+    selected?.id,
+    selected?.originalDesignJson,
+    quote?.fulfillmentAssumption,
+    quote?.fulfillmentType,
+    quote?.deliveryAddressId,
+  ]);
   const submittedPrice = selected ? submittedCustomerQuote(selected) : null;
   const accepted = Boolean(
     selected?.customerAcceptedAt &&
@@ -310,7 +314,9 @@ export default function FizaAiApprovalPanel({
         throw new Error('The approved merchant delivery address is unavailable.');
       }
       if (!addresses.some((address) => address.id === approvedAddressId)) {
-        throw new Error('Saved address changed or was deleted. Ask the merchant for a revised quote.');
+        throw new Error(
+          'Saved address changed or was deleted. Ask the merchant for a revised quote.'
+        );
       }
 
       return {
@@ -319,9 +325,10 @@ export default function FizaAiApprovalPanel({
         measurementRevisionId: null,
       };
     }
-    if (fulfilment === 'delivery' &&
-        (quote?.fulfillmentType === 'PICKUP' ||
-         quote?.fulfillmentAssumption === 'PICKUP_ONLY')) {
+    if (
+      fulfilment === 'delivery' &&
+      (quote?.fulfillmentType === 'PICKUP' || quote?.fulfillmentAssumption === 'PICKUP_ONLY')
+    ) {
       throw new Error(
         'This fixed-price proposal is for pickup only. Ask the business for a separate delivery quote.'
       );
@@ -967,11 +974,12 @@ export default function FizaAiApprovalPanel({
                         <strong>Merchant-approved delivery</strong>
                         <p className="mt-1">
                           Shiprocket · Destination PIN {quote.destinationPincode}
-                          {' · '}Paid by {quote.deliveryPayer === 'CUSTOMER' ? 'customer' : 'business'}
+                          {' · '}Paid by{' '}
+                          {quote.deliveryPayer === 'CUSTOMER' ? 'customer' : 'business'}
                         </p>
                         <p className="mt-1">
-                          The approved saved address and courier charge are locked.
-                          Changing the delivery address requires a new proposal.
+                          The approved saved address and courier charge are locked. Changing the
+                          delivery address requires a new proposal.
                         </p>
                       </div>
                     )}
@@ -1107,9 +1115,9 @@ export default function FizaAiApprovalPanel({
                           {(quote.fulfillmentType === 'DELIVERY'
                             ? (['delivery'] as const)
                             : quote.fulfillmentType === 'PICKUP' ||
-                              quote.fulfillmentAssumption === 'PICKUP_ONLY'
-                            ? (['pickup'] as const)
-                            : (['pickup', 'delivery'] as const)
+                                quote.fulfillmentAssumption === 'PICKUP_ONLY'
+                              ? (['pickup'] as const)
+                              : (['pickup', 'delivery'] as const)
                           ).map((item) => (
                             <button
                               type="button"
@@ -1135,9 +1143,14 @@ export default function FizaAiApprovalPanel({
                           <label className="block text-xs font-bold">
                             Saved delivery address
                             <select
-                              disabled={busy || !!paymentReview || quote.fulfillmentType === 'DELIVERY'}
-                              value={quote.fulfillmentType === 'DELIVERY'
-                                ? quote.deliveryAddressId || '' : addressId || ''}
+                              disabled={
+                                busy || !!paymentReview || quote.fulfillmentType === 'DELIVERY'
+                              }
+                              value={
+                                quote.fulfillmentType === 'DELIVERY'
+                                  ? quote.deliveryAddressId || ''
+                                  : addressId || ''
+                              }
                               onChange={(e) => setAddressId(Number(e.target.value) || null)}
                               className="mt-2 w-full rounded-xl border p-3 text-sm"
                             >

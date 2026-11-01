@@ -37,3 +37,12 @@ The itemized merchant quotation now shows the approved delivery method, destinat
 
 ## Signed pickup contract
 New approval proposals with fulfillmentType=PICKUP must have zero delivery fee, no courier payer, and no address override. Fiza verifies this and only exposes Pickup for accepted signed pickup proposals. Added focused regression test. No schema change, no sensitive logs.
+
+## Signed delivery address TypeScript narrowing (PowerShell QA, 2026-10-31)
+**Impact analysis:** In `FizaAiApprovalPanel.fulfilmentRequest`, normalize the merchant-signed `deliveryAddressId?: number` through `verifiedPositive` into a local, verified-positive number. Reuse that exact ID to check membership in the customer's loaded saved addresses and to submit the locked fulfillment request. No fallback address, pickup substitution, address selector override, total/quote change, or payment initiation behavior is introduced.
+
+**Developer function reference / diagnostics:** `FizaAiApprovalPanel.fulfilmentRequest` is the only runtime function changed. It retains the existing visible failures for missing or deleted customer-owned addresses, without logging address data, personal identifiers, or payment tokens.
+
+**Validation report:** Windows PowerShell on feature-branch commit `e7e7aafb` installed 1,850 npm packages successfully with `npm ci --ignore-scripts`, then TypeScript reported TS2322 at `FizaAiApprovalPanel.tsx:313`: optional `number | undefined` was assigned to `ApprovalFulfilment.deliveryAddressId: number | null`. This change resolves that type mismatch by using the already validated local number. Re-run `npx tsc --noEmit --pretty false`, customer approval/checkout focused Jest tests and stage-flagged build locally; these have not yet been verified as passing.
+
+**Database schema:** No database schema, migration, table, index, or field change. No backend API contract change. No deployment or merge.

@@ -302,15 +302,20 @@ export default function FizaAiApprovalPanel({
   );
   const fulfilmentRequest = (): ApprovalFulfilment => {
     if (quote?.fulfillmentType === 'DELIVERY') {
-      if (!verifiedPositive(quote.deliveryAddressId)) {
+      // docs/fiza-ai-approval-purchased-material-lines-v1.md:
+      // Normalize the signed address only after verifying a positive integer.
+      const approvedAddressId = verifiedPositive(quote.deliveryAddressId);
+
+      if (!approvedAddressId) {
         throw new Error('The approved merchant delivery address is unavailable.');
       }
-      if (!addresses.some((a) => a.id === quote.deliveryAddressId)) {
+      if (!addresses.some((address) => address.id === approvedAddressId)) {
         throw new Error('Saved address changed or was deleted. Ask the merchant for a revised quote.');
       }
+
       return {
         fulfilmentType: 'delivery',
-        deliveryAddressId: quote.deliveryAddressId,
+        deliveryAddressId: approvedAddressId,
         measurementRevisionId: null,
       };
     }

@@ -18,3 +18,6 @@ Added pure unit tests in `approvalRequestAddress.test.ts` for valid input, valid
 
 ## Schema impact
 No database tables, fields, migrations or indexes changed.
+
+## Scoped test workflow update
+The dedicated `fiza-customer-ai-approval-ci.yml` workflow now includes the new `approvalRequestAddress.test.ts` unit tests and lints the pure helper + test alongside the current approval files. Existing stage-only gates and builds remain unchanged. Fresh workflow result pending; no deploy or schema change.

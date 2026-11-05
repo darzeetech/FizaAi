@@ -274,8 +274,13 @@ export default function FizaAiApprovalPanel({
 
       setAddresses((previous) => [
         ...previous.filter((address) => address.id !== savedId),
-        { id: savedId, label: payload.label, line1: payload.line1,
-          city: payload.city, pincode: payload.pincode },
+        {
+          id: savedId,
+          label: payload.label,
+          line1: payload.line1,
+          city: payload.city,
+          pincode: payload.pincode,
+        },
       ]);
       setRequestAddressId(savedId);
       setAddingRequestAddress(false);
@@ -288,8 +293,15 @@ export default function FizaAiApprovalPanel({
   };
 
   const send = async () => {
-    if (!draft || busy || savingRequestAddress || addingRequestAddress ||
-        !historyLoaded || existingDraftRequest) return;
+    if (
+      !draft ||
+      busy ||
+      savingRequestAddress ||
+      addingRequestAddress ||
+      !historyLoaded ||
+      existingDraftRequest
+    )
+      return;
     setError('');
     setNotice('');
     try {
@@ -799,15 +811,17 @@ export default function FizaAiApprovalPanel({
                         aria-label="New AI approval delivery address"
                         className="space-y-2 rounded-xl border border-[#E4D9E6] bg-[#FCF8FB] p-3"
                       >
-                        {([
-                          ['label', 'Address label'],
-                          ['contactName', 'Contact name (optional)'],
-                          ['line1', 'Street address'],
-                          ['line2', 'Apartment / landmark (optional)'],
-                          ['city', 'City'],
-                          ['state', 'State'],
-                          ['pincode', '6-digit India PIN code'],
-                        ] as const).map(([field, label]) => (
+                        {(
+                          [
+                            ['label', 'Address label'],
+                            ['contactName', 'Contact name (optional)'],
+                            ['line1', 'Street address'],
+                            ['line2', 'Apartment / landmark (optional)'],
+                            ['city', 'City'],
+                            ['state', 'State'],
+                            ['pincode', '6-digit India PIN code'],
+                          ] as const
+                        ).map(([field, label]) => (
                           <label key={field} className="block text-xs">
                             {label}
                             <input
@@ -824,8 +838,8 @@ export default function FizaAiApprovalPanel({
                           </label>
                         ))}
                         <p className="text-xs text-[#827488]">
-                          The address is saved to your verified account for this business
-                          before your design request is submitted.
+                          The address is saved to your verified account for this business before
+                          your design request is submitted.
                         </p>
                         <button
                           type="button"

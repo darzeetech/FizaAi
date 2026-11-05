@@ -4,6 +4,8 @@ import {
   getCheckoutCapabilities,
   getCheckoutStatus,
   loadDeliveryAddresses,
+  createDeliveryAddress,
+  ensureMerchantCustomer,
   recoverCustomerCheckout,
   startCustomerCheckoutPayment,
   type PreparedCustomerCheckout,
@@ -31,6 +33,7 @@ import {
   type ApprovalPaymentQuote,
   type StudioApprovalDraft,
 } from './customerAiApprovalApi';
+import { approvalAddressPayload, type ApprovalAddressDraft } from './approvalRequestAddress';
 
 type Props = {
   username: string;
@@ -85,6 +88,17 @@ export default function FizaAiApprovalPanel({
   const [requestAddressId, setRequestAddressId] = useState<number | null>(
     draft?.preferredDeliveryAddressId || null
   );
+  const [addingRequestAddress, setAddingRequestAddress] = useState(false);
+  const [savingRequestAddress, setSavingRequestAddress] = useState(false);
+  const [requestAddressDraft, setRequestAddressDraft] = useState<ApprovalAddressDraft>({
+    label: 'Home',
+    contactName: '',
+    line1: '',
+    line2: '',
+    city: '',
+    state: '',
+    pincode: '',
+  });
   const [provider, setProvider] = useState<Provider>('RAZORPAY');
   const [capabilities, setCapabilities] = useState<CustomerCheckoutCapabilities | null>(null);
   const [paymentReview, setPaymentReview] = useState<ApprovalPaymentQuote | null>(null);
@@ -232,8 +246,50 @@ export default function FizaAiApprovalPanel({
     };
   }, [username, initialRequestId, existingDraftRequest?.id, historyLoaded]);
 
+  /**
+   * docs/fiza-ai-approval-delivery-address-v1.md:
+   * Reuse the same verified customer/address write APIs as ordinary checkout.
+   * Save before submission and send only the resulting merchant-scoped ID.
+   */
+  const saveRequestDeliveryAddress = async () => {
+    if (busy || savingRequestAddress || !draft) return;
+    let payload: ReturnType<typeof approvalAddressPayload>;
+    try {
+      payload = approvalAddressPayload(requestAddressDraft);
+    } catch (reason: any) {
+      setError(reason?.message || 'Check the delivery address.');
+      return;
+    }
+
+    setSavingRequestAddress(true);
+    setError('');
+    try {
+      ensureOwner();
+      await ensureMerchantCustomer(username, {});
+      ensureOwner();
+      const saved = await createDeliveryAddress(username, payload);
+      ensureOwner();
+      const savedId = verifiedPositive(saved?.id);
+      if (!savedId) throw new Error('Saved address was not returned by Darzee.');
+
+      setAddresses((previous) => [
+        ...previous.filter((address) => address.id !== savedId),
+        { id: savedId, label: payload.label, line1: payload.line1,
+          city: payload.city, pincode: payload.pincode },
+      ]);
+      setRequestAddressId(savedId);
+      setAddingRequestAddress(false);
+      setNotice('Delivery address saved for this business and selected.');
+    } catch (reason: any) {
+      setError(reason?.message || 'Could not save your delivery address.');
+    } finally {
+      setSavingRequestAddress(false);
+    }
+  };
+
   const send = async () => {
-    if (!draft || busy || !historyLoaded || existingDraftRequest) return;
+    if (!draft || busy || savingRequestAddress || addingRequestAddress ||
+        !historyLoaded || existingDraftRequest) return;
     setError('');
     setNotice('');
     try {
@@ -710,22 +766,78 @@ export default function FizaAiApprovalPanel({
                   ))}
                 </div>
                 {requestFulfillment === 'delivery' && (
-                  <label className="mt-2 block text-xs">
-                    Delivery address (merchant confirms shipping fee)
-                    <select
-                      value={requestAddressId || ''}
-                      onChange={(event) => setRequestAddressId(Number(event.target.value) || null)}
-                      className="mt-1 w-full rounded-lg border p-2"
+                  <div className="mt-2 space-y-2">
+                    <label className="block text-xs">
+                      Delivery address (merchant confirms shipping fee)
+                      <select
+                        value={requestAddressId || ''}
+                        onChange={(event) =>
+                          setRequestAddressId(Number(event.target.value) || null)
+                        }
+                        disabled={savingRequestAddress || addingRequestAddress}
+                        className="mt-1 w-full rounded-lg border p-2"
+                      >
+                        <option value="">Choose a saved address</option>
+                        {addresses.map((address) => (
+                          <option key={address.id} value={address.id}>
+                            {address.label || address.line1 || 'Saved address'}
+                            {address.pincode ? ' · ' + address.pincode : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={busy || savingRequestAddress}
+                      onClick={() => setAddingRequestAddress((open) => !open)}
+                      className="rounded-lg border border-[#BEA6BA] px-3 py-2 text-xs font-bold text-[#5F3055]"
                     >
-                      <option value="">Choose a saved address</option>
-                      {addresses.map((address) => (
-                        <option key={address.id} value={address.id}>
-                          {address.label || address.line1 || 'Saved address'}
-                          {address.pincode ? ' · ' + address.pincode : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      {addingRequestAddress ? 'Cancel new address' : '+ Add a new delivery address'}
+                    </button>
+                    {addingRequestAddress && (
+                      <section
+                        aria-label="New AI approval delivery address"
+                        className="space-y-2 rounded-xl border border-[#E4D9E6] bg-[#FCF8FB] p-3"
+                      >
+                        {([
+                          ['label', 'Address label'],
+                          ['contactName', 'Contact name (optional)'],
+                          ['line1', 'Street address'],
+                          ['line2', 'Apartment / landmark (optional)'],
+                          ['city', 'City'],
+                          ['state', 'State'],
+                          ['pincode', '6-digit India PIN code'],
+                        ] as const).map(([field, label]) => (
+                          <label key={field} className="block text-xs">
+                            {label}
+                            <input
+                              value={requestAddressDraft[field]}
+                              onChange={(event) =>
+                                setRequestAddressDraft((old) => ({
+                                  ...old,
+                                  [field]: event.target.value,
+                                }))
+                              }
+                              disabled={savingRequestAddress}
+                              className="mt-1 w-full rounded-lg border bg-white p-2"
+                            />
+                          </label>
+                        ))}
+                        <p className="text-xs text-[#827488]">
+                          The address is saved to your verified account for this business
+                          before your design request is submitted.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={savingRequestAddress || busy}
+                          onClick={() => void saveRequestDeliveryAddress()}
+                          className="rounded-lg bg-[#5F3055] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          {savingRequestAddress ? 'Saving address…' : 'Save and use this address'}
+                        </button>
+                      </section>
+                    )}
+                  </div>
                 )}
                 <p className="mt-2 text-xs text-[#827488]">
                   {requestFulfillment === 'delivery'
@@ -735,7 +847,12 @@ export default function FizaAiApprovalPanel({
               </fieldset>
               <button
                 type="button"
-                disabled={busy || (requestFulfillment === 'delivery' && !requestAddressId)}
+                disabled={
+                  busy ||
+                  savingRequestAddress ||
+                  addingRequestAddress ||
+                  (requestFulfillment === 'delivery' && !requestAddressId)
+                }
                 onClick={() => void send()}
                 className="mt-3 w-full rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
               >

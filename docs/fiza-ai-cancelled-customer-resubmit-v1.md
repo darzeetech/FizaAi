@@ -22,3 +22,6 @@ Added matcher regression for cancelled latest request and newly created pending 
 
 ## Deferred
 Custom delivery charges, global delivery addresses, and postal code validation changes are outside this checkout-only change.
+
+## Focused CI update
+The dedicated Fiza AI customer design approvals stage workflow for feature commit `c1c7049` passed the request contract regression suite, TypeScript, scoped lint and staging-configured build. The existing repository formatter subsequently committed Prettier-only changes to `FizaAiApprovalPanel.tsx` and `BusinessAIStudio.tsx`; this documentation-only follow-up requests a clean run on those formatted sources. The broader Collective integration workflow still requires independent review. No production deploy or payments.

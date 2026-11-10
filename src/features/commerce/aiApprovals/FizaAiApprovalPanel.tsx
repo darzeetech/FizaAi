@@ -370,8 +370,8 @@ export default function FizaAiApprovalPanel({
       ensureOwner();
       const replacement = await requestAgainCancelledAiApproval(username, selected.id);
       ensureOwner();
-      if (!verifiedPositive(replacement.id) || replacement.status !== 'PENDING') {
-        throw new Error('A new pending request could not be confirmed.');
+      if (!verifiedPositive(replacement.id)) {
+        throw new Error('A replacement request could not be confirmed.');
       }
       setPaymentReview(null);
       setExistingSessionId(null);
@@ -383,7 +383,9 @@ export default function FizaAiApprovalPanel({
       setNotice(
         'Request #' +
           replacement.id +
-          ' has been sent to the business for a new quotation. No payment was created.'
+          (replacement.status === 'PENDING'
+          ? ' has been sent to the business for a new quotation. No payment was created.'
+          : ' already exists. Showing its latest status; no new payment was started.')
       );
     } catch (reason: any) {
       setError(reason?.message || 'Could not send this cancelled design again.');

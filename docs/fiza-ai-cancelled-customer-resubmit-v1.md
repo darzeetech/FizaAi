@@ -25,3 +25,6 @@ Custom delivery charges, global delivery addresses, and postal code validation c
 
 ## Focused CI update
 The dedicated Fiza AI customer design approvals stage workflow for feature commit `c1c7049` passed the request contract regression suite, TypeScript, scoped lint and staging-configured build. The existing repository formatter subsequently committed Prettier-only changes to `FizaAiApprovalPanel.tsx` and `BusinessAIStudio.tsx`; this documentation-only follow-up requests a clean run on those formatted sources. The broader Collective integration workflow still requires independent review. No production deploy or payments.
+
+## Idempotent retry after merchant action
+The returned replacement may already have advanced from PENDING to APPROVED (or another valid state) if the business processed it before the customer's retry. Fiza now opens that server-returned replacement ID and displays its latest state instead of falsely reporting that resubmission failed. The server still uses the shared deterministic key to prevent duplicate pending requests. No checkout session is started by a retry.

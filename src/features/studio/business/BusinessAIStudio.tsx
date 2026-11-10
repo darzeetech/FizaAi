@@ -1739,8 +1739,10 @@ export default function BusinessAIStudio({
       ? 'Check approval requests'
       : activeAiApproval?.status === 'CHECKED_OUT'
         ? 'View order'
-        : activeAiApproval?.status === 'CANCELLED' || activeAiApproval?.status === 'REJECTED'
-          ? 'View decision'
+        : activeAiApproval?.status === 'CANCELLED'
+          ? 'Request again'
+          : activeAiApproval?.status === 'REJECTED'
+            ? 'View decision'
           : activeAiApproval?.status === 'APPROVED'
             ? acceptedQuote
               ? 'Continue to checkout'

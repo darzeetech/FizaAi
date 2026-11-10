@@ -61,6 +61,12 @@ describe('Fiza customer AI approval contract and safety', () => {
 
     expect(matchingStudioApproval([anotherService, original, newer], 456, 123)?.id).toBe(83);
     expect(matchingStudioApproval([original], 457, 123)).toBeNull();
+    const cancelled = { ...original, id: 84, status: 'CANCELLED' as const };
+    expect(matchingStudioApproval([original, cancelled], 456, 123)?.id).toBe(84);
+    // New owner-scoped replacement becomes the most recent request for this
+    // same immutable design and is discoverable instead of the cancelled one.
+    const retried = { ...original, id: 85, status: 'PENDING' as const };
+    expect(matchingStudioApproval([cancelled, retried], 456, 123)?.id).toBe(85);
     expect(matchingStudioApproval([original], 456, 777)).toBeNull();
     expect(
       matchingStudioApproval(

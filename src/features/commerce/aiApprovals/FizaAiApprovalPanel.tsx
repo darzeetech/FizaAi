@@ -29,6 +29,7 @@ import {
   submittedCustomerQuote,
   previousProposalTotal,
   submitAiApproval,
+  requestAgainCancelledAiApproval,
   matchingStudioApproval,
   type CustomerAiApproval,
   type ApprovalFulfilment,
@@ -75,6 +76,7 @@ export default function FizaAiApprovalPanel({
   const ownerOnOpen = useRef(readFizaCheckoutOwner());
   const [requests, setRequests] = useState<CustomerAiApproval[]>([]);
   const [selected, setSelected] = useState<CustomerAiApproval | null>(null);
+  const [resubmittedId, setResubmittedId] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -235,7 +237,7 @@ export default function FizaAiApprovalPanel({
     : null;
 
   useEffect(() => {
-    const id = initialRequestId || existingDraftRequest?.id;
+    const id = resubmittedId || initialRequestId || existingDraftRequest?.id;
 
     if (!id || !historyLoaded) return;
 
@@ -253,7 +255,7 @@ export default function FizaAiApprovalPanel({
     return () => {
       cancelled = true;
     };
-  }, [username, initialRequestId, existingDraftRequest?.id, historyLoaded]);
+  }, [username, resubmittedId, initialRequestId, existingDraftRequest?.id, historyLoaded]);
 
   /**
    * docs/fiza-ai-approval-delivery-address-v1.md:
@@ -342,6 +344,45 @@ export default function FizaAiApprovalPanel({
       setNotice('Your design is with the business. No order or payment has been created.');
     } catch (reason: any) {
       setError(reason?.message || 'Could not submit your design.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * docs/fiza-ai-cancelled-customer-resubmit-v1.md
+   * One confirmed click for a new approval; the server copies only the original
+   * SHA-verified customer design and deduplicates customer/merchant retries.
+   */
+  const requestAgain = async () => {
+    if (!selected || selected.status !== 'CANCELLED' || busy) return;
+    if (!window.confirm(
+      'Request business approval again for the same saved design? ' +
+        'The business will send a new quotation. No payment will be taken now.'
+    )) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      ensureOwner();
+      const replacement = await requestAgainCancelledAiApproval(username, selected.id);
+      ensureOwner();
+      if (!verifiedPositive(replacement.id) || replacement.status !== 'PENDING') {
+        throw new Error('A new pending request could not be confirmed.');
+      }
+      setPaymentReview(null);
+      setExistingSessionId(null);
+      setCheckoutRecovery(null);
+      setRecoveryReady(false);
+      setOrderId(null);
+      setResubmittedId(replacement.id);
+      await reload(replacement.id);
+      setNotice(
+        'Request #' + replacement.id +
+          ' has been sent to the business for a new quotation. No payment was created.'
+      );
+    } catch (reason: any) {
+      setError(reason?.message || 'Could not send this cancelled design again.');
     } finally {
       setBusy(false);
     }
@@ -932,8 +973,11 @@ export default function FizaAiApprovalPanel({
               role="status"
               className="rounded-2xl border border-[#E4D9E6] bg-white p-3 text-sm text-[#614861]"
             >
-              This saved design already has Request #{existingDraftRequest.id}. Review its status
-              below instead of submitting again.
+              {existingDraftRequest.status === 'CANCELLED'
+                ? 'Request #' + existingDraftRequest.id +
+                  ' was cancelled by the business. Open it below and use Request again to send the same design for a fresh quotation.'
+                : 'This saved design already has Request #' + existingDraftRequest.id +
+                  '. Review its status below instead of submitting again.'}
             </p>
           )}
           {selected && source?.fulfillmentPreference && (
@@ -1241,7 +1285,16 @@ export default function FizaAiApprovalPanel({
                   </p>
                   <p className="mt-1">
                     This quotation can no longer be accepted or used for checkout.
+                    You can request a new quotation for the same saved design.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => void requestAgain()}
+                    disabled={busy}
+                    className="mt-3 rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    {busy ? 'Submitting new request…' : 'Request again with this design'}
+                  </button>
                 </div>
               )}
               {selected.status === 'REJECTED' && (

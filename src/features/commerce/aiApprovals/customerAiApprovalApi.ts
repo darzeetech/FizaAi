@@ -423,7 +423,7 @@ async function approvalRequest<T>(
   if (!owner || !token) throw new Error('Sign in to Fiza and verify your phone to review designs.');
   if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) throw new Error('Invalid merchant handle.');
   if (
-    !/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance|checkout-session))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(
+    !/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance|checkout-session|request-again))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(
       route
     )
   ) {
@@ -473,6 +473,20 @@ export function submitAiApproval(username: string, draft: StudioApprovalDraft) {
     body: approvalSubmission(draft),
   });
 }
+/**
+ * docs/fiza-ai-cancelled-customer-resubmit-v1.md
+ * Only the cancelled owner-approved design is copied to a NEW PENDING request.
+ * The original checkout/quote cannot be reopened through this endpoint.
+ */
+export function requestAgainCancelledAiApproval(username: string, originalApprovalId: number) {
+  if (!id(originalApprovalId)) throw new Error('Invalid cancelled approval request.');
+  return approvalRequest<CustomerAiApproval>(
+    username,
+    '/design-approvals/' + originalApprovalId + '/request-again',
+    { method: 'POST' }
+  );
+}
+
 export function listAiApprovals(username: string, page = 0) {
   return approvalRequest<ApprovalPage>(
     username,

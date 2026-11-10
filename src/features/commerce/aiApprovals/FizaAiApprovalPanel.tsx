@@ -34,6 +34,7 @@ import {
   type StudioApprovalDraft,
 } from './customerAiApprovalApi';
 import { approvalAddressPayload, type ApprovalAddressDraft } from './approvalRequestAddress';
+import { advancePaymentAction } from './advancePaymentAction';
 
 type Props = {
   username: string;
@@ -501,38 +502,22 @@ export default function FizaAiApprovalPanel({
     }
   };
 
-  const reviewAdvance = async () => {
-    if (!selected || !quote || quote.requiredAdvance <= 0 || !accepted || busy) return;
-    let fulfilmentDetails: ApprovalFulfilment;
-    try {
-      fulfilmentDetails = fulfilmentRequest();
-    } catch (reason: any) {
-      setError(reason.message);
-      return;
+  /**
+   * docs/fiza-ai-direct-advance-payment-v1.md
+   * Prepare/reuse the single server-owned advance session. This function
+   * never starts a gateway: only the explicit Pay button is allowed to do so.
+   */
+  const prepareLockedAdvance = async (): Promise<ApprovalPaymentQuote> => {
+    if (!selected || !quote || !accepted || quote.requiredAdvance <= 0) {
+      throw new Error('Accept the latest merchant quote before payment.');
     }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      ensureOwner();
-      const result = await prepareAiAdvance(username, selected.id, fulfilmentDetails, provider);
-      ensureOwner();
-      checkQuoteBinding(result, selected);
-      setPaymentReview(result);
-      if (result.status === 'COMPLETED') {
-        await checkExisting(result.checkoutSessionId);
-      } else {
-        setNotice(
-          result.existing
-            ? 'Original payment session recovered. Review its status before starting payment.'
-            : 'Advance quoted by Darzee. No payment gateway has been opened.'
-        );
-      }
-    } catch (reason: any) {
-      setError(reason?.message || 'Unable to prepare the locked advance.');
-    } finally {
-      setBusy(false);
-    }
+    const fulfilmentDetails = fulfilmentRequest();
+    ensureOwner();
+    const result = await prepareAiAdvance(username, selected.id, fulfilmentDetails, provider);
+    ensureOwner();
+    checkQuoteBinding(result, selected);
+    setPaymentReview(result);
+    return result;
   };
 
   const checkExisting = async (sessionId: string) => {
@@ -561,12 +546,19 @@ export default function FizaAiApprovalPanel({
     return false;
   };
 
+  /** docs/fiza-ai-direct-advance-payment-v1.md — recovery never launches a gateway. */
   const checkPayment = async () => {
-    if (!paymentReview || busy) return;
+    if (!selected || !accepted || !quote || busy) return;
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await checkExisting(paymentReview.checkoutSessionId);
+      const original = paymentReview || (await prepareLockedAdvance());
+      if (advancePaymentAction(original.status) === 'START') {
+        setNotice('No payment has started for this approval. You can use Pay advance securely.');
+      } else {
+        await checkExisting(original.checkoutSessionId);
+      }
     } catch (reason: any) {
       setError(reason?.message || 'Payment status is not yet available. Do not pay again.');
     } finally {
@@ -574,53 +566,60 @@ export default function FizaAiApprovalPanel({
     }
   };
 
+  /**
+   * docs/fiza-ai-direct-advance-payment-v1.md
+   * One user-initiated Pay click prepares/reuses the locked checkout and
+   * starts only a READY_TO_PAY server session. Unknown gateway outcomes
+   * require recovery, not an automatic second attempt.
+   */
   const pay = async () => {
-    if (!selected || !quote || !accepted || !paymentReview || busy || orderId) return;
-    if (paymentReview.status !== 'READY_TO_PAY') {
-      setError('This payment session was already started. Check previous payment instead.');
+    if (!selected || !quote || !accepted || busy || orderId) return;
+    if (paymentReview && advancePaymentAction(paymentReview.status) !== 'START') {
+      setError('An original checkout already exists. Check previous payment instead.');
       return;
     }
-    try {
-      checkQuoteBinding(paymentReview, selected);
-    } catch (reason: any) {
-      setError(reason.message);
-      return;
-    }
-    if (
-      !window.confirm(
-        'Start a TEST-MODE ' +
-          provider +
-          ' payment for the approved advance of ' +
-          money(paymentReview.amountDueNow, quote.currency) +
-          '?'
-      )
-    )
-      return;
     setBusy(true);
     setError('');
     setNotice('');
+    let original = paymentReview;
+    let gatewayStartAttempted = false;
     try {
+      if (!original) {
+        original = await prepareLockedAdvance();
+      } else {
+        checkQuoteBinding(original, selected);
+      }
+      if (advancePaymentAction(original.status) !== 'START') {
+        await checkExisting(original.checkoutSessionId);
+        setNotice('An original checkout already exists. Check its status before any payment.');
+        return;
+      }
+
+      // All subsequent work uses the original idempotent session; the backend
+      // serializes start-payment and prevents a second provider order.
       ensureOwner();
+      gatewayStartAttempted = true;
       const started: PreparedCustomerCheckout = await startCustomerCheckoutPayment(
         username,
-        paymentReview.checkoutSessionId
+        original.checkoutSessionId
       );
       ensureOwner();
       if (
-        started.checkout_session_id !== paymentReview.checkoutSessionId ||
-        started.provider !== provider ||
-        started.currency !== paymentReview.currency ||
-        Number(started.amount) !== Number(paymentReview.amountDueNow) ||
+        started.checkout_session_id !== original.checkoutSessionId ||
+        started.provider !== original.provider ||
+        started.currency !== original.currency ||
+        Number(started.amount) !== Number(original.amountDueNow) ||
         started.status !== 'PAYMENT_PENDING'
       ) {
         throw new Error('Gateway payment differs from the approved advance. Do not pay.');
       }
-      // The shared payment widget independently rejects non-test Stripe/Razorpay keys.
+
+      // The shared payment widget rejects non-test Stripe/Razorpay keys.
       const received = await payMerchantCheckout(started, username, { name: 'Fiza customer' });
       ensureOwner();
       const result = await confirmCustomerCheckout(
         username,
-        paymentReview.checkoutSessionId,
+        original.checkoutSessionId,
         received.razorpayPaymentId
       );
       ensureOwner();
@@ -633,16 +632,22 @@ export default function FizaAiApprovalPanel({
       await reload(selected.id);
       setNotice(
         'Darzee confirmed your advance and normal order. Remaining balance: ' +
-          money(Number(result.balance_due || paymentReview.balanceLater), quote.currency)
+          money(Number(result.balance_due ?? original.balanceLater), quote.currency)
       );
     } catch (reason: any) {
-      setError(
-        (reason?.message || 'Payment status unknown.') +
-          ' Use Check previous payment; never start a second payment.'
-      );
-      setPaymentReview((previous) =>
-        previous ? { ...previous, status: 'PAYMENT_PENDING' } : previous
-      );
+      if (gatewayStartAttempted) {
+        setPaymentReview((previous) =>
+          previous ? { ...previous, status: 'PAYMENT_PENDING' } : original
+            ? { ...original, status: 'PAYMENT_PENDING' }
+            : null
+        );
+        setError(
+          (reason?.message || 'Payment outcome is unknown.') +
+            ' Use Check previous payment; never start a second payment.'
+        );
+      } else {
+        setError(reason?.message || 'Unable to prepare the approved advance.');
+      }
     } finally {
       setBusy(false);
     }
@@ -1327,53 +1332,43 @@ export default function FizaAiApprovalPanel({
                                 {!providers.length && <option value="">No online provider</option>}
                               </select>
                             </label>
-                            {!paymentReview ? (
-                              <button
-                                type="button"
-                                disabled={busy || !providers.includes(provider)}
-                                onClick={() => void reviewAdvance()}
-                                className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
-                              >
-                                Review locked advance · No payment yet
-                              </button>
-                            ) : (
-                              <div className="space-y-3 rounded-xl bg-[#F8F2F8] p-3 text-xs">
-                                <p>
-                                  <strong>Advance due now:</strong>{' '}
-                                  {money(paymentReview.amountDueNow, paymentReview.currency)}
-                                </p>
-                                <p>
-                                  <strong>Final total:</strong>{' '}
-                                  {money(paymentReview.fullOrderTotal, paymentReview.currency)}
-                                </p>
-                                <p>
-                                  <strong>Remaining after payment:</strong>{' '}
-                                  {money(paymentReview.balanceLater, paymentReview.currency)}
-                                </p>
-                                {paymentReview.status === 'READY_TO_PAY' && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void pay()}
-                                    className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
-                                  >
-                                    Start test-mode {provider} payment
-                                  </button>
-                                )}
+                            <div className="space-y-3 rounded-xl bg-[#F8F2F8] p-3 text-xs">
+                              <p>
+                                <strong>Advance due now:</strong>{' '}
+                                {money(quote.requiredAdvance, quote.currency)}
+                              </p>
+                              <p>
+                                <strong>Final total:</strong> {money(quote.total, quote.currency)}
+                              </p>
+                              <p>
+                                <strong>Remaining after payment:</strong>{' '}
+                                {money(quote.total - quote.requiredAdvance, quote.currency)}
+                              </p>
+                              {(!paymentReview ||
+                                advancePaymentAction(paymentReview.status) === 'START') && (
                                 <button
                                   type="button"
-                                  disabled={busy}
-                                  onClick={() => void checkPayment()}
-                                  className="w-full rounded-xl border border-[#5F3055] p-3 text-sm font-bold text-[#5F3055] disabled:opacity-50"
+                                  disabled={busy || !providers.includes(provider)}
+                                  onClick={() => void pay()}
+                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
                                 >
-                                  Check previous payment / Recover order
+                                  Pay advance securely · {money(quote.requiredAdvance, quote.currency)}
                                 </button>
-                                <p className="text-[#7E6B7F]">
-                                  This approval can only have one checkout session. Do not repeat a
-                                  payment with an unknown outcome.
-                                </p>
-                              </div>
-                            )}
+                              )}
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void checkPayment()}
+                                className="w-full rounded-xl border border-[#5F3055] p-3 text-sm font-bold text-[#5F3055] disabled:opacity-50"
+                              >
+                                Check previous payment / Recover order
+                              </button>
+                              <p className="text-[#7E6B7F]">
+                                Your advance is charged only after you approve it in the secure
+                                payment gateway. An unknown payment outcome must be recovered
+                                before any new attempt.
+                              </p>
+                            </div>
                           </>
                         )}
                       </div>

@@ -28,7 +28,7 @@ jobs:
       - name: TypeScript (no emit)
         run: npx tsc --noEmit --pretty false
       - name: Customer approval contract regression
-        run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts src/features/commerce/aiApprovals/approvalRequestAddress.test.ts
+        run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts src/features/commerce/aiApprovals/approvalRequestAddress.test.ts src/features/commerce/aiApprovals/advancePaymentAction.test.ts
       - name: Scoped approval lint (legacy Fiza formatting backlog excluded)
         run: >-
           npx eslint
@@ -36,6 +36,8 @@ jobs:
           src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx
           src/features/commerce/aiApprovals/approvalRequestAddress.ts
           src/features/commerce/aiApprovals/approvalRequestAddress.test.ts
+          src/features/commerce/aiApprovals/advancePaymentAction.ts
+          src/features/commerce/aiApprovals/advancePaymentAction.test.ts
           src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
           --rule "prettier/prettier: off"
           --rule "curly: off"

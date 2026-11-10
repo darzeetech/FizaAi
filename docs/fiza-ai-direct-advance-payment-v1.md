@@ -17,3 +17,6 @@ Added pure regression tests covering `READY_TO_PAY` versus `PAYMENT_PENDING`, co
 
 ## Database schema changes
 **None.** No new tables, columns, indexes, migrations, payment-session reset or data mutation in this frontend change.
+
+## CI coverage
+The dedicated stage-only Fiza customer design approvals workflow now invokes `advancePaymentAction.test.ts`, and lints the helper and its test. This ensures only READY_TO_PAY permits a gateway start, while PAYMENT_PENDING, COMPLETED, FAILED and unknown sessions route to recovery. Existing stage build, owner, token and quote tests continue.

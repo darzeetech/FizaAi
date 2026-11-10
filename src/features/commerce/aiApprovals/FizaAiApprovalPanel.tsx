@@ -637,9 +637,11 @@ export default function FizaAiApprovalPanel({
     } catch (reason: any) {
       if (gatewayStartAttempted) {
         setPaymentReview((previous) =>
-          previous ? { ...previous, status: 'PAYMENT_PENDING' } : original
-            ? { ...original, status: 'PAYMENT_PENDING' }
-            : null
+          previous
+            ? { ...previous, status: 'PAYMENT_PENDING' }
+            : original
+              ? { ...original, status: 'PAYMENT_PENDING' }
+              : null
         );
         setError(
           (reason?.message || 'Payment outcome is unknown.') +
@@ -1352,7 +1354,8 @@ export default function FizaAiApprovalPanel({
                                   onClick={() => void pay()}
                                   className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
                                 >
-                                  Pay advance securely · {money(quote.requiredAdvance, quote.currency)}
+                                  Pay advance securely ·{' '}
+                                  {money(quote.requiredAdvance, quote.currency)}
                                 </button>
                               )}
                               <button
@@ -1365,8 +1368,8 @@ export default function FizaAiApprovalPanel({
                               </button>
                               <p className="text-[#7E6B7F]">
                                 Your advance is charged only after you approve it in the secure
-                                payment gateway. An unknown payment outcome must be recovered
-                                before any new attempt.
+                                payment gateway. An unknown payment outcome must be recovered before
+                                any new attempt.
                               </p>
                             </div>
                           </>

@@ -12,6 +12,7 @@ export function resolvePublishedPreviewUrl(path: unknown, apiBase: string): stri
   }
 
   const base = String(apiBase || '').replace(/\/+$/, '');
+
   if (!/^https:\/\//i.test(base)) {
     return '';
   }

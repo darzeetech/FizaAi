@@ -1743,15 +1743,15 @@ export default function BusinessAIStudio({
           ? 'Request again'
           : activeAiApproval?.status === 'REJECTED'
             ? 'View decision'
-          : activeAiApproval?.status === 'APPROVED'
-            ? acceptedQuote
-              ? 'Continue to checkout'
-              : activeAiApproval.proposalRevision > 1
-                ? 'Review updated quotation'
-                : 'Review quotation'
-            : activeAiApproval?.status === 'PENDING'
-              ? 'Awaiting business review'
-              : 'Request business approval';
+            : activeAiApproval?.status === 'APPROVED'
+              ? acceptedQuote
+                ? 'Continue to checkout'
+                : activeAiApproval.proposalRevision > 1
+                  ? 'Review updated quotation'
+                  : 'Review quotation'
+              : activeAiApproval?.status === 'PENDING'
+                ? 'Awaiting business review'
+                : 'Request business approval';
 
   const studioOrderOptions = {
     options,

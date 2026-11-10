@@ -356,10 +356,13 @@ export default function FizaAiApprovalPanel({
    */
   const requestAgain = async () => {
     if (!selected || selected.status !== 'CANCELLED' || busy) return;
-    if (!window.confirm(
-      'Request business approval again for the same saved design? ' +
-        'The business will send a new quotation. No payment will be taken now.'
-    )) return;
+    if (
+      !window.confirm(
+        'Request business approval again for the same saved design? ' +
+          'The business will send a new quotation. No payment will be taken now.'
+      )
+    )
+      return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -378,7 +381,8 @@ export default function FizaAiApprovalPanel({
       setResubmittedId(replacement.id);
       await reload(replacement.id);
       setNotice(
-        'Request #' + replacement.id +
+        'Request #' +
+          replacement.id +
           ' has been sent to the business for a new quotation. No payment was created.'
       );
     } catch (reason: any) {
@@ -974,9 +978,11 @@ export default function FizaAiApprovalPanel({
               className="rounded-2xl border border-[#E4D9E6] bg-white p-3 text-sm text-[#614861]"
             >
               {existingDraftRequest.status === 'CANCELLED'
-                ? 'Request #' + existingDraftRequest.id +
+                ? 'Request #' +
+                  existingDraftRequest.id +
                   ' was cancelled by the business. Open it below and use Request again to send the same design for a fresh quotation.'
-                : 'This saved design already has Request #' + existingDraftRequest.id +
+                : 'This saved design already has Request #' +
+                  existingDraftRequest.id +
                   '. Review its status below instead of submitting again.'}
             </p>
           )}
@@ -1284,8 +1290,8 @@ export default function FizaAiApprovalPanel({
                     {selected.decisionReason || 'Contact the business for a new proposal.'}
                   </p>
                   <p className="mt-1">
-                    This quotation can no longer be accepted or used for checkout.
-                    You can request a new quotation for the same saved design.
+                    This quotation can no longer be accepted or used for checkout. You can request a
+                    new quotation for the same saved design.
                   </p>
                   <button
                     type="button"

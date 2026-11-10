@@ -384,8 +384,8 @@ export default function FizaAiApprovalPanel({
         'Request #' +
           replacement.id +
           (replacement.status === 'PENDING'
-          ? ' has been sent to the business for a new quotation. No payment was created.'
-          : ' already exists. Showing its latest status; no new payment was started.')
+            ? ' has been sent to the business for a new quotation. No payment was created.'
+            : ' already exists. Showing its latest status; no new payment was started.')
       );
     } catch (reason: any) {
       setError(reason?.message || 'Could not send this cancelled design again.');

@@ -3,7 +3,6 @@ import {
   confirmCustomerCheckout,
   cancelCustomerCheckout,
   getCheckoutCapabilities,
-  getCheckoutStatus,
   loadDeliveryAddresses,
   createDeliveryAddress,
   ensureMerchantCustomer,

@@ -20,3 +20,6 @@ Pure regression tests added for missing/ready session, provider-verified resumab
 
 ## Deferred
 Merchant-set shipping fees, Shiprocket changes and global address/postal-code changes.
+
+## First CI validation and correction
+The dedicated Fiza AI approval CI passed **3 Jest suites / 21 tests** and TypeScript before its scoped lint flagged an unused `getCheckoutStatus` import in the edited panel. The import is removed in this follow-up; the original provider recovery API remains unchanged. Broad Fiza Collective CRA CI also contains unrelated repository-wide lint issues. Fresh focused stage-build and lint results required.

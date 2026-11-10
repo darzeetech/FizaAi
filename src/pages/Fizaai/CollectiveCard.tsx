@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
 import { createPortal } from 'react-dom';
 import {
   collectiveDesignMediaHeight,
@@ -47,6 +48,8 @@ export interface CollectiveItem {
   parentId: number | null;
   createdAt: string;
   images: string[];
+  thumbnailUrls?: string[];
+  displayUrls?: string[];
   userId: number;
   children?: number | null;
   collective: boolean;
@@ -178,7 +181,18 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   const [liked, setLiked] = useState(item.likeByCurrentUser);
   const [likeCount, setLikeCount] = useState(item.likeCount ?? 0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const currentMediaUrl = item.images[currentImageIndex] || '';
+  const [failedPreviewKey, setFailedPreviewKey] = useState('');
+  // docs/fiza-public-preview-frontend-pass-a.md: only backend-authorized
+  // published previews can replace a Collective image, never private Studio media.
+  const apiBase = process.env.REACT_APP_BASE_API_URL || '';
+  const previewKey = `${item.id}:${currentImageIndex}`;
+  const thumbnailUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[currentImageIndex], apiBase);
+  const displayUrl = resolvePublishedPreviewUrl(item.displayUrls?.[currentImageIndex], apiBase);
+  const usePreview = failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
+  const currentMediaUrl = (usePreview ? thumbnailUrl || displayUrl : item.images[currentImageIndex]) || '';
+  const previewSrcSet = usePreview && thumbnailUrl && displayUrl
+    ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
+    : undefined;
   const [mediaLoaded, setMediaLoaded] = useState(() => isImageReady(currentMediaUrl));
   const [mediaFailed, setMediaFailed] = useState(false);
   const [favorited, setFavorited] = useState(item.addedToFav ?? false);
@@ -244,12 +258,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   useEffect(() => {
     if (!nearViewport || totalImages < 2) return;
 
-    const nextUrl = item.images[currentImageIndex + 1];
+    const nextIndex = currentImageIndex + 1;
+    const nextUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[nextIndex], apiBase)
+      || resolvePublishedPreviewUrl(item.displayUrls?.[nextIndex], apiBase)
+      || item.images[nextIndex];
 
     if (!nextUrl) return;
 
     return warmImages([nextUrl], { concurrency: 1 });
-  }, [currentImageIndex, item.images, nearViewport, totalImages]);
+  }, [apiBase, currentImageIndex, item.images, item.thumbnailUrls, item.displayUrls, nearViewport, totalImages]);
 
   const openMobileDetails = () => {
     setShowMobileDetails(true);
@@ -555,6 +572,8 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                 {(!mediaLoaded || !revealMedia) && <GlassMediaLoader />}
                 <img
                   src={currentMediaUrl}
+                  srcSet={previewSrcSet}
+                  sizes={previewSrcSet ? '(min-width: 768px) 490px, 100vw' : undefined}
                   alt={`${outfitName} - Image ${currentImageIndex + 1}`}
                   loading={priority ? 'eager' : 'lazy'}
                   decoding="async"
@@ -564,7 +583,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                   }}
                   onError={() => {
                     setMediaLoaded(false);
-                    setMediaFailed(true);
+                    if (usePreview) {
+                      console.warn('[Fiza CDN] preview unavailable; using original', {
+                        postId: item.id,
+                        imageIndex: currentImageIndex,
+                      });
+                      setFailedPreviewKey(previewKey);
+                    } else {
+                      setMediaFailed(true);
+                    }
                   }}
                   className={`block h-full w-full object-contain object-center transition-opacity duration-300 ease-out ${
                     mediaLoaded && revealMedia ? 'opacity-100' : 'opacity-0'

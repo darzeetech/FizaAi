@@ -250,6 +250,8 @@ interface VersionDataa {
   parentId: number | null;
   createdAt: string;
   images: string[];
+  thumbnailUrls?: string[];
+  displayUrls?: string[];
   userId: number;
   children?: number | null;
   collective: boolean;
@@ -310,6 +312,8 @@ interface FavouriteItem {
   parentId: number | null;
   createdAt: string;
   images: string[];
+  thumbnailUrls?: string[];
+  displayUrls?: string[];
   userId: number;
   children?: number | null;
   collective: boolean;

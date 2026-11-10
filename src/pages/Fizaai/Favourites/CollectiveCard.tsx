@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
 import { useNavigate } from 'react-router-dom';
@@ -25,6 +26,8 @@ export interface FavouriteItem {
   parentId: number | null;
   createdAt: string;
   images: string[];
+  thumbnailUrls?: string[];
+  displayUrls?: string[];
   userId: number;
   children?: number | null;
   collective: boolean;
@@ -127,6 +130,18 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
   const [likeCount, setLikeCount] = useState(item.likeCount ?? 0);
   const [showInfo, setShowInfo] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [failedPreviewKey, setFailedPreviewKey] = useState('');
+  const apiBase = process.env.REACT_APP_BASE_API_URL || '';
+  const previewKey = `${item.id}:${currentImageIndex}`;
+  const thumbnailUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[currentImageIndex], apiBase);
+  const displayUrl = resolvePublishedPreviewUrl(item.displayUrls?.[currentImageIndex], apiBase);
+  const usePreview = failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
+  const displayImageUrl = usePreview
+    ? thumbnailUrl || displayUrl
+    : item.images[currentImageIndex];
+  const previewSrcSet = usePreview && thumbnailUrl && displayUrl
+    ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
+    : undefined;
   const [favorited, setFavorited] = useState(item.addedToFav ?? false);
   const [favCount, setFavCount] = useState(item.favCount ?? 0);
   const [whatsAppLoading, setWhatsAppLoading] = useState(false);
@@ -455,7 +470,18 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
           )}
 
           <img
-            src={item.images[currentImageIndex]}
+            src={displayImageUrl}
+            srcSet={previewSrcSet}
+            sizes={previewSrcSet ? '(min-width: 768px) 490px, 100vw' : undefined}
+            onError={() => {
+              if (usePreview) {
+                console.warn('[Fiza CDN] preview unavailable; using original', {
+                  postId: item.id,
+                  imageIndex: currentImageIndex,
+                });
+                setFailedPreviewKey(previewKey);
+              }
+            }}
             alt={`${outfitName} - Image ${currentImageIndex + 1}`}
             className="object-fill h-full"
           />

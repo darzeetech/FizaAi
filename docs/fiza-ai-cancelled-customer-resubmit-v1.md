@@ -28,3 +28,6 @@ The dedicated Fiza AI customer design approvals stage workflow for feature commi
 
 ## Idempotent retry after merchant action
 The returned replacement may already have advanced from PENDING to APPROVED (or another valid state) if the business processed it before the customer's retry. Fiza now opens that server-returned replacement ID and displays its latest state instead of falsely reporting that resubmission failed. The server still uses the shared deterministic key to prevent duplicate pending requests. No checkout session is started by a retry.
+
+## Latest focused validation
+GitHub workflow **Fiza AI customer design approvals — isolated stage checks**, run 42741189428, completed successfully on feature head `8ddb3da`, including TypeScript, contract tests and stage-preview build. Its existing autoformatter subsequently committed a formatting-only change to `FizaAiApprovalPanel.tsx` as `3b338ad`. This documentation-only commit requests fresh CI on the formatted source; no runtime logic changed in the formatter commit. The broader Fiza Collective workflow has an existing repository-wide unrelated lint backlog and is reported separately.

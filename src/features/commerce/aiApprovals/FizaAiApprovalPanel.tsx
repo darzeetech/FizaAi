@@ -388,8 +388,14 @@ export default function FizaAiApprovalPanel({
    * Merely opening the approval NEVER creates or starts a payment.
    */
   useEffect(() => {
-    if (!selected?.id || !accepted || !quote || quote.requiredAdvance <= 0 ||
-        selected.status === 'CHECKED_OUT') return;
+    if (
+      !selected?.id ||
+      !accepted ||
+      !quote ||
+      quote.requiredAdvance <= 0 ||
+      selected.status === 'CHECKED_OUT'
+    )
+      return;
     let active = true;
     setRecoveryReady(false);
     existingAiApprovalCheckout(username, selected.id)
@@ -404,28 +410,38 @@ export default function FizaAiApprovalPanel({
         setExistingSessionId(sessionId);
         setCheckoutRecovery(recovered);
         setRecoveryReady(true);
-        if (recovered?.prepared?.provider === 'RAZORPAY' ||
-            recovered?.prepared?.provider === 'STRIPE') {
+        if (
+          recovered?.prepared?.provider === 'RAZORPAY' ||
+          recovered?.prepared?.provider === 'STRIPE'
+        ) {
           setProvider(recovered.prepared.provider);
         }
-        if (recovered?.state === 'COMPLETED' &&
-            verifiedPositive(recovered.completed?.order_id)) {
+        if (recovered?.state === 'COMPLETED' && verifiedPositive(recovered.completed?.order_id)) {
           setOrderId(Number(recovered.completed?.order_id));
         }
       })
       .catch((reason) => {
         if (!active) return;
         setRecoveryReady(false);
-        setError((reason?.message || 'Cannot recover original checkout.') +
-          ' Do not start another payment.');
+        setError(
+          (reason?.message || 'Cannot recover original checkout.') +
+            ' Do not start another payment.'
+        );
       });
-    return () => { active = false; };
-  }, [selected?.id, selected?.proposalRevision, selected?.status, accepted,
-      quote?.requiredAdvance, username]);
+    return () => {
+      active = false;
+    };
+  }, [
+    selected?.id,
+    selected?.proposalRevision,
+    selected?.status,
+    accepted,
+    quote?.requiredAdvance,
+    username,
+  ]);
 
   const recoveryAction = recoveryReady
-    ? originalCheckoutAction(checkoutRecovery?.state ||
-        (existingSessionId ? '' : 'NOT_STARTED'))
+    ? originalCheckoutAction(checkoutRecovery?.state || (existingSessionId ? '' : 'NOT_STARTED'))
     : 'WAIT';
 
   const fulfilmentRequest = (): ApprovalFulfilment => {
@@ -583,8 +599,10 @@ export default function FizaAiApprovalPanel({
     setExistingSessionId(sessionId);
     setCheckoutRecovery(recovered);
     setRecoveryReady(true);
-    if (recovered?.prepared?.provider === 'RAZORPAY' ||
-        recovered?.prepared?.provider === 'STRIPE') {
+    if (
+      recovered?.prepared?.provider === 'RAZORPAY' ||
+      recovered?.prepared?.provider === 'STRIPE'
+    ) {
       setProvider(recovered.prepared.provider);
     }
     if (recovered.completed?.order_id && recovered.state === 'COMPLETED') {
@@ -593,8 +611,11 @@ export default function FizaAiApprovalPanel({
       setNotice('Your original Darzee order is confirmed. Do not pay again.');
       return true;
     }
-    setNotice('Original checkout: ' + recovered.state +
-      '. Resume the same payment or request verified cancellation.');
+    setNotice(
+      'Original checkout: ' +
+        recovered.state +
+        '. Resume the same payment or request verified cancellation.'
+    );
     return false;
   };
 
@@ -616,8 +637,10 @@ export default function FizaAiApprovalPanel({
       await checkExisting(prior.checkoutSessionId);
     } catch (reason: any) {
       setRecoveryReady(false);
-      setError((reason?.message || 'Cannot verify the previous payment.') +
-        ' Do not start another payment.');
+      setError(
+        (reason?.message || 'Cannot verify the previous payment.') +
+          ' Do not start another payment.'
+      );
     } finally {
       setBusy(false);
     }
@@ -629,8 +652,7 @@ export default function FizaAiApprovalPanel({
    * Razorpay order or Stripe PaymentIntent; do not call start-payment.
    */
   const resumeOriginal = async () => {
-    if (!selected || !quote || !existingSessionId || busy ||
-        recoveryAction !== 'RESUME') return;
+    if (!selected || !quote || !existingSessionId || busy || recoveryAction !== 'RESUME') return;
     setBusy(true);
     setError('');
     let gatewayOpened = false;
@@ -643,18 +665,22 @@ export default function FizaAiApprovalPanel({
         return;
       }
       const original = ready.prepared;
-      if (original.checkout_session_id !== existingSessionId ||
-          original.status !== 'PAYMENT_PENDING' ||
-          original.currency !== quote.currency ||
-          Number(original.amount) !== Number(quote.requiredAdvance) ||
-          !['RAZORPAY', 'STRIPE'].includes(original.provider)) {
+      if (
+        original.checkout_session_id !== existingSessionId ||
+        original.status !== 'PAYMENT_PENDING' ||
+        original.currency !== quote.currency ||
+        Number(original.amount) !== Number(quote.requiredAdvance) ||
+        !['RAZORPAY', 'STRIPE'].includes(original.provider)
+      ) {
         throw new Error('Original payment does not match the approved amount.');
       }
       gatewayOpened = true;
       const proof = await payMerchantCheckout(original, username, { name: 'Fiza customer' });
       ensureOwner();
       const result = await confirmCustomerCheckout(
-        username, existingSessionId, proof.razorpayPaymentId
+        username,
+        existingSessionId,
+        proof.razorpayPaymentId
       );
       ensureOwner();
       if (result.status !== 'COMPLETED' || !verifiedPositive(result.order_id)) {
@@ -666,11 +692,14 @@ export default function FizaAiApprovalPanel({
     } catch (reason: any) {
       if (gatewayOpened) {
         setCheckoutRecovery({
-          state: 'AUTHORIZATION_PENDING', checkout_session_id: existingSessionId,
+          state: 'AUTHORIZATION_PENDING',
+          checkout_session_id: existingSessionId,
         });
       }
-      setError((reason?.message || 'Original payment outcome is uncertain.') +
-        ' Check previous payment; never start another charge.');
+      setError(
+        (reason?.message || 'Original payment outcome is uncertain.') +
+          ' Check previous payment; never start another charge.'
+      );
     } finally {
       setBusy(false);
     }
@@ -679,8 +708,13 @@ export default function FizaAiApprovalPanel({
   /** Provider-verifies nonpayment before closing; a refresh alone is not proof. */
   const closeOriginal = async () => {
     if (!existingSessionId || !selected || busy) return;
-    if (!window.confirm('Request cancellation of the original checkout? ' +
-        'Pending or authorized payments stay locked until verified.')) return;
+    if (
+      !window.confirm(
+        'Request cancellation of the original checkout? ' +
+          'Pending or authorized payments stay locked until verified.'
+      )
+    )
+      return;
     setBusy(true);
     setError('');
     try {
@@ -690,8 +724,10 @@ export default function FizaAiApprovalPanel({
       setCheckoutRecovery(result);
       setRecoveryReady(true);
       if (result.state === 'CANCELLED' || result.state === 'EXPIRED_VERIFIED_UNPAID') {
-        setNotice('Original unpaid checkout safely closed. ' +
-          'Ask the business to cancel or replace this quotation.');
+        setNotice(
+          'Original unpaid checkout safely closed. ' +
+            'Ask the business to cancel or replace this quotation.'
+        );
       } else if (result.state === 'COMPLETED' && result.completed?.order_id) {
         setOrderId(Number(result.completed.order_id));
         await reload(selected.id);
@@ -745,7 +781,8 @@ export default function FizaAiApprovalPanel({
       ensureOwner();
       gatewayStartAttempted = true;
       setCheckoutRecovery({
-        state: 'AUTHORIZATION_PENDING', checkout_session_id: original.checkoutSessionId,
+        state: 'AUTHORIZATION_PENDING',
+        checkout_session_id: original.checkoutSessionId,
       });
       const started: PreparedCustomerCheckout = await startCustomerCheckoutPayment(
         username,
@@ -1500,21 +1537,28 @@ export default function FizaAiApprovalPanel({
                               </p>
                               {!recoveryReady && (
                                 <p role="status" className="text-[#76576F]">
-                                  Checking original payment status. Payment is locked until verified.
+                                  Checking original payment status. Payment is locked until
+                                  verified.
                                 </p>
                               )}
                               {recoveryAction === 'PAY' && (
-                                <button type="button"
+                                <button
+                                  type="button"
                                   disabled={busy || !providers.includes(provider)}
                                   onClick={() => void pay()}
-                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
-                                  Pay advance securely · {money(quote.requiredAdvance, quote.currency)}
+                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
+                                >
+                                  Pay advance securely ·{' '}
+                                  {money(quote.requiredAdvance, quote.currency)}
                                 </button>
                               )}
                               {recoveryAction === 'RESUME' && (
-                                <button type="button" disabled={busy}
+                                <button
+                                  type="button"
+                                  disabled={busy}
                                   onClick={() => void resumeOriginal()}
-                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
+                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
+                                >
                                   Resume original payment
                                 </button>
                               )}
@@ -1525,19 +1569,24 @@ export default function FizaAiApprovalPanel({
                               )}
                               {recoveryAction === 'CLOSED' && (
                                 <p role="status" className="text-[#76576F]">
-                                  Original checkout closed. Ask the merchant for a replacement quote.
+                                  Original checkout closed. Ask the merchant for a replacement
+                                  quote.
                                 </p>
                               )}
                               {recoveryAction === 'SUPPORT' && (
                                 <p role="alert" className="text-rose-800">
-                                  Payment needs merchant/support reconciliation before another checkout.
+                                  Payment needs merchant/support reconciliation before another
+                                  checkout.
                                 </p>
                               )}
                               {existingSessionId &&
                                 (recoveryAction === 'PAY' || recoveryAction === 'RESUME') && (
-                                  <button type="button" disabled={busy}
+                                  <button
+                                    type="button"
+                                    disabled={busy}
                                     onClick={() => void closeOriginal()}
-                                    className="w-full rounded-xl border p-2 text-xs font-bold text-[#5F3055] disabled:opacity-50">
+                                    className="w-full rounded-xl border p-2 text-xs font-bold text-[#5F3055] disabled:opacity-50"
+                                  >
                                     Request safe cancellation of original checkout
                                   </button>
                                 )}

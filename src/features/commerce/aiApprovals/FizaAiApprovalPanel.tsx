@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   confirmCustomerCheckout,
+  cancelCustomerCheckout,
   getCheckoutCapabilities,
   getCheckoutStatus,
   loadDeliveryAddresses,
@@ -10,6 +11,7 @@ import {
   startCustomerCheckoutPayment,
   type PreparedCustomerCheckout,
   type CustomerCheckoutCapabilities,
+  type CustomerCheckoutRecovery,
 } from '../checkout/customerCheckoutApi';
 import { readFizaCheckoutOwner } from '../checkout/checkoutOwner';
 import { payMerchantCheckout } from '../checkout/paymentGateways';
@@ -21,6 +23,7 @@ import {
   originalApprovalDesign,
   placeZeroAdvance,
   prepareAiAdvance,
+  existingAiApprovalCheckout,
   previewImage,
   reviewedMerchantQuote,
   approvedOptionRows,
@@ -34,7 +37,7 @@ import {
   type StudioApprovalDraft,
 } from './customerAiApprovalApi';
 import { approvalAddressPayload, type ApprovalAddressDraft } from './approvalRequestAddress';
-import { advancePaymentAction } from './advancePaymentAction';
+import { advancePaymentAction, originalCheckoutAction } from './advancePaymentAction';
 
 type Props = {
   username: string;
@@ -103,6 +106,9 @@ export default function FizaAiApprovalPanel({
   const [provider, setProvider] = useState<Provider>('RAZORPAY');
   const [capabilities, setCapabilities] = useState<CustomerCheckoutCapabilities | null>(null);
   const [paymentReview, setPaymentReview] = useState<ApprovalPaymentQuote | null>(null);
+  const [existingSessionId, setExistingSessionId] = useState<string | null>(null);
+  const [checkoutRecovery, setCheckoutRecovery] = useState<CustomerCheckoutRecovery | null>(null);
+  const [recoveryReady, setRecoveryReady] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
 
   const ensureOwner = useCallback(() => {
@@ -212,6 +218,9 @@ export default function FizaAiApprovalPanel({
     setError('');
     setNotice('');
     setPaymentReview(null);
+    setExistingSessionId(null);
+    setCheckoutRecovery(null);
+    setRecoveryReady(false);
     setOrderId(null);
     try {
       await reload(approvalId);
@@ -373,6 +382,52 @@ export default function FizaAiApprovalPanel({
     selected?.customerAcceptedAt &&
       selected?.acceptedProposalRevision === selected?.proposalRevision
   );
+  /**
+   * docs/fiza-ai-approval-checkout-recovery-v1.md
+   * Read the original customer session and the payment provider state.
+   * Merely opening the approval NEVER creates or starts a payment.
+   */
+  useEffect(() => {
+    if (!selected?.id || !accepted || !quote || quote.requiredAdvance <= 0 ||
+        selected.status === 'CHECKED_OUT') return;
+    let active = true;
+    setRecoveryReady(false);
+    existingAiApprovalCheckout(username, selected.id)
+      .then(async (saved) => ({
+        sessionId: saved.checkoutSessionId,
+        recovered: saved.checkoutSessionId
+          ? await recoverCustomerCheckout(username, saved.checkoutSessionId)
+          : null,
+      }))
+      .then(({ sessionId, recovered }) => {
+        if (!active || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+        setExistingSessionId(sessionId);
+        setCheckoutRecovery(recovered);
+        setRecoveryReady(true);
+        if (recovered?.prepared?.provider === 'RAZORPAY' ||
+            recovered?.prepared?.provider === 'STRIPE') {
+          setProvider(recovered.prepared.provider);
+        }
+        if (recovered?.state === 'COMPLETED' &&
+            verifiedPositive(recovered.completed?.order_id)) {
+          setOrderId(Number(recovered.completed?.order_id));
+        }
+      })
+      .catch((reason) => {
+        if (!active) return;
+        setRecoveryReady(false);
+        setError((reason?.message || 'Cannot recover original checkout.') +
+          ' Do not start another payment.');
+      });
+    return () => { active = false; };
+  }, [selected?.id, selected?.proposalRevision, selected?.status, accepted,
+      quote?.requiredAdvance, username]);
+
+  const recoveryAction = recoveryReady
+    ? originalCheckoutAction(checkoutRecovery?.state ||
+        (existingSessionId ? '' : 'NOT_STARTED'))
+    : 'WAIT';
+
   const fulfilmentRequest = (): ApprovalFulfilment => {
     if (quote?.fulfillmentType === 'DELIVERY') {
       // docs/fiza-ai-approval-purchased-material-lines-v1.md:
@@ -520,47 +575,132 @@ export default function FizaAiApprovalPanel({
     return result;
   };
 
+  /** docs/fiza-ai-approval-checkout-recovery-v1.md — never starts a second payment. */
   const checkExisting = async (sessionId: string) => {
     ensureOwner();
-    const status = await getCheckoutStatus(username, sessionId);
-    ensureOwner();
-    if (status.status === 'COMPLETED' && verifiedPositive(status.order_id)) {
-      setOrderId(Number(status.order_id));
-      if (selected) await reload(selected.id);
-      setNotice('Darzee confirmed your existing order. Do not pay again.');
-      return true;
-    }
     const recovered = await recoverCustomerCheckout(username, sessionId);
     ensureOwner();
-    if (recovered.completed?.order_id && recovered.completed.status === 'COMPLETED') {
+    setExistingSessionId(sessionId);
+    setCheckoutRecovery(recovered);
+    setRecoveryReady(true);
+    if (recovered?.prepared?.provider === 'RAZORPAY' ||
+        recovered?.prepared?.provider === 'STRIPE') {
+      setProvider(recovered.prepared.provider);
+    }
+    if (recovered.completed?.order_id && recovered.state === 'COMPLETED') {
       setOrderId(Number(recovered.completed.order_id));
       if (selected) await reload(selected.id);
-      setNotice('Your previous payment was recovered and the order is confirmed.');
+      setNotice('Your original Darzee order is confirmed. Do not pay again.');
       return true;
     }
-    setNotice(
-      'Previous session status: ' +
-        String(recovered.state || status.status) +
-        '. Never pay twice for this approval.'
-    );
+    setNotice('Original checkout: ' + recovered.state +
+      '. Resume the same payment or request verified cancellation.');
     return false;
   };
 
-  /** docs/fiza-ai-direct-advance-payment-v1.md — recovery never launches a gateway. */
   const checkPayment = async () => {
-    if (!selected || !accepted || !quote || busy) return;
+    if (!selected || busy) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const original = paymentReview || (await prepareLockedAdvance());
-      if (advancePaymentAction(original.status) === 'START') {
-        setNotice('No payment has started for this approval. You can use Pay advance securely.');
+      const prior = await existingAiApprovalCheckout(username, selected.id);
+      ensureOwner();
+      if (!prior.checkoutSessionId) {
+        setExistingSessionId(null);
+        setCheckoutRecovery(null);
+        setRecoveryReady(true);
+        setNotice('No previous payment session exists.');
+        return;
+      }
+      await checkExisting(prior.checkoutSessionId);
+    } catch (reason: any) {
+      setRecoveryReady(false);
+      setError((reason?.message || 'Cannot verify the previous payment.') +
+        ' Do not start another payment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * docs/fiza-ai-approval-checkout-recovery-v1.md
+   * Explicit user action only. Recheck provider then reopen the ORIGINAL
+   * Razorpay order or Stripe PaymentIntent; do not call start-payment.
+   */
+  const resumeOriginal = async () => {
+    if (!selected || !quote || !existingSessionId || busy ||
+        recoveryAction !== 'RESUME') return;
+    setBusy(true);
+    setError('');
+    let gatewayOpened = false;
+    try {
+      const ready = await recoverCustomerCheckout(username, existingSessionId);
+      ensureOwner();
+      setCheckoutRecovery(ready);
+      if (ready.state !== 'RESUME_ORIGINAL' || !ready.prepared) {
+        setNotice('Original payment status changed. Check payment again.');
+        return;
+      }
+      const original = ready.prepared;
+      if (original.checkout_session_id !== existingSessionId ||
+          original.status !== 'PAYMENT_PENDING' ||
+          original.currency !== quote.currency ||
+          Number(original.amount) !== Number(quote.requiredAdvance) ||
+          !['RAZORPAY', 'STRIPE'].includes(original.provider)) {
+        throw new Error('Original payment does not match the approved amount.');
+      }
+      gatewayOpened = true;
+      const proof = await payMerchantCheckout(original, username, { name: 'Fiza customer' });
+      ensureOwner();
+      const result = await confirmCustomerCheckout(
+        username, existingSessionId, proof.razorpayPaymentId
+      );
+      ensureOwner();
+      if (result.status !== 'COMPLETED' || !verifiedPositive(result.order_id)) {
+        throw new Error('Original payment needs further reconciliation.');
+      }
+      setOrderId(Number(result.order_id));
+      await reload(selected.id);
+      setNotice('Original payment recovered. Darzee order confirmed.');
+    } catch (reason: any) {
+      if (gatewayOpened) {
+        setCheckoutRecovery({
+          state: 'AUTHORIZATION_PENDING', checkout_session_id: existingSessionId,
+        });
+      }
+      setError((reason?.message || 'Original payment outcome is uncertain.') +
+        ' Check previous payment; never start another charge.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Provider-verifies nonpayment before closing; a refresh alone is not proof. */
+  const closeOriginal = async () => {
+    if (!existingSessionId || !selected || busy) return;
+    if (!window.confirm('Request cancellation of the original checkout? ' +
+        'Pending or authorized payments stay locked until verified.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      ensureOwner();
+      const result = await cancelCustomerCheckout(username, existingSessionId);
+      ensureOwner();
+      setCheckoutRecovery(result);
+      setRecoveryReady(true);
+      if (result.state === 'CANCELLED' || result.state === 'EXPIRED_VERIFIED_UNPAID') {
+        setNotice('Original unpaid checkout safely closed. ' +
+          'Ask the business to cancel or replace this quotation.');
+      } else if (result.state === 'COMPLETED' && result.completed?.order_id) {
+        setOrderId(Number(result.completed.order_id));
+        await reload(selected.id);
+        setNotice('Your payment already completed; the Darzee order is confirmed.');
       } else {
-        await checkExisting(original.checkoutSessionId);
+        setNotice('Original checkout still requires verification: ' + result.state);
       }
     } catch (reason: any) {
-      setError(reason?.message || 'Payment status is not yet available. Do not pay again.');
+      setError(reason?.message || 'Original checkout cannot safely be closed.');
     } finally {
       setBusy(false);
     }
@@ -574,6 +714,10 @@ export default function FizaAiApprovalPanel({
    */
   const pay = async () => {
     if (!selected || !quote || !accepted || busy || orderId) return;
+    if (recoveryAction !== 'PAY') {
+      setError('Check the original payment before starting another charge.');
+      return;
+    }
     if (paymentReview && advancePaymentAction(paymentReview.status) !== 'START') {
       setError('An original checkout already exists. Check previous payment instead.');
       return;
@@ -586,6 +730,7 @@ export default function FizaAiApprovalPanel({
     try {
       if (!original) {
         original = await prepareLockedAdvance();
+        setExistingSessionId(original.checkoutSessionId);
       } else {
         checkQuoteBinding(original, selected);
       }
@@ -599,6 +744,9 @@ export default function FizaAiApprovalPanel({
       // serializes start-payment and prevents a second provider order.
       ensureOwner();
       gatewayStartAttempted = true;
+      setCheckoutRecovery({
+        state: 'AUTHORIZATION_PENDING', checkout_session_id: original.checkoutSessionId,
+      });
       const started: PreparedCustomerCheckout = await startCustomerCheckoutPayment(
         username,
         original.checkoutSessionId
@@ -636,6 +784,10 @@ export default function FizaAiApprovalPanel({
       );
     } catch (reason: any) {
       if (gatewayStartAttempted) {
+        setCheckoutRecovery({
+          state: 'AUTHORIZATION_PENDING',
+          checkout_session_id: original?.checkoutSessionId || '',
+        });
         setPaymentReview((previous) =>
           previous
             ? { ...previous, status: 'PAYMENT_PENDING' }
@@ -1346,18 +1498,49 @@ export default function FizaAiApprovalPanel({
                                 <strong>Remaining after payment:</strong>{' '}
                                 {money(quote.total - quote.requiredAdvance, quote.currency)}
                               </p>
-                              {(!paymentReview ||
-                                advancePaymentAction(paymentReview.status) === 'START') && (
-                                <button
-                                  type="button"
+                              {!recoveryReady && (
+                                <p role="status" className="text-[#76576F]">
+                                  Checking original payment status. Payment is locked until verified.
+                                </p>
+                              )}
+                              {recoveryAction === 'PAY' && (
+                                <button type="button"
                                   disabled={busy || !providers.includes(provider)}
                                   onClick={() => void pay()}
-                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50"
-                                >
-                                  Pay advance securely ·{' '}
-                                  {money(quote.requiredAdvance, quote.currency)}
+                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
+                                  Pay advance securely · {money(quote.requiredAdvance, quote.currency)}
                                 </button>
                               )}
+                              {recoveryAction === 'RESUME' && (
+                                <button type="button" disabled={busy}
+                                  onClick={() => void resumeOriginal()}
+                                  className="w-full rounded-xl bg-[#5F3055] p-3 text-sm font-bold text-white disabled:opacity-50">
+                                  Resume original payment
+                                </button>
+                              )}
+                              {recoveryAction === 'WAIT' && recoveryReady && (
+                                <p role="status" className="text-[#76576F]">
+                                  Payment still needs verification. Do not start another charge.
+                                </p>
+                              )}
+                              {recoveryAction === 'CLOSED' && (
+                                <p role="status" className="text-[#76576F]">
+                                  Original checkout closed. Ask the merchant for a replacement quote.
+                                </p>
+                              )}
+                              {recoveryAction === 'SUPPORT' && (
+                                <p role="alert" className="text-rose-800">
+                                  Payment needs merchant/support reconciliation before another checkout.
+                                </p>
+                              )}
+                              {existingSessionId &&
+                                (recoveryAction === 'PAY' || recoveryAction === 'RESUME') && (
+                                  <button type="button" disabled={busy}
+                                    onClick={() => void closeOriginal()}
+                                    className="w-full rounded-xl border p-2 text-xs font-bold text-[#5F3055] disabled:opacity-50">
+                                    Request safe cancellation of original checkout
+                                  </button>
+                                )}
                               <button
                                 type="button"
                                 disabled={busy}

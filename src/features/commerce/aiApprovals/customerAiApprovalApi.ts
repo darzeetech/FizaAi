@@ -423,7 +423,7 @@ async function approvalRequest<T>(
   if (!owner || !token) throw new Error('Sign in to Fiza and verify your phone to review designs.');
   if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) throw new Error('Invalid merchant handle.');
   if (
-    !/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(
+    !/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance|checkout-session))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(
       route
     )
   ) {
@@ -509,6 +509,18 @@ export function placeZeroAdvance(
     { method: 'POST', body: fulfilment }
   );
 }
+/**
+ * docs/fiza-ai-approval-checkout-recovery-v1.md
+ * Read-only discovery. Never prepare a new payment on refresh.
+ */
+export function existingAiApprovalCheckout(username: string, approvalId: number) {
+  if (!id(approvalId)) throw new Error('Invalid approval request.');
+  return approvalRequest<{ checkoutSessionId: string | null; status: string }>(
+    username,
+    '/design-approvals/' + approvalId + '/checkout-session'
+  );
+}
+
 export function prepareAiAdvance(
   username: string,
   approvalId: number,

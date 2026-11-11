@@ -891,6 +891,16 @@ export default function FizaAiApprovalPanel({
     }
   };
 
+  // docs/fiza-marketplace-notification-preview-v1.md: preserve background position
+  // while a viewport-level approval or checkout dialog is open.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
   const canRequest = Boolean(
     draft &&
       historyLoaded &&

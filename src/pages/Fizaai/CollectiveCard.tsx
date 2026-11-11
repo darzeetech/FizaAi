@@ -738,20 +738,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
               DESIGNED BY
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <img
-                src={getProfilePic()}
-                onError={(event) => {
-                  if (item.platForm === 'DARZEE') {
-                    fallbackPublicBusinessProfileImage(
-                      event.currentTarget,
-                      item.userInfo?.profilePictureCdnUrl,
-                      item.userInfo?.profilePicture
-                    );
-                  }
-                }}
-                alt="Profile"
-                className="w-9 h-9 rounded-xl object-cover border border-[#E7E3F4]"
-              />
+              {/* This whole panel is permanently hidden. Do not load the
+                  profile image or trigger an invisible S3 fallback. */}
+              <div aria-hidden="true" className="w-9 h-9 rounded-xl bg-[#F0EEFF]" />
 
               <span className="text-sm text-[#4E46B4] font-semibold cursor-pointer hover:underline">
                 {designerName}

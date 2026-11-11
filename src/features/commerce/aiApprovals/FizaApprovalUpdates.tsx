@@ -78,7 +78,7 @@ export default function FizaApprovalUpdates({
   };
 
   const openNotification = async (entry: MarketplaceInboxEntry): Promise<boolean> => {
-    if (!owner.startsWith('verified:') || readFizaCheckoutOwner() !== owner) {
+    if (!owner?.startsWith('verified:') || readFizaCheckoutOwner() !== owner) {
       return false;
     }
 

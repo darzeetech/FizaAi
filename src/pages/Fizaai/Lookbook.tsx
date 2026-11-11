@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react';
 import './sidebar.css';
 import { publicPortfolioImageSrc, fallbackPublicPortfolioImage } from './publicPortfolioCdn';
+import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from './publicBusinessProfileCdn';
 import location from '../../assets/images/location_on.png';
 import person from '../../assets/images/Vector1.png';
 import qr from '../../assets/images/qr_code_scanner.png';
@@ -43,6 +44,7 @@ import {
 export type Portfolio = {
   id: number;
   profilePictureUrl?: string | null;
+  profilePictureCdnUrl?: string | null;
   coverPictureUrl?: string | null;
   userName: string;
   tailorName: string;
@@ -256,10 +258,14 @@ export default function Lookbook({
 
   const trustedBusiness = isTrustedBusiness(detail, detail?.base_info, selected);
 
-  const businessProfilePictureUrl =
+  const businessProfileOriginalUrl =
     detail?.base_info?.profile_picture_url ||
     selected?.profilePictureUrl ||
     '';
+  const businessProfilePictureUrl = publicBusinessProfileSrc(
+    detail?.base_info?.profile_picture_cdn_url || selected?.profilePictureCdnUrl,
+    businessProfileOriginalUrl
+  );
 
   useEffect(() => {
     setShowBusinessMore(false);
@@ -1510,8 +1516,10 @@ export default function Lookbook({
                 <div className="flex items-center justify-start gap-3 w-full px-4 pt-4">
                   {p.profilePictureUrl ? (
                     <img loading="lazy" decoding="async"
-                      src={publicPortfolioImageSrc(p.profilePictureUrl)}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, p.profilePictureUrl)}
+                      src={publicBusinessProfileSrc(p.profilePictureCdnUrl, p.profilePictureUrl)}
+                      onError={(event) => fallbackPublicBusinessProfileImage(
+                        event.currentTarget, p.profilePictureCdnUrl, p.profilePictureUrl
+                      )}
                       alt={p.tailorName}
                       className="w-12 h-12 rounded-2xl object-cover flex-shrink-0 border border-[#ECE9F8]"
                     />
@@ -1729,7 +1737,11 @@ export default function Lookbook({
                 {businessProfilePictureUrl ? (
                   <img
                     src={publicPortfolioImageSrc(businessProfilePictureUrl)}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, businessProfilePictureUrl)}
+                      onError={(event) => fallbackPublicBusinessProfileImage(
+                      event.currentTarget,
+                      detail?.base_info?.profile_picture_cdn_url || selected?.profilePictureCdnUrl,
+                      businessProfileOriginalUrl
+                    )}
                     alt=""
                     loading="eager"
                     decoding="async"
@@ -1859,7 +1871,11 @@ export default function Lookbook({
                     {businessProfilePictureUrl ? (
                       <img
                         src={publicPortfolioImageSrc(businessProfilePictureUrl)}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, businessProfilePictureUrl)}
+                      onError={(event) => fallbackPublicBusinessProfileImage(
+                      event.currentTarget,
+                      detail?.base_info?.profile_picture_cdn_url || selected?.profilePictureCdnUrl,
+                      businessProfileOriginalUrl
+                    )}
                         alt=""
                         loading="eager"
                         decoding="async"

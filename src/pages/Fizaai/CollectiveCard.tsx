@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
 import { resolvePublicPortfolioCdnUrl } from './publicPortfolioCdn';
+import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from './publicBusinessProfileCdn';
 import { createPortal } from 'react-dom';
 import {
   collectiveDesignMediaHeight,
@@ -80,6 +81,7 @@ export interface CollectiveItem {
   userInfo?: {
     fullName?: string | null;
     profilePicture?: string | null;
+    profilePictureCdnUrl?: string | null;
     activeSuscription?: boolean;
   };
   address?: {
@@ -164,7 +166,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
     const userGender = item.dressInfo?.gender?.toLowerCase() || '';
 
     if (profilePic) {
-      return profilePic;
+      return item.platForm === 'DARZEE'
+        ? publicBusinessProfileSrc(item.userInfo?.profilePictureCdnUrl, profilePic)
+        : profilePic;
     }
 
     if (userGender === 'female') {
@@ -717,6 +721,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
             <div className="flex items-center gap-2 mt-1">
               <img
                 src={getProfilePic()}
+                onError={(event) => {
+                  if (item.platForm === 'DARZEE') {
+                    fallbackPublicBusinessProfileImage(
+                      event.currentTarget,
+                      item.userInfo?.profilePictureCdnUrl,
+                      item.userInfo?.profilePicture
+                    );
+                  }
+                }}
                 alt="Profile"
                 className="w-9 h-9 rounded-xl object-cover border border-[#E7E3F4]"
               />
@@ -846,6 +859,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                   <div className="flex items-center gap-2 mt-2">
                     <img
                       src={getProfilePic()}
+                onError={(event) => {
+                  if (item.platForm === 'DARZEE') {
+                    fallbackPublicBusinessProfileImage(
+                      event.currentTarget,
+                      item.userInfo?.profilePictureCdnUrl,
+                      item.userInfo?.profilePicture
+                    );
+                  }
+                }}
                       alt=""
                       className="w-7 h-7 rounded-full object-cover"
                     />

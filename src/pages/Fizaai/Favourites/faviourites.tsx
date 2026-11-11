@@ -9,6 +9,7 @@ import {
 import GlassMediaLoader from '../../../features/fiza-media/GlassMediaLoader';
 import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { resolvePublicPortfolioCdnUrl } from '../publicPortfolioCdn';
+import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
 import SavedVerifiedReviewFavorites from '../../../features/commerce/collective/SavedVerifiedReviewFavorites';
 import { useImageBatchReady } from '../../../features/fiza-media/useImageBatchReady';
 import type { Portfolio } from '../Lookbook';
@@ -277,7 +278,7 @@ const Favourites: React.FC<FavouritesProps> = ({
         ? visibleOutfits.slice(0, 6).map((item) => favouriteMediaUrl(item, 480)).filter(Boolean)
         : visibleDesigners
             .slice(0, 6)
-            .map((portfolio) => portfolio.profilePictureUrl || '')
+            .map((portfolio) => publicBusinessProfileSrc(portfolio.profilePictureCdnUrl, portfolio.profilePictureUrl))
             .filter(Boolean),
     [activeTab, visibleDesigners, visibleOutfits]
   );
@@ -294,7 +295,7 @@ const Favourites: React.FC<FavouritesProps> = ({
         ? visibleOutfits.slice(6, 10).map((item) => favouriteMediaUrl(item, 480)).filter(Boolean)
         : visibleDesigners
             .slice(6, 10)
-            .map((portfolio) => portfolio.profilePictureUrl || '')
+            .map((portfolio) => publicBusinessProfileSrc(portfolio.profilePictureCdnUrl, portfolio.profilePictureUrl))
             .filter(Boolean);
 
     return warmImages(warmUrls, { concurrency: 3, delayMs: 100 });
@@ -568,7 +569,10 @@ const Favourites: React.FC<FavouritesProps> = ({
                   className="w-full text-left rounded-[20px] bg-white border border-[#E6DEE9] p-3 flex items-center gap-3 shadow-[0_5px_16px_rgba(41,20,35,0.04)] active:scale-[0.99] transition"
                 >
                   <GlassFeedImage
-                    src={p.profilePictureUrl}
+                    src={publicBusinessProfileSrc(p.profilePictureCdnUrl, p.profilePictureUrl)}
+                    onError={(event) => fallbackPublicBusinessProfileImage(
+                      event.currentTarget, p.profilePictureCdnUrl, p.profilePictureUrl
+                    )}
                     eager={index < 6}
                     reveal={index >= 6 || initialFavoritesBatchReady}
                     className="w-14 h-14 rounded-2xl flex-shrink-0 bg-[#F0EBF2]"

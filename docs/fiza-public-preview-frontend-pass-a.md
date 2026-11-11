@@ -35,3 +35,16 @@ Backend PR #498 already has green focused CDN CI but remains draft and opt-in OF
 **Validation:** Added `publicPortfolioCdn.test.ts` for approved staging URLs and rejected signed/private/untrusted inputs. The existing `publicPreviewUrl.test.ts` covers authorized backend public-preview paths. Run the focused Jest tests and frontend TypeScript compile on the resulting commit, and manually inspect Network for a published design and Brought-to-Life portfolio image in Collective, Favorites and Explore. The CDN should serve existing public portfolio objects while Studio originals and review videos keep their original access model. This pass does not assert live smoke-test success or unrelated CRA lint cleanliness.
 
 **Database:** No database schema changes or migrations.
+
+
+## Public business profile-image CDN integration — November 10, 2026
+
+**Impact:** The existing Explore public portfolio cards and business profile details, Favorite Designer listings/detail, Favorite Designer grid preload, and DARZEE-origin Collective business avatar now accept the backend's additive `profilePictureCdnUrl`, `base_info.profile_picture_cdn_url` and `userInfo.profilePictureCdnUrl`. The original `profilePictureUrl`, `base_info.profile_picture_url` or `userInfo.profilePicture` remains as the fallback. These backend fields are provided by the separate guarded staging preview PR, so current staging will continue to load originals until the backend is deployed and enabled. No Storefront, private Studio/version-history, review media, or checkout changes.
+
+**Authorized URLs only:** `resolvePublicBusinessProfilePreviewUrl` allows only `https://backend.stage.darzeeapp.com/portfolio/public-profile-preview/{portfolioId}/{fingerprint}.jpg`, with a numeric positive ID and 24-character lowercase hex fingerprint. It intentionally will not substitute guesses for private `darzee.backend.stage` paths or signed S3 URLs. `publicBusinessProfileSrc` chooses the preview only when provided and valid; `fallbackPublicBusinessProfileImage` switches an unsuccessful preview to the unchanged original. Collectively, this avoids exposing private media through public CloudFront.
+
+**Developer logs and functions:** `[Fiza CDN] public business profile preview unavailable; using original` logs no signed URL, customer identity, or S3 key. The media helper is referenced by `Lookbook`, `Favourites/portfoliofavourite`, `Favourites/faviourites` and `CollectiveCard`. Unit tests in `publicBusinessProfileCdn.test.ts` cover accepted route format, invalid domain, signed query, HTTP and original fallback.
+
+**Validation:** Run TypeScript compile and focused Jest tests; then on a staging-enabled profile verify an image request to the public-preview backend endpoint yields a 302 to `/stage/portfolio/fiza-collective/public-portfolio-profiles/...` and a 200 JPEG, while the original S3 field remains present in API responses. Existing backend opt-in is OFF until independent stage/IAM approval. The full Create React App production build has previously failed on broad repository lint warnings and is not claimed green by this change.
+
+**Database:** No schema changes or migrations.

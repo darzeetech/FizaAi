@@ -38,7 +38,7 @@ export default function FizaApp() {
 
   return (
     <FizaCartProvider owner={cartOwner}>
-      <MarketplaceInboxProvider owner={cartOwner}>
+      <MarketplaceInboxProvider key={cartOwner} owner={cartOwner}>
         <FizaAI />
       </MarketplaceInboxProvider>
       <FizaCartUiGate key={cartOwner} />

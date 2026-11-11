@@ -64,3 +64,10 @@ Backend PR #498 already has green focused CDN CI but remains draft and opt-in OF
 **Impact:** `src/pages/Fizaai/CollectiveCard.tsx` now retries a known, strictly allowlisted **public staging portfolio CloudFront object** if the feed's optimized published preview fails. Only if CloudFront also fails does it request the original portfolio S3 URL. This fixes the observed mixed S3/CloudFront traffic when optimized previews are unavailable for older Brought to Life entries. Signed or private media cannot be converted by `resolvePublicPortfolioCdnUrl` and retain their existing safe fallback path.
 
 **Validation:** For an eligible public portfolio image, test failed optimized preview → successful CloudFront 200 → no S3 request; test both preview and CloudFront unavailable → original fallback; test source private/signed URL remains unchanged. Diagnostic warnings log post ID, index and fallback stage but never signed URLs. No API or database schema changes. Review Spotlight signed-video routing separately; this patch does not modify video access controls.
+
+
+## Hidden avatar request cleanup
+
+**Impact:** The permanently hidden designer panel in `CollectiveCard.tsx` previously mounted a live `<img>` despite `className="hidden"`. Its `onError` caused the observed `CollectiveCard.tsx:745` warning and unnecessary original S3 downloads. Replace that invisible image with an inert decorative placeholder. The visible designer avatar and conditional details portal retain their authorized-preview/error-fallback behavior. No backend API, AWS, database schema, or other UI changes.
+
+**Developer validation:** Browser console should no longer cite the permanently hidden Collective avatar handler; test visible designer avatars and details sheet independently. This removes one specific source of S3 requests, not proof of zero direct-S3 requests across the app. Tests/checks should include TypeScript and existing focused media CI. The existing fallback logger `fallbackPublicBusinessProfileImage` remains for visible UI; no new sensitive URL logging was added.

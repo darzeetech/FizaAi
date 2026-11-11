@@ -23,10 +23,14 @@ export default function FizaApprovalUpdates({
 }: {
   business: { username: string; name: string } | null;
 }) {
+  // The business prop is retained for compatibility with the existing Studio header.
+  void _business;
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<'history' | 'notifications'>('notifications');
   const [detailOpen, setDetailOpen] = useState(false);
-  const [detailBusiness, setDetailBusiness] = useState<{username: string; name: string} | null>(null);
+  const [detailBusiness, setDetailBusiness] = useState<{ username: string; name: string } | null>(
+    null
+  );
   const [requestId, setRequestId] = useState<number | undefined>();
   const [owner, setOwner] = useState(readFizaCheckoutOwner);
   const { unreadCount, unlockAudio } = useMarketplaceInbox();
@@ -42,9 +46,11 @@ export default function FizaApprovalUpdates({
         setDetailBusiness(null);
       }
     };
+
     window.addEventListener('fiza:auth-changed', refreshOwner);
     window.addEventListener('storage', refreshOwner);
     window.addEventListener('focus', refreshOwner);
+
     return () => {
       window.removeEventListener('fiza:auth-changed', refreshOwner);
       window.removeEventListener('storage', refreshOwner);
@@ -60,6 +66,7 @@ export default function FizaApprovalUpdates({
     if (!item.businessUsername || readFizaCheckoutOwner() !== owner) {
       return;
     }
+
     setRequestId(item.approval.id);
     setDetailBusiness({
       username: item.businessUsername,
@@ -73,10 +80,12 @@ export default function FizaApprovalUpdates({
     if (!entry.approvalId || readFizaCheckoutOwner() !== owner) {
       return false;
     }
+    
     const target = await resolveNotificationTarget(entry.boutiqueId);
     if (!target || readFizaCheckoutOwner() !== owner) {
       return false;
     }
+
     setRequestId(entry.approvalId);
     setDetailBusiness(target);
     setExpanded(false);

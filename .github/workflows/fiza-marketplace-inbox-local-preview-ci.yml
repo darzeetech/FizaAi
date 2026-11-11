@@ -1,0 +1,32 @@
+name: Fiza marketplace inbox local-preview checks (no deployment)
+
+on:
+  push:
+    branches: [feature/marketplace-notification-v32-preview]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/notifications/**'
+      - 'src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx'
+      - 'src/pages/Fizaai/FizaApp.tsx'
+      - 'docs/fiza-marketplace-notification-preview-v1.md'
+
+permissions:
+  contents: read
+
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --ignore-scripts
+      - name: Run focused notification tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runTestsByPath src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.test.ts

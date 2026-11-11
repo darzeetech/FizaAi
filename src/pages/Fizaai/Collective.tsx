@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CollectiveCard, { type CollectiveItem } from './CollectiveCard';
+import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
+import { publicPortfolioImageSrc } from './publicPortfolioCdn';
 import type { BusinessStudioCreation } from '../../features/studio/business/businessStudioCreation';
 import type { FreeDesignReference } from '../../features/studio/business/collectiveDesignRouting';
 import CollectiveCatalogPosts, { type PublishedCatalogPost } from '../../features/commerce/collective/CollectiveCatalogPosts';
@@ -1153,7 +1155,23 @@ const Collective: React.FC<CollectiveProps> = ({
                       onClick={() => selectSearchResult(item)}
                       className="flex w-full items-center gap-3 rounded-xl border border-[#E9E1EA] p-2 text-left">
                       {item.images?.[0] && (
-                        <img src={item.images[0]} alt="" loading="lazy"
+                        <img
+                          src={
+                            resolvePublishedPreviewUrl(
+                              item.thumbnailUrls?.[0] || item.displayUrls?.[0],
+                              process.env.REACT_APP_BASE_API_URL || ''
+                            ) || publicPortfolioImageSrc(item.images[0])
+                          }
+                          onError={(event) => {
+                            const original = item.images[0];
+                            if (original && event.currentTarget.src !== original) {
+                              event.currentTarget.src = original;
+                              console.warn('[Fiza CDN] Collective search preview unavailable; using original', {
+                                postId: item.id,
+                              });
+                            }
+                          }}
+                          alt="" loading="lazy"
                           className="h-14 w-12 rounded-lg object-contain"/>
                       )}
                       <span className="min-w-0 flex-1">

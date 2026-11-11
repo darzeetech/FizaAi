@@ -5,7 +5,8 @@ import { useMarketplaceInbox } from './MarketplaceInboxContext';
 import type { MarketplaceInboxEntry } from './MarketplaceInboxContext';
 
 /** docs/fiza-marketplace-notification-preview-v1.md
- * Click-to-open is delegated to the existing approval panel, not a new checkout route.
+ * Approval click-through uses the existing approval panel; order click-through
+ * reuses authenticated Fiza My Orders.
  */
 export default function MarketplaceNotificationPanel({
   onOpen,
@@ -25,12 +26,17 @@ export default function MarketplaceNotificationPanel({
     setOpening(entry.id);
 
     try {
+      // Persist read acknowledgement before reloading into My Orders.
+      if (entry.orderId && !entry.readAt) {
+        await markRead(entry.id);
+      }
+
       const opened = await onOpen(entry);
-      if (opened && !entry.readAt) {
+      if (opened && !entry.readAt && !entry.orderId) {
         void markRead(entry.id);
       } else if (!opened) {
         setOpenError(
-          'Could not find this business. Open the business in Studio to review its proposal.'
+          'Could not open this update. Find your order in Fiza AI My Orders.'
         );
       }
     } catch {
@@ -101,15 +107,24 @@ export default function MarketplaceNotificationPanel({
             <button
               type="button"
               onClick={() => void open(entry)}
-              disabled={opening !== null || !entry.approvalId}
+              disabled={opening !== null || (!entry.approvalId && !entry.orderId)}
               aria-label={`Open ${entry.title}`}
               className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-70"
             >
               <span className="block text-xs font-bold text-[#49324D]">{entry.title}</span>
               <span className="mt-1 block text-xs text-[#74647A]">{entry.body}</span>
-              {entry.approvalId && (
+              {entry.orderId && (
+                <span className="mt-1 block text-[11px] font-semibold text-[#5F3055]">
+                  Order reference #{entry.orderId}
+                </span>
+              )}
+              {(entry.approvalId || entry.orderId) && (
                 <span className="mt-2 block text-[11px] font-semibold text-[#5F3055]">
-                  {opening === entry.id ? 'Opening proposal…' : 'View proposal →'}
+                  {opening === entry.id
+                    ? 'Opening…'
+                    : entry.orderId
+                      ? 'View order →'
+                      : 'View proposal →'}
                 </span>
               )}
             </button>

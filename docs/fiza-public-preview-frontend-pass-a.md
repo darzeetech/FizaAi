@@ -57,3 +57,10 @@ Backend PR #498 already has green focused CDN CI but remains draft and opt-in OF
 **Validation:** Verify the correct deployed profile-preview field in stage API and inspect *both* Network URL and Initiator for shared/standalone portfolio cards, Favorites Collective, and Explore. `304` for CloudFront is a valid browser-cache validation, while a separate S3 request may indicate an older render path or true preview failure. Test `npx tsc --noEmit` and the focused CDN test in CI. Do not claim source-S3 requests have been eliminated without a fresh browser smoke test.
 
 **Developer references:** `publicBusinessProfileSrc` selects the allowed backend preview; `fallbackPublicBusinessProfileImage` retries the original on a failed preview and logs `[Fiza CDN] public business profile preview unavailable; using original` without identifiers or signed URL data.
+
+
+## Brought to Life public-image fallback order (November 10, 2026)
+
+**Impact:** `src/pages/Fizaai/CollectiveCard.tsx` now retries a known, strictly allowlisted **public staging portfolio CloudFront object** if the feed's optimized published preview fails. Only if CloudFront also fails does it request the original portfolio S3 URL. This fixes the observed mixed S3/CloudFront traffic when optimized previews are unavailable for older Brought to Life entries. Signed or private media cannot be converted by `resolvePublicPortfolioCdnUrl` and retain their existing safe fallback path.
+
+**Validation:** For an eligible public portfolio image, test failed optimized preview → successful CloudFront 200 → no S3 request; test both preview and CloudFront unavailable → original fallback; test source private/signed URL remains unchanged. Diagnostic warnings log post ID, index and fallback stage but never signed URLs. No API or database schema changes. Review Spotlight signed-video routing separately; this patch does not modify video access controls.

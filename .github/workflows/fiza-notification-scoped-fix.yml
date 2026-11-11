@@ -1,0 +1,38 @@
+name: Fiza scoped notification lint repair (temporary)
+on:
+  push:
+    branches:
+      - feature/marketplace-notification-v32-preview
+    paths:
+      - .github/workflows/fiza-notification-scoped-fix.yml
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/marketplace-notification-v32-preview
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Auto-fix only three reported files
+        run: |
+          npx eslint --fix src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx src/features/notifications/FizaGlobalDesignHistory.tsx || true
+          npx prettier --write src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx src/features/notifications/FizaGlobalDesignHistory.tsx
+          npx eslint src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx src/features/notifications/FizaGlobalDesignHistory.tsx
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Commit scoped repaired files and remove temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/fiza-notification-scoped-fix.yml
+          git add src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx src/features/notifications/FizaGlobalDesignHistory.tsx
+          git commit -m "style(fiza): repair scoped notification and approval lint"
+          git push origin HEAD:feature/marketplace-notification-v32-preview

@@ -29,9 +29,9 @@ jobs:
       - name: Run focused notification tests
         env:
           CI: 'true'
-        run: npm test -- --watch=false --runTestsByPath src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.test.ts
+        run: npm test -- --watch=false --runTestsByPath src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.test.ts src/features/notifications/FizaGlobalDesignHistory.test.tsx
 
       - name: TypeScript compile check (no deployment)
         run: npx tsc --noEmit
       - name: Scoped notification Prettier verification
-        run: npx prettier --check src/features/notifications/MarketplaceInboxContext.tsx src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.ts src/features/notifications/notificationTarget.test.ts
+        run: npx prettier --check src/features/notifications/MarketplaceInboxContext.tsx src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.ts src/features/notifications/notificationTarget.test.ts src/features/notifications/FizaGlobalDesignHistory.test.tsx

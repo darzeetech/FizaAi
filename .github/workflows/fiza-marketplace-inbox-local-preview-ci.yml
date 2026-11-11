@@ -33,3 +33,5 @@ jobs:
 
       - name: TypeScript compile check (no deployment)
         run: npx tsc --noEmit
+      - name: Scoped notification Prettier verification
+        run: npx prettier --check src/features/notifications/MarketplaceInboxContext.tsx src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.ts src/features/notifications/notificationTarget.test.ts

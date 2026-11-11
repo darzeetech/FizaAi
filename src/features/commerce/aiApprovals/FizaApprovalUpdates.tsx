@@ -39,6 +39,7 @@ export default function FizaApprovalUpdates({
   useEffect(() => {
     const refreshOwner = () => {
       const current = readFizaCheckoutOwner();
+
       if (current !== owner) {
         setOwner(current);
         setExpanded(false);
@@ -97,6 +98,7 @@ export default function FizaApprovalUpdates({
     }
 
     const target = await resolveNotificationTarget(entry.boutiqueId);
+
     if (!target || readFizaCheckoutOwner() !== owner) {
       return false;
     }
@@ -105,6 +107,7 @@ export default function FizaApprovalUpdates({
     setDetailBusiness(target);
     setExpanded(false);
     setDetailOpen(true);
+
     return true;
   };
 
@@ -146,13 +149,19 @@ export default function FizaApprovalUpdates({
               </button>
             </div>
             {isMarketplaceNotificationsPreviewEnabled() && owner && (
-              <div role="tablist" aria-label="Notification categories" className="mt-3 flex rounded-lg bg-[#F5EFF6] p-1">
+              <div
+                role="tablist"
+                aria-label="Notification categories"
+                className="mt-3 flex rounded-lg bg-[#F5EFF6] p-1"
+              >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={tab === 'notifications'}
                   onClick={() => setTab('notifications')}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'}`}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
+                    tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
+                  }`}
                 >
                   All notifications
                 </button>
@@ -161,7 +170,9 @@ export default function FizaApprovalUpdates({
                   role="tab"
                   aria-selected={tab === 'history'}
                   onClick={() => setTab('history')}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${tab === 'history' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'}`}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
+                    tab === 'history' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
+                  }`}
                 >
                   Design history
                 </button>

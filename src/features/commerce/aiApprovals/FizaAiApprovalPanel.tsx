@@ -59,10 +59,12 @@ function money(amount: number, currency: string): string {
 }
 function date(value: string): string {
   const parsed = new Date(value);
+
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString();
 }
 function verifiedPositive(value: unknown): number {
   const n = Number(value);
+
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
 
@@ -137,6 +139,7 @@ export default function FizaAiApprovalPanel({
     ensureOwner();
     setSelected(result);
     await list(page);
+
     return result;
   };
 
@@ -146,18 +149,25 @@ export default function FizaAiApprovalPanel({
     setHistoryLoaded(false);
     listAiApprovals(username, 0)
       .then((result) => {
-        if (cancelled || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+        if (cancelled || ownerOnOpen.current !== readFizaCheckoutOwner()) {
+          return;
+        }
         setRequests(Array.isArray(result.content) ? result.content : []);
         setHistoryLoaded(true);
         setTotalPages(Math.max(1, result.totalPages || 1));
         setPage(0);
       })
       .catch((reason) => {
-        if (!cancelled) setError(reason?.message || 'Unable to load your requests.');
+        if (!cancelled) {
+          setError(reason?.message || 'Unable to load your requests.');
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       });
+
     return () => {
       cancelled = true;
     };
@@ -167,11 +177,15 @@ export default function FizaAiApprovalPanel({
   // Resolve the customer's real saved addresses before allowing delivery request.
   // A preferred address is a selection, never an authoritative shipping rate.
   useEffect(() => {
-    if (!draft) return;
+    if (!draft) {
+      return;
+    }
     let alive = true;
     loadDeliveryAddresses(username)
       .then((list) => {
-        if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+        if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) {
+          return;
+        }
         const rows: Address[] = Array.isArray(list) ? list : [];
         setAddresses(rows);
         setRequestAddressId((id) =>
@@ -181,8 +195,11 @@ export default function FizaAiApprovalPanel({
         );
       })
       .catch(() => {
-        if (alive) setAddresses([]);
+        if (alive) {
+          setAddresses([]);
+        }
       });
+
     return () => {
       alive = false;
     };
@@ -190,13 +207,17 @@ export default function FizaAiApprovalPanel({
 
   const selectedId = selected?.id;
   useEffect(() => {
-    if (!selectedId) return;
+    if (!selectedId) {
+      return;
+    }
     let alive = true;
     Promise.all([
       getCheckoutCapabilities(username).catch(() => null),
       loadDeliveryAddresses(username).catch(() => []),
     ]).then(([cap, list]) => {
-      if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+      if (!alive || ownerOnOpen.current !== readFizaCheckoutOwner()) {
+        return;
+      }
       setCapabilities(cap);
       const rows: Address[] = Array.isArray(list) ? list : [];
       setAddresses(rows);
@@ -204,12 +225,14 @@ export default function FizaAiApprovalPanel({
         (value) =>
           value || rows.find((x) => Boolean((x as any).is_default))?.id || rows[0]?.id || null
       );
+
       if (cap?.default_provider === 'STRIPE' || cap?.default_provider === 'RAZORPAY') {
         setProvider(cap.default_provider);
       } else if (cap?.providers?.includes('STRIPE')) {
         setProvider('STRIPE');
       }
     });
+
     return () => {
       alive = false;
     };
@@ -240,7 +263,9 @@ export default function FizaAiApprovalPanel({
   useEffect(() => {
     const id = resubmittedId || initialRequestId || existingDraftRequest?.id;
 
-    if (!id || !historyLoaded) return;
+    if (!id || !historyLoaded) {
+      return;
+    }
 
     let cancelled = false;
     loadAiApproval(username, id)
@@ -250,7 +275,9 @@ export default function FizaAiApprovalPanel({
         }
       })
       .catch((reason) => {
-        if (!cancelled) setError(reason?.message || 'Unable to load the selected request.');
+        if (!cancelled) {
+          setError(reason?.message || 'Unable to load the selected request.');
+        }
       });
 
     return () => {
@@ -264,12 +291,15 @@ export default function FizaAiApprovalPanel({
    * Save before submission and send only the resulting merchant-scoped ID.
    */
   const saveRequestDeliveryAddress = async () => {
-    if (busy || savingRequestAddress || !draft) return;
+    if (busy || savingRequestAddress || !draft) {
+      return;
+    }
     let payload: ReturnType<typeof approvalAddressPayload>;
     try {
       payload = approvalAddressPayload(requestAddressDraft);
     } catch (reason: any) {
       setError(reason?.message || 'Check the delivery address.');
+
       return;
     }
 
@@ -282,7 +312,10 @@ export default function FizaAiApprovalPanel({
       const saved = await createDeliveryAddress(username, payload);
       ensureOwner();
       const savedId = verifiedPositive(saved?.id);
-      if (!savedId) throw new Error('Saved address was not returned by Darzee.');
+
+      if (!savedId) {
+        throw new Error('Saved address was not returned by Darzee.');
+      }
 
       setAddresses((previous) => [
         ...previous.filter((address) => address.id !== savedId),
@@ -312,8 +345,9 @@ export default function FizaAiApprovalPanel({
       addingRequestAddress ||
       !historyLoaded ||
       existingDraftRequest
-    )
+    ) {
       return;
+    }
     setError('');
     setNotice('');
     try {
@@ -324,14 +358,17 @@ export default function FizaAiApprovalPanel({
       });
     } catch (reason: any) {
       setError(reason?.message || 'Review your design.');
+
       return;
     }
+
     if (
       !window.confirm(
         'Send this saved design and its proposed materials and Options to the business for review? No payment will be taken.'
       )
-    )
+    ) {
       return;
+    }
     setBusy(true);
     try {
       ensureOwner();
@@ -356,14 +393,18 @@ export default function FizaAiApprovalPanel({
    * SHA-verified customer design and deduplicates customer/merchant retries.
    */
   const requestAgain = async () => {
-    if (!selected || selected.status !== 'CANCELLED' || busy) return;
+    if (!selected || selected.status !== 'CANCELLED' || busy) {
+      return;
+    }
+
     if (
       !window.confirm(
         'Request business approval again for the same saved design? ' +
           'The business will send a new quotation. No payment will be taken now.'
       )
-    )
+    ) {
       return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -371,6 +412,7 @@ export default function FizaAiApprovalPanel({
       ensureOwner();
       const replacement = await requestAgainCancelledAiApproval(username, selected.id);
       ensureOwner();
+
       if (!verifiedPositive(replacement.id)) {
         throw new Error('A replacement request could not be confirmed.');
       }
@@ -399,21 +441,31 @@ export default function FizaAiApprovalPanel({
   const source = selected ? originalApprovalDesign(selected) : null;
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected) {
+      return;
+    }
     const original = originalApprovalDesign(selected);
+
     if (quote?.fulfillmentType === 'DELIVERY' && verifiedPositive(quote.deliveryAddressId)) {
       setFulfilment('delivery');
       setAddressId(Number(quote.deliveryAddressId));
+
       return;
     }
+
     if (quote?.fulfillmentType === 'PICKUP' || quote?.fulfillmentAssumption === 'PICKUP_ONLY') {
       setFulfilment('pickup');
+
       return;
     }
+
     if (original?.fulfillmentPreference === 'DELIVERY') {
       setFulfilment('delivery');
       const preferredAddress = verifiedPositive(original.preferredDeliveryAddressId);
-      if (preferredAddress) setAddressId(preferredAddress);
+
+      if (preferredAddress) {
+        setAddressId(preferredAddress);
+      }
     } else {
       setFulfilment('pickup');
     }
@@ -441,8 +493,9 @@ export default function FizaAiApprovalPanel({
       !quote ||
       quote.requiredAdvance <= 0 ||
       selected.status === 'CHECKED_OUT'
-    )
+    ) {
       return;
+    }
     let active = true;
     setRecoveryReady(false);
     existingAiApprovalCheckout(username, selected.id)
@@ -453,28 +506,35 @@ export default function FizaAiApprovalPanel({
           : null,
       }))
       .then(({ sessionId, recovered }) => {
-        if (!active || ownerOnOpen.current !== readFizaCheckoutOwner()) return;
+        if (!active || ownerOnOpen.current !== readFizaCheckoutOwner()) {
+          return;
+        }
         setExistingSessionId(sessionId);
         setCheckoutRecovery(recovered);
         setRecoveryReady(true);
+
         if (
           recovered?.prepared?.provider === 'RAZORPAY' ||
           recovered?.prepared?.provider === 'STRIPE'
         ) {
           setProvider(recovered.prepared.provider);
         }
+
         if (recovered?.state === 'COMPLETED' && verifiedPositive(recovered.completed?.order_id)) {
           setOrderId(Number(recovered.completed?.order_id));
         }
       })
       .catch((reason) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setRecoveryReady(false);
         setError(
           (reason?.message || 'Cannot recover original checkout.') +
             ' Do not start another payment.'
         );
       });
+
     return () => {
       active = false;
     };
@@ -500,6 +560,7 @@ export default function FizaAiApprovalPanel({
       if (!approvedAddressId) {
         throw new Error('The approved merchant delivery address is unavailable.');
       }
+
       if (!addresses.some((address) => address.id === approvedAddressId)) {
         throw new Error(
           'Saved address changed or was deleted. Ask the merchant for a revised quote.'
@@ -512,6 +573,7 @@ export default function FizaAiApprovalPanel({
         measurementRevisionId: null,
       };
     }
+
     if (
       fulfilment === 'delivery' &&
       (quote?.fulfillmentType === 'PICKUP' || quote?.fulfillmentAssumption === 'PICKUP_ONLY')
@@ -520,12 +582,15 @@ export default function FizaAiApprovalPanel({
         'This fixed-price proposal is for pickup only. Ask the business for a separate delivery quote.'
       );
     }
+
     if (fulfilment === 'delivery' && !verifiedPositive(addressId)) {
       throw new Error('Choose a saved delivery address or use Pickup.');
     }
+
     if (fulfilment === 'pickup' && quote && quote.delivery > 0) {
       throw new Error('The merchant has quoted delivery charges. Choose a saved delivery address.');
     }
+
     return {
       fulfilmentType: fulfilment,
       deliveryAddressId: fulfilment === 'delivery' ? addressId : null,
@@ -534,6 +599,7 @@ export default function FizaAiApprovalPanel({
   };
   const checkQuoteBinding = (payment: ApprovalPaymentQuote, original: CustomerAiApproval) => {
     const current = reviewedMerchantQuote(original);
+
     if (
       !current ||
       payment.approvalId !== original.id ||
@@ -551,7 +617,10 @@ export default function FizaAiApprovalPanel({
   };
 
   const acceptQuote = async () => {
-    if (!selected || !quote || busy) return;
+    if (!selected || !quote || busy) {
+      return;
+    }
+
     if (
       !window.confirm(
         'Accept the exact merchant quotation for ' +
@@ -560,8 +629,9 @@ export default function FizaAiApprovalPanel({
           selected.proposalRevision +
           '. Checkout is a separate step.'
       )
-    )
+    ) {
       return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -580,22 +650,27 @@ export default function FizaAiApprovalPanel({
   };
 
   const submitZero = async () => {
-    if (!selected || !quote || quote.requiredAdvance !== 0 || !accepted || busy) return;
+    if (!selected || !quote || quote.requiredAdvance !== 0 || !accepted || busy) {
+      return;
+    }
     let fulfilmentDetails: ApprovalFulfilment;
     try {
       fulfilmentDetails = fulfilmentRequest();
     } catch (reason: any) {
       setError(reason.message);
+
       return;
     }
+
     if (
       !window.confirm(
         'Confirm a normal Darzee order for ' +
           money(quote.total, quote.currency) +
           ' with no payment now? The full balance will remain due.'
       )
-    )
+    ) {
       return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -603,6 +678,7 @@ export default function FizaAiApprovalPanel({
       ensureOwner();
       const placed = await placeZeroAdvance(username, selected.id, fulfilmentDetails);
       ensureOwner();
+
       if (placed.status !== 'CHECKED_OUT' || !verifiedPositive(placed.orderId)) {
         throw new Error('Darzee did not confirm the order. Verify before retrying.');
       }
@@ -635,6 +711,7 @@ export default function FizaAiApprovalPanel({
     ensureOwner();
     checkQuoteBinding(result, selected);
     setPaymentReview(result);
+
     return result;
   };
 
@@ -646,16 +723,22 @@ export default function FizaAiApprovalPanel({
     setExistingSessionId(sessionId);
     setCheckoutRecovery(recovered);
     setRecoveryReady(true);
+
     if (
       recovered?.prepared?.provider === 'RAZORPAY' ||
       recovered?.prepared?.provider === 'STRIPE'
     ) {
       setProvider(recovered.prepared.provider);
     }
+
     if (recovered.completed?.order_id && recovered.state === 'COMPLETED') {
       setOrderId(Number(recovered.completed.order_id));
-      if (selected) await reload(selected.id);
+
+      if (selected) {
+        await reload(selected.id);
+      }
       setNotice('Your original Darzee order is confirmed. Do not pay again.');
+
       return true;
     }
     setNotice(
@@ -663,22 +746,27 @@ export default function FizaAiApprovalPanel({
         recovered.state +
         '. Resume the same payment or request verified cancellation.'
     );
+
     return false;
   };
 
   const checkPayment = async () => {
-    if (!selected || busy) return;
+    if (!selected || busy) {
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
     try {
       const prior = await existingAiApprovalCheckout(username, selected.id);
       ensureOwner();
+
       if (!prior.checkoutSessionId) {
         setExistingSessionId(null);
         setCheckoutRecovery(null);
         setRecoveryReady(true);
         setNotice('No previous payment session exists.');
+
         return;
       }
       await checkExisting(prior.checkoutSessionId);
@@ -699,7 +787,9 @@ export default function FizaAiApprovalPanel({
    * Razorpay order or Stripe PaymentIntent; do not call start-payment.
    */
   const resumeOriginal = async () => {
-    if (!selected || !quote || !existingSessionId || busy || recoveryAction !== 'RESUME') return;
+    if (!selected || !quote || !existingSessionId || busy || recoveryAction !== 'RESUME') {
+      return;
+    }
     setBusy(true);
     setError('');
     let gatewayOpened = false;
@@ -707,11 +797,14 @@ export default function FizaAiApprovalPanel({
       const ready = await recoverCustomerCheckout(username, existingSessionId);
       ensureOwner();
       setCheckoutRecovery(ready);
+
       if (ready.state !== 'RESUME_ORIGINAL' || !ready.prepared) {
         setNotice('Original payment status changed. Check payment again.');
+
         return;
       }
       const original = ready.prepared;
+
       if (
         original.checkout_session_id !== existingSessionId ||
         original.status !== 'PAYMENT_PENDING' ||
@@ -730,6 +823,7 @@ export default function FizaAiApprovalPanel({
         proof.razorpayPaymentId
       );
       ensureOwner();
+
       if (result.status !== 'COMPLETED' || !verifiedPositive(result.order_id)) {
         throw new Error('Original payment needs further reconciliation.');
       }
@@ -754,14 +848,18 @@ export default function FizaAiApprovalPanel({
 
   /** Provider-verifies nonpayment before closing; a refresh alone is not proof. */
   const closeOriginal = async () => {
-    if (!existingSessionId || !selected || busy) return;
+    if (!existingSessionId || !selected || busy) {
+      return;
+    }
+
     if (
       !window.confirm(
         'Request cancellation of the original checkout? ' +
           'Pending or authorized payments stay locked until verified.'
       )
-    )
+    ) {
       return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -770,6 +868,7 @@ export default function FizaAiApprovalPanel({
       ensureOwner();
       setCheckoutRecovery(result);
       setRecoveryReady(true);
+
       if (result.state === 'CANCELLED' || result.state === 'EXPIRED_VERIFIED_UNPAID') {
         setNotice(
           'Original unpaid checkout safely closed. ' +
@@ -796,13 +895,19 @@ export default function FizaAiApprovalPanel({
    * require recovery, not an automatic second attempt.
    */
   const pay = async () => {
-    if (!selected || !quote || !accepted || busy || orderId) return;
-    if (recoveryAction !== 'PAY') {
-      setError('Check the original payment before starting another charge.');
+    if (!selected || !quote || !accepted || busy || orderId) {
       return;
     }
+
+    if (recoveryAction !== 'PAY') {
+      setError('Check the original payment before starting another charge.');
+
+      return;
+    }
+
     if (paymentReview && advancePaymentAction(paymentReview.status) !== 'START') {
       setError('An original checkout already exists. Check previous payment instead.');
+
       return;
     }
     setBusy(true);
@@ -817,9 +922,11 @@ export default function FizaAiApprovalPanel({
       } else {
         checkQuoteBinding(original, selected);
       }
+
       if (advancePaymentAction(original.status) !== 'START') {
         await checkExisting(original.checkoutSessionId);
         setNotice('An original checkout already exists. Check its status before any payment.');
+
         return;
       }
 
@@ -836,6 +943,7 @@ export default function FizaAiApprovalPanel({
         original.checkoutSessionId
       );
       ensureOwner();
+
       if (
         started.checkout_session_id !== original.checkoutSessionId ||
         started.provider !== original.provider ||
@@ -855,6 +963,7 @@ export default function FizaAiApprovalPanel({
         received.razorpayPaymentId
       );
       ensureOwner();
+
       if (result.status !== 'COMPLETED' || !verifiedPositive(result.order_id)) {
         throw new Error(
           'Payment may have been received, but the order is not confirmed. Check previous payment.'
@@ -896,6 +1005,7 @@ export default function FizaAiApprovalPanel({
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
     return () => {
       document.body.style.overflow = previous;
     };
@@ -1468,6 +1578,7 @@ export default function FizaAiApprovalPanel({
                             </div>
                             {Object.values(option.image_urls || {}).map((image, idx) => {
                               const url = previewImage(image.image_url);
+
                               return url ? (
                                 <img
                                   key={idx}

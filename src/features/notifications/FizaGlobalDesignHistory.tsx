@@ -51,11 +51,14 @@ export default function FizaGlobalDesignHistory({
         const response = await api.getRequest(
           `customer/marketplace-design-history?page=${pageNumber}&size=20`
         );
+
         if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
           return;
         }
+
         if (!response?.status || !Array.isArray(response.data?.content)) {
           setError('Could not load design history. Try again.');
+
           return;
         }
 
@@ -93,6 +96,7 @@ export default function FizaGlobalDesignHistory({
     setPage(0);
     setTotalPages(1);
     void load(0);
+
     return () => {
       generation.current += 1;
     };

@@ -187,6 +187,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   const [likeCount, setLikeCount] = useState(item.likeCount ?? 0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [failedPreviewKey, setFailedPreviewKey] = useState('');
+  const [failedPortfolioCdnKey, setFailedPortfolioCdnKey] = useState('');
   // docs/fiza-public-preview-frontend-pass-a.md: only backend-authorized
   // published previews can replace a Collective image, never private Studio media.
   const apiBase = process.env.REACT_APP_BASE_API_URL || '';
@@ -196,12 +197,23 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   // Public Darzee portfolio objects use the existing CDN. Private/signed S3 URLs stay unchanged.
   const originalMediaUrl = item.images[currentImageIndex] || '';
   const publicPortfolioUrl = resolvePublicPortfolioCdnUrl(originalMediaUrl);
-  const usePreview =
-    failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl || publicPortfolioUrl);
-  const currentMediaUrl = (usePreview
-    ? thumbnailUrl || displayUrl || publicPortfolioUrl
-    : originalMediaUrl) || '';
-  const previewSrcSet = usePreview && thumbnailUrl && displayUrl
+  // A published optimized preview can fail independently of the public
+  // portfolio CDN. Retry the known public CloudFront object before original S3.
+  // Never synthesize a CDN URL for private or signed media.
+  const usePublishedPreview =
+    failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
+  const usePortfolioCdn =
+    !usePublishedPreview &&
+    failedPortfolioCdnKey !== previewKey &&
+    Boolean(publicPortfolioUrl);
+  const currentMediaUrl = (
+    usePublishedPreview
+      ? thumbnailUrl || displayUrl
+      : usePortfolioCdn
+        ? publicPortfolioUrl
+        : originalMediaUrl
+  ) || '';
+  const previewSrcSet = usePublishedPreview && thumbnailUrl && displayUrl
     ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
     : undefined;
   const [mediaLoaded, setMediaLoaded] = useState(() => isImageReady(currentMediaUrl));
@@ -594,12 +606,19 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                   }}
                   onError={() => {
                     setMediaLoaded(false);
-                    if (usePreview) {
-                      console.warn('[Fiza CDN] preview unavailable; using original', {
+                    if (usePublishedPreview) {
+                      console.warn('[Fiza CDN] optimized preview failed; trying public portfolio CDN', {
+                        postId: item.id,
+                        imageIndex: currentImageIndex,
+                        hasPortfolioCdn: Boolean(publicPortfolioUrl),
+                      });
+                      setFailedPreviewKey(previewKey);
+                    } else if (usePortfolioCdn) {
+                      console.warn('[Fiza CDN] public portfolio CDN failed; using original', {
                         postId: item.id,
                         imageIndex: currentImageIndex,
                       });
-                      setFailedPreviewKey(previewKey);
+                      setFailedPortfolioCdnKey(previewKey);
                     } else {
                       setMediaFailed(true);
                     }

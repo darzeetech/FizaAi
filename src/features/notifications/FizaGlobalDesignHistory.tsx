@@ -37,45 +37,54 @@ export default function FizaGlobalDesignHistory({
   const generation = useRef(0);
   const busy = useRef(false);
 
-  const load = useCallback(async (pageNumber: number) => {
-    if (!owner.startsWith('verified:') || readFizaCheckoutOwner() !== owner || busy.current) {
-      return;
-    }
-    const request = generation.current;
-    busy.current = true;
-    setLoading(true);
-    setError('');
-
-    try {
-      const response = await api.getRequest(
-        `customer/marketplace-design-history?page=${pageNumber}&size=20`
-      );
-      if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
+  const load = useCallback(
+    async (pageNumber: number) => {
+      if (!owner.startsWith('verified:') || readFizaCheckoutOwner() !== owner || busy.current) {
         return;
       }
-      if (!response?.status || !Array.isArray(response.data?.content)) {
-        setError('Could not load design history. Try again.');
-        return;
-      }
+      const request = generation.current;
+      busy.current = true;
+      setLoading(true);
+      setError('');
 
-      const next = response.data as Page;
-      setItems((previous) => pageNumber === 0
-        ? next.content
-        : [...previous, ...next.content.filter(item =>
-          !previous.some(existing => existing.approval.id === item.approval.id))]);
-      setPage(pageNumber);
-      setTotalPages(Math.max(1, Number(next.totalPages) || 1));
-    } catch {
-      if (request === generation.current) {
-        setError('Could not load design history. Try again.');
+      try {
+        const response = await api.getRequest(
+          `customer/marketplace-design-history?page=${pageNumber}&size=20`
+        );
+        if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
+          return;
+        }
+        if (!response?.status || !Array.isArray(response.data?.content)) {
+          setError('Could not load design history. Try again.');
+          return;
+        }
+
+        const next = response.data as Page;
+        setItems((previous) =>
+          pageNumber === 0
+            ? next.content
+            : [
+                ...previous,
+                ...next.content.filter(
+                  (item) => !previous.some((existing) => existing.approval.id === item.approval.id)
+                ),
+              ]
+        );
+        setPage(pageNumber);
+        setTotalPages(Math.max(1, Number(next.totalPages) || 1));
+      } catch {
+        if (request === generation.current) {
+          setError('Could not load design history. Try again.');
+        }
+      } finally {
+        if (request === generation.current) {
+          busy.current = false;
+          setLoading(false);
+        }
       }
-    } finally {
-      if (request === generation.current) {
-        busy.current = false;
-        setLoading(false);
-      }
-    }
-  }, [owner]);
+    },
+    [owner]
+  );
 
   useEffect(() => {
     generation.current += 1;
@@ -94,7 +103,11 @@ export default function FizaGlobalDesignHistory({
       <p className="text-[11px] text-[#817486]">
         All previous design requests across businesses · newest first
       </p>
-      {loading && <p role="status" className="mt-2 text-xs">Loading history…</p>}
+      {loading && (
+        <p role="status" className="mt-2 text-xs">
+          Loading history…
+        </p>
+      )}
       {error && (
         <div role="alert" className="mt-2 space-y-2 text-xs text-rose-700">
           <p>{error}</p>
@@ -127,7 +140,11 @@ export default function FizaGlobalDesignHistory({
           </button>
         ))}
         {!loading && page + 1 < totalPages && (
-          <button type="button" className="w-full rounded-lg border border-[#E8DBE9] p-2 text-xs font-semibold text-[#5F3055]" onClick={() => void load(page + 1)}>
+          <button
+            type="button"
+            className="w-full rounded-lg border border-[#E8DBE9] p-2 text-xs font-semibold text-[#5F3055]"
+            onClick={() => void load(page + 1)}
+          >
             Load older requests
           </button>
         )}

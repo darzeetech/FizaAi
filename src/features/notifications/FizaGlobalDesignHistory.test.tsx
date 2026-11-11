@@ -18,16 +18,27 @@ beforeEach(() => {
 });
 
 test('shows requests across businesses and opens the selected request', async () => {
-  get.mockResolvedValue({ status: true, data: {
-    content: [
-      { boutiqueId: 1, businessUsername: 'shop-a', businessName: 'Shop A',
-        approval: { id: 20, status: 'APPROVED' } },
-      { boutiqueId: 2, businessUsername: 'shop-b', businessName: 'Shop B',
-        approval: { id: 21, status: 'CHECKED_OUT' } },
-    ],
-    number: 0,
-    totalPages: 1,
-  } });
+  get.mockResolvedValue({
+    status: true,
+    data: {
+      content: [
+        {
+          boutiqueId: 1,
+          businessUsername: 'shop-a',
+          businessName: 'Shop A',
+          approval: { id: 20, status: 'APPROVED' },
+        },
+        {
+          boutiqueId: 2,
+          businessUsername: 'shop-b',
+          businessName: 'Shop B',
+          approval: { id: 21, status: 'CHECKED_OUT' },
+        },
+      ],
+      number: 0,
+      totalPages: 1,
+    },
+  });
   const onOpen = jest.fn();
 
   render(<FizaGlobalDesignHistory owner="verified:7" onOpen={onOpen} />);
@@ -35,10 +46,12 @@ test('shows requests across businesses and opens the selected request', async ()
   expect(await screen.findByText('Request #20 · APPROVED')).toBeTruthy();
   expect(screen.getByText('Request #21 · CHECKED OUT')).toBeTruthy();
   fireEvent.click(screen.getAllByRole('button', { name: /Request #21/ })[0]);
-  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({
-    boutiqueId: 2,
-    businessUsername: 'shop-b',
-  }));
+  expect(onOpen).toHaveBeenCalledWith(
+    expect.objectContaining({
+      boutiqueId: 2,
+      businessUsername: 'shop-b',
+    })
+  );
 });
 
 test('does not query another customer identity', () => {
@@ -51,12 +64,14 @@ test('loads older records without dropping first page', async () => {
   get.mockImplementation(async (url: string) => ({
     status: true,
     data: {
-      content: [{
-        boutiqueId: 1,
-        businessUsername: 'shop-a',
-        businessName: 'Shop A',
-        approval: { id: url.includes('page=0') ? 20 : 10, status: 'PENDING' },
-      }],
+      content: [
+        {
+          boutiqueId: 1,
+          businessUsername: 'shop-a',
+          businessName: 'Shop A',
+          approval: { id: url.includes('page=0') ? 20 : 10, status: 'PENDING' },
+        },
+      ],
       number: url.includes('page=0') ? 0 : 1,
       totalPages: 2,
     },

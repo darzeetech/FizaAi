@@ -35,3 +35,9 @@ None in this frontend PR. The backend uses `marketplace_notification_inbox` depl
 **Impact:** The bell defaults to All notifications regardless of Studio business. Historical approval requests are labeled Design history, scoped to the currently selected business. The previous business's list is hidden until the new business history loads. The existing global inbox, unread badge, account isolation, sound and polling are preserved. New customer order confirmations require the companion unmerged backend branch `feature/marketplace-customer-order-inbox-v1` and will not appear for historical orders.
 
 **Schema:** none in frontend. **Functions:** `FizaApprovalUpdates`, `MarketplaceInboxProvider.refresh`. **Validation:** focused CI and authenticated staging E2E pending; no production deployment.
+
+## Phase 10 — Global historical approvals and viewport modal
+
+**Impact:** The old selected-business approval tab is replaced with a verified customer-wide paginated history. The new `FizaGlobalDesignHistory` reads `GET /customer/marketplace-design-history` from companion backend PR (not yet merged); older approvals are always visible regardless of current Studio merchant, and Load older requests supports long histories. The `FizaAiApprovalPanel` is rendered using React `createPortal(..., document.body)` so its fixed full-viewport overlay is not clipped or positioned by transformed/overflow ancestor containers. The dialog's existing approval, pricing and payment content is left unchanged; only positioning/viewport-safe height changes.
+
+**Schema:** none. **Functions:** `FizaGlobalDesignHistory.load`, `FizaApprovalUpdates.openHistory`, `FizaAiApprovalPanel`. No additional PII or tokens logged. **Validation:** focused CI and mobile/desktop browser screenshot QA pending. Until backend PR deploys on staging, Design history will display a load error. No production deployment.

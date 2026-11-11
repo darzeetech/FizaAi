@@ -6,74 +6,45 @@ import { useMarketplaceInbox } from '../../notifications/MarketplaceInboxContext
 import type { MarketplaceInboxEntry } from '../../notifications/MarketplaceInboxContext';
 import { resolveNotificationTarget } from '../../notifications/notificationTarget';
 import { isMarketplaceNotificationsPreviewEnabled } from '../../notifications/previewFlag';
+import FizaGlobalDesignHistory from '../../notifications/FizaGlobalDesignHistory';
+import type { GlobalDesignHistoryEntry } from '../../notifications/FizaGlobalDesignHistory';
 
 import { readFizaCheckoutOwner } from '../checkout/checkoutOwner';
-import { merchantMoney } from '../pricing/businessCurrency';
 import FizaAiApprovalPanel from './FizaAiApprovalPanel';
-import {
-  FIZA_AI_APPROVAL_ENABLED,
-  listAiApprovals,
-  reviewedMerchantQuote,
-  type CustomerAiApproval,
-} from './customerAiApprovalApi';
-
-type Props = {
-  business: { username: string; name: string } | null;
-};
-
-const statusLabel = (request: CustomerAiApproval) => {
-  if (request.status === 'PENDING') return 'Awaiting business review';
-  if (request.status === 'REJECTED') return 'Request rejected';
-  if (request.status === 'CANCELLED') return 'Proposal cancelled';
-  if (request.status === 'CHECKED_OUT') return 'Order placed';
-
-  return request.customerAcceptedAt &&
-    request.acceptedProposalRevision === request.proposalRevision
-    ? 'Quotation accepted'
-    : request.proposalRevision > 1
-      ? 'Updated quotation received'
-      : 'Quotation received';
-};
+import { FIZA_AI_APPROVAL_ENABLED } from './customerAiApprovalApi';
 
 /**
- * docs/fiza-approval-compact-ux-v1.md:
- * An owner-scoped approval activity shortcut, NOT a global notification inbox.
- * Push/WhatsApp and cross-business unread state require a backend event feed.
+ * docs/fiza-marketplace-notification-preview-v1.md
+ * One globally scoped notification bell. Historical requests are NOT scoped to
+ * the business currently selected in Studio.
  */
-export default function FizaApprovalUpdates({ business }: Props) {
+export default function FizaApprovalUpdates({
+  business: _business,
+}: {
+  business: { username: string; name: string } | null;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const { unreadCount, unlockAudio } = useMarketplaceInbox();
-  const [detailMessage, setDetailMessage] = useState('');
-  const [tab, setTab] = useState<'approvals' | 'notifications'>('notifications');
+  const [tab, setTab] = useState<'history' | 'notifications'>('notifications');
   const [detailOpen, setDetailOpen] = useState(false);
-  const [detailBusiness, setDetailBusiness] = useState<Props['business']>(null);
+  const [detailBusiness, setDetailBusiness] = useState<{username: string; name: string} | null>(null);
   const [requestId, setRequestId] = useState<number | undefined>();
-  const [requests, setRequests] = useState<CustomerAiApproval[]>([]);
-  const [loadedForUsername, setLoadedForUsername] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
   const [owner, setOwner] = useState(readFizaCheckoutOwner);
-
-  const username = business?.username || '';
+  const { unreadCount, unlockAudio } = useMarketplaceInbox();
 
   useEffect(() => {
     const refreshOwner = () => {
       const current = readFizaCheckoutOwner();
-
       if (current !== owner) {
         setOwner(current);
-        setRequests([]);
-        setLoadedForUsername('');
         setExpanded(false);
         setTab('notifications');
         setDetailOpen(false);
+        setDetailBusiness(null);
       }
     };
-
     window.addEventListener('fiza:auth-changed', refreshOwner);
     window.addEventListener('storage', refreshOwner);
     window.addEventListener('focus', refreshOwner);
-
     return () => {
       window.removeEventListener('fiza:auth-changed', refreshOwner);
       window.removeEventListener('storage', refreshOwner);
@@ -81,64 +52,36 @@ export default function FizaApprovalUpdates({ business }: Props) {
     };
   }, [owner]);
 
-  useEffect(() => {
-    setRequests([]);
-    setLoadedForUsername('');
-  }, [username, owner]);
+  if (!FIZA_AI_APPROVAL_ENABLED) {
+    return null;
+  }
 
-  useEffect(() => {
-    if (!expanded || tab !== 'approvals' || !username || !owner || !FIZA_AI_APPROVAL_ENABLED) return;
-
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-
-    void listAiApprovals(username, 0)
-      .then(page => {
-        if (!cancelled && readFizaCheckoutOwner() === owner) {
-          setRequests(Array.isArray(page.content) ? page.content : []);
-          setLoadedForUsername(username);
-        }
-      })
-      .catch(reason => {
-        if (!cancelled) {
-          // docs/fiza-approval-compact-ux-v1.md: log no customer identity or tokens.
-          console.warn('[Fiza approval] Could not load merchant-scoped approval activity.');
-          setError(reason?.message || 'Could not load approvals.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => { cancelled = true; };
-  }, [expanded, username, owner, tab]);
-
-  if (!FIZA_AI_APPROVAL_ENABLED) return null;
+  const openHistory = (item: GlobalDesignHistoryEntry) => {
+    if (!item.businessUsername || readFizaCheckoutOwner() !== owner) {
+      return;
+    }
+    setRequestId(item.approval.id);
+    setDetailBusiness({
+      username: item.businessUsername,
+      name: item.businessName || item.businessUsername,
+    });
+    setExpanded(false);
+    setDetailOpen(true);
+  };
 
   const openNotification = async (entry: MarketplaceInboxEntry): Promise<boolean> => {
     if (!entry.approvalId || readFizaCheckoutOwner() !== owner) {
       return false;
     }
-
     const target = await resolveNotificationTarget(entry.boutiqueId);
     if (!target || readFizaCheckoutOwner() !== owner) {
       return false;
     }
-
     setRequestId(entry.approvalId);
     setDetailBusiness(target);
     setExpanded(false);
-    setDetailMessage('');
     setDetailOpen(true);
     return true;
-  };
-
-  const openDetails = (id?: number) => {
-    setRequestId(id);
-    setDetailBusiness(business);
-    setExpanded(false);
-    setDetailOpen(true);
   };
 
   return (
@@ -157,7 +100,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
           <FaBell aria-hidden="true" />
           {isMarketplaceNotificationsPreviewEnabled() && unreadCount > 0 && (
             <span className="absolute -right-1 -top-1 rounded-full bg-[#A23765] px-1.5 text-[10px] font-bold text-white">
-              {unreadCount > 49 ? "49+" : unreadCount}
+              {unreadCount > 49 ? '49+' : unreadCount}
             </span>
           )}
         </button>
@@ -172,7 +115,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
-                aria-label="Close approval activity"
+                aria-label="Close notifications"
                 className="rounded-lg px-2 py-1 text-sm text-[#766A79]"
               >
                 ✕
@@ -183,78 +126,27 @@ export default function FizaApprovalUpdates({ business }: Props) {
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={tab === 'approvals'}
-                  onClick={() => setTab('approvals')}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
-                    tab === 'approvals' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
-                  }`}
+                  aria-selected={tab === 'notifications'}
+                  onClick={() => setTab('notifications')}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'}`}
                 >
-                  Design history
+                  All notifications
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={tab === 'notifications'}
-                  onClick={() => setTab('notifications')}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
-                    tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
-                  }`}
+                  aria-selected={tab === 'history'}
+                  onClick={() => setTab('history')}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${tab === 'history' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'}`}
                 >
-                  All notifications
+                  Design history
                 </button>
               </div>
             )}
-            {tab === 'notifications' && isMarketplaceNotificationsPreviewEnabled() && owner ? (
-              <MarketplaceNotificationPanel onOpen={openNotification} />
+            {tab === 'history' && isMarketplaceNotificationsPreviewEnabled() && owner ? (
+              <FizaGlobalDesignHistory owner={owner} onOpen={openHistory} />
             ) : (
-              <>
-            <p className="mt-1 text-[11px] text-[#817486]">
-              {business ? `Historical design requests for ${business.name}` : 'Design history is business-specific. Choose a business in Studio.'}
-            </p>
-            {!owner && <p className="mt-3 text-xs text-[#796C80]">Sign in to see your approval requests.</p>}
-            {owner && business && loading && (
-              <p className="mt-3 text-xs text-[#796C80]">Loading your requests…</p>
-            )}
-            {error && <p role="alert" className="mt-3 text-xs text-rose-700">{error}</p>}
-            {owner && business && !loading && !error && requests.length === 0 && (
-              <p className="mt-3 text-xs text-[#796C80]">No requests found for this business.</p>
-            )}
-            <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-              {owner && username && loadedForUsername === username && requests.map(request => {
-                const quote = reviewedMerchantQuote(request);
-
-                return (
-                  <button
-                    key={request.id}
-                    type="button"
-                    onClick={() => openDetails(request.id)}
-                    className="w-full rounded-xl border border-[#F0E8F1] px-3 py-2 text-left hover:bg-[#FAF5FA]"
-                  >
-                    <span className="block text-xs font-bold text-[#49324D]">
-                      Request #{request.id} · {statusLabel(request)}
-                    </span>
-                    {quote && (
-                      <span className="mt-0.5 block text-[11px] text-[#74647A]">
-                        {merchantMoney(quote.total, quote.currency)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {owner && business && (
-              <button
-                type="button"
-                onClick={() => openDetails()}
-                className="mt-3 w-full rounded-xl border border-[#E8DBE9] px-3 py-2 text-xs font-bold text-[#5F3055]"
-              >
-                View all requests for this business
-              </button>
-            )}
-            <p className="mt-2 text-[10px] text-[#908394]">
-              This is selected-business design history, not unread notifications.
-            </p>
-              </>
+              <MarketplaceNotificationPanel onOpen={openNotification} />
             )}
           </div>
         )}

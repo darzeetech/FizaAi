@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   confirmCustomerCheckout,
   cancelCustomerCheckout,
@@ -908,16 +909,16 @@ export default function FizaAiApprovalPanel({
     { name: 'Order created', completed: Boolean(selected?.status === 'CHECKED_OUT' || orderId) },
   ];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[240] flex items-end justify-center bg-black/60 md:items-center md:p-5"
+      className="fixed inset-0 z-[240] flex items-center justify-center overflow-y-auto bg-black/60 p-2 sm:p-4 md:p-5"
       role="presentation"
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-label="Fiza AI design approvals"
-        className="relative flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-xl md:rounded-[28px]"
+        className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] bg-white shadow-xl sm:max-h-[calc(100dvh-2rem)] md:max-h-[calc(100dvh-2.5rem)]"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-[#ECE4EE] px-5 py-4">
           <div>
@@ -1697,6 +1698,7 @@ export default function FizaAiApprovalPanel({
           payment.
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }

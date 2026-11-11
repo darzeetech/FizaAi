@@ -25,6 +25,7 @@ export default function FizaApprovalUpdates({
 }) {
   // The business prop is retained for compatibility with the existing Studio header.
   void _business;
+
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<'history' | 'notifications'>('notifications');
   const [detailOpen, setDetailOpen] = useState(false);
@@ -77,10 +78,24 @@ export default function FizaApprovalUpdates({
   };
 
   const openNotification = async (entry: MarketplaceInboxEntry): Promise<boolean> => {
-    if (!entry.approvalId || readFizaCheckoutOwner() !== owner) {
+    if (!owner.startsWith('verified:') || readFizaCheckoutOwner() !== owner) {
       return false;
     }
-    
+
+    if (entry.orderId && Number.isSafeInteger(entry.orderId) && entry.orderId > 0) {
+      // docs/fiza-marketplace-notification-preview-v1.md: reuse authenticated My Orders.
+      const destination = new URL(window.location.href);
+      destination.searchParams.set('fiza_panel', 'orders');
+      destination.searchParams.set('focus_order_id', String(entry.orderId));
+      window.location.assign(destination.toString());
+
+      return true;
+    }
+
+    if (!entry.approvalId) {
+      return false;
+    }
+
     const target = await resolveNotificationTarget(entry.boutiqueId);
     if (!target || readFizaCheckoutOwner() !== owner) {
       return false;

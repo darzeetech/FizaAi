@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
+import { resolvePublicPortfolioCdnUrl } from './publicPortfolioCdn';
 import { createPortal } from 'react-dom';
 import {
   collectiveDesignMediaHeight,
@@ -188,8 +189,14 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   const previewKey = `${item.id}:${currentImageIndex}`;
   const thumbnailUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[currentImageIndex], apiBase);
   const displayUrl = resolvePublishedPreviewUrl(item.displayUrls?.[currentImageIndex], apiBase);
-  const usePreview = failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
-  const currentMediaUrl = (usePreview ? thumbnailUrl || displayUrl : item.images[currentImageIndex]) || '';
+  // Public Darzee portfolio objects use the existing CDN. Private/signed S3 URLs stay unchanged.
+  const originalMediaUrl = item.images[currentImageIndex] || '';
+  const publicPortfolioUrl = resolvePublicPortfolioCdnUrl(originalMediaUrl);
+  const usePreview =
+    failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl || publicPortfolioUrl);
+  const currentMediaUrl = (usePreview
+    ? thumbnailUrl || displayUrl || publicPortfolioUrl
+    : originalMediaUrl) || '';
   const previewSrcSet = usePreview && thumbnailUrl && displayUrl
     ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
     : undefined;

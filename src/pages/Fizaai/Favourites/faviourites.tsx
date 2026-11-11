@@ -7,6 +7,8 @@ import {
   warmImages,
 } from '../../../features/fiza-data/imagePreload';
 import GlassMediaLoader from '../../../features/fiza-media/GlassMediaLoader';
+import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
+import { resolvePublicPortfolioCdnUrl } from '../publicPortfolioCdn';
 import SavedVerifiedReviewFavorites from '../../../features/commerce/collective/SavedVerifiedReviewFavorites';
 import { useImageBatchReady } from '../../../features/fiza-media/useImageBatchReady';
 import type { Portfolio } from '../Lookbook';
@@ -17,8 +19,28 @@ import { useRestoreScrollPosition } from '../../../features/navigation/useRestor
 
 type FavouriteItem = CollectiveItem;
 
+/** docs/fiza-public-preview-frontend-pass-a.md: authorized public-only URLs. */
+function favouriteMediaUrl(item: FavouriteItem | null | undefined, width: 480 | 960): string {
+  if (!item) {
+    return '';
+  }
+
+  const apiBase = process.env.REACT_APP_BASE_API_URL || '';
+  const preview = width === 480 ? item.thumbnailUrls?.[0] : item.displayUrls?.[0];
+  const fallbackPreview = width === 480 ? item.displayUrls?.[0] : item.thumbnailUrls?.[0];
+  const original = item.images?.[0] || '';
+
+  return (
+    resolvePublishedPreviewUrl(preview, apiBase) ||
+    resolvePublishedPreviewUrl(fallbackPreview, apiBase) ||
+    resolvePublicPortfolioCdnUrl(original) ||
+    original
+  );
+}
+
 function GlassFeedImage({
   src,
+  fallbackSrc,
   reveal = true,
   eager = false,
   className = '',
@@ -26,6 +48,7 @@ function GlassFeedImage({
   fallback,
 }: {
   src?: string | null;
+  fallbackSrc?: string | null;
   reveal?: boolean;
   eager?: boolean;
   className?: string;
@@ -33,13 +56,17 @@ function GlassFeedImage({
   fallback?: React.ReactNode;
 }) {
   const normalized = String(src || '').trim();
-  const [loaded, setLoaded] = useState(() => isImageReady(normalized));
+  const originalFallback = String(fallbackSrc || '').trim();
+  const [failedPrimary, setFailedPrimary] = useState(false);
+  const activeSrc = failedPrimary && originalFallback ? originalFallback : normalized;
+  const [loaded, setLoaded] = useState(() => isImageReady(activeSrc));
 
   useEffect(() => {
+    setFailedPrimary(false);
     setLoaded(isImageReady(normalized));
   }, [normalized, reveal]);
 
-  if (!normalized) {
+  if (!activeSrc) {
     return <>{fallback || null}</>;
   }
 
@@ -49,15 +76,22 @@ function GlassFeedImage({
     <div className={`relative overflow-hidden ${className}`}>
       {!visible && <GlassMediaLoader />}
       <img
-        src={normalized}
+        src={activeSrc}
         alt=""
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         onLoad={() => {
-          markImageReady(normalized);
+          markImageReady(activeSrc);
           setLoaded(true);
         }}
-        onError={() => setLoaded(false)}
+        onError={() => {
+          if (!failedPrimary && originalFallback && originalFallback !== activeSrc) {
+            console.warn('[Fiza CDN] favourite preview unavailable; using original');
+            setFailedPrimary(true);
+          }
+
+          setLoaded(false);
+        }}
         className={`${imageClassName} transition-opacity duration-300 ease-out ${
           visible ? 'opacity-100' : 'opacity-0'
         }`}
@@ -240,7 +274,7 @@ const Favourites: React.FC<FavouritesProps> = ({
   const initialFavoritesBatchUrls = useMemo(
     () =>
       activeTab === 'outfits'
-        ? visibleOutfits.slice(0, 6).map((item) => item.images?.[0]).filter(Boolean)
+        ? visibleOutfits.slice(0, 6).map((item) => favouriteMediaUrl(item, 480)).filter(Boolean)
         : visibleDesigners
             .slice(0, 6)
             .map((portfolio) => portfolio.profilePictureUrl || '')
@@ -257,7 +291,7 @@ const Favourites: React.FC<FavouritesProps> = ({
   useEffect(() => {
     const warmUrls =
       activeTab === 'outfits'
-        ? visibleOutfits.slice(6, 10).map((item) => item.images?.[0]).filter(Boolean)
+        ? visibleOutfits.slice(6, 10).map((item) => favouriteMediaUrl(item, 480)).filter(Boolean)
         : visibleDesigners
             .slice(6, 10)
             .map((portfolio) => portfolio.profilePictureUrl || '')
@@ -267,7 +301,7 @@ const Favourites: React.FC<FavouritesProps> = ({
   }, [activeTab, visibleDesigners, visibleOutfits]);
 
   const viewerItem = viewerIndex === null ? null : visibleOutfits[viewerIndex];
-  const viewerImage = viewerItem?.images?.[0];
+  const viewerImage = favouriteMediaUrl(viewerItem, 960);
 
   const moveViewer = (direction: number) => {
     if (!visibleOutfits.length || viewerIndex === null) return;
@@ -450,7 +484,7 @@ const Favourites: React.FC<FavouritesProps> = ({
           ) : (
             <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {visibleOutfits.map((item, index) => {
-                const image = item.images?.[0];
+                const image = favouriteMediaUrl(item, 480);
                 return (
                   <button
                     key={item.id}
@@ -464,6 +498,7 @@ const Favourites: React.FC<FavouritesProps> = ({
                     <div className="aspect-[4/5] bg-[#EEE9EF] overflow-hidden">
                       <GlassFeedImage
                         src={image}
+                        fallbackSrc={item.images?.[0]}
                         eager={index < 6}
                         reveal={index >= 6 || initialFavoritesBatchReady}
                         className="h-full w-full"
@@ -602,6 +637,7 @@ const Favourites: React.FC<FavouritesProps> = ({
           >
             <GlassFeedImage
               src={viewerImage}
+              fallbackSrc={viewerItem?.images?.[0]}
               eager
               className="w-full h-full"
               imageClassName="w-full h-full object-contain"

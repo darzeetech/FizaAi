@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react';
 import './sidebar.css';
+import { publicPortfolioImageSrc, fallbackPublicPortfolioImage } from './publicPortfolioCdn';
 import location from '../../assets/images/location_on.png';
 import person from '../../assets/images/Vector1.png';
 import qr from '../../assets/images/qr_code_scanner.png';
@@ -1498,7 +1499,8 @@ export default function Lookbook({
                 {p.coverPictureUrl && (
                   <div className="md:hidden w-full h-[148px] bg-[#F1EBF2] overflow-hidden">
                     <img loading="lazy" decoding="async"
-                      src={p.coverPictureUrl}
+                      src={publicPortfolioImageSrc(p.coverPictureUrl)}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, p.coverPictureUrl)}
                       alt=""
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
@@ -1508,7 +1510,8 @@ export default function Lookbook({
                 <div className="flex items-center justify-start gap-3 w-full px-4 pt-4">
                   {p.profilePictureUrl ? (
                     <img loading="lazy" decoding="async"
-                      src={p.profilePictureUrl}
+                      src={publicPortfolioImageSrc(p.profilePictureUrl)}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, p.profilePictureUrl)}
                       alt={p.tailorName}
                       className="w-12 h-12 rounded-2xl object-cover flex-shrink-0 border border-[#ECE9F8]"
                     />
@@ -1725,7 +1728,8 @@ export default function Lookbook({
                 </button>
                 {businessProfilePictureUrl ? (
                   <img
-                    src={businessProfilePictureUrl}
+                    src={publicPortfolioImageSrc(businessProfilePictureUrl)}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, businessProfilePictureUrl)}
                     alt=""
                     loading="eager"
                     decoding="async"
@@ -1801,7 +1805,7 @@ export default function Lookbook({
                   {businessHeroImages.map((imageUrl, imageIndex) => (
                     <img
                       key={imageUrl}
-                      src={imageUrl}
+                      src={publicPortfolioImageSrc(imageUrl)}
                       alt=""
                       loading={imageIndex < 2 ? 'eager' : 'lazy'}
                       decoding="async"
@@ -1847,7 +1851,8 @@ export default function Lookbook({
                   <div className="flex items-center gap-3 w-full  ">
                     {businessProfilePictureUrl ? (
                       <img
-                        src={businessProfilePictureUrl}
+                        src={publicPortfolioImageSrc(businessProfilePictureUrl)}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, businessProfilePictureUrl)}
                         alt=""
                         loading="eager"
                         decoding="async"
@@ -2397,7 +2402,7 @@ export default function Lookbook({
                         {businessHeroImages.map((imageUrl, imageIndex) => (
                           <img
                             key={`desktop-hero-${imageUrl}`}
-                            src={imageUrl}
+                            src={publicPortfolioImageSrc(imageUrl)}
                             alt={`${selected.tailorName} business`}
                             loading={imageIndex < 2 ? 'eager' : 'lazy'}
                             decoding="async"
@@ -2453,7 +2458,8 @@ export default function Lookbook({
                         {detail?.images.map((imgUrl: string, idx: number) => (
                           <img loading="lazy" decoding="async"
                             key={idx}
-                            src={imgUrl}
+                            src={publicPortfolioImageSrc(imgUrl)}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, imgUrl)}
                             className="w-full h-[8rem] object-cover rounded-md"
                             alt=""
                           />
@@ -2616,7 +2622,8 @@ export default function Lookbook({
                                   <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F6F4F7]">
                                     {item.image_url?.[0] && (
                                       <img
-                                        src={item.image_url[0]}
+                                        src={publicPortfolioImageSrc(item.image_url[0])}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, item.image_url[0])}
                                         alt={item.title}
                                         loading="lazy"
                                         decoding="async"
@@ -2705,7 +2712,8 @@ export default function Lookbook({
               {activePortfolioGalleryImage ? (
                 <img
                   key={activePortfolioGalleryImage}
-                  src={activePortfolioGalleryImage}
+                  src={publicPortfolioImageSrc(activePortfolioGalleryImage)}
+                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, activePortfolioGalleryImage)}
                   alt={portfolioGallery.item?.title || 'Portfolio work'}
                   loading="eager"
                   decoding="async"

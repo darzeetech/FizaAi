@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { publicPortfolioImageSrc, fallbackPublicPortfolioImage } from '../publicPortfolioCdn';
 // import '../';
 import location from '../../../assets/images/location_on.png';
 import person from '../../../assets/images/Vector1.png';
@@ -454,7 +455,8 @@ export default function Lookbook({
                 <div className="flex items-center justify-start gap-3 w-full">
                   {p.profilePictureUrl ? (
                     <img
-                      src={p.profilePictureUrl}
+                      src={publicPortfolioImageSrc(p.profilePictureUrl)}
+                        onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, p.profilePictureUrl)}
                       alt={p.tailorName}
                       className="w-10 h-10 rounded-full object-cover flex-shrink-0"
                     />
@@ -574,7 +576,8 @@ export default function Lookbook({
               <div className="flex flex-col w-full items-center   relative ">
                 <div className="w-full h-[300px] md:hidden block">
                   <img
-                    src={detail?.base_info?.cover_picture_url}
+                    src={publicPortfolioImageSrc(detail?.base_info?.cover_picture_url)}
+                        onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, detail?.base_info?.cover_picture_url)}
                     alt={`${selected.tailorName} cover`}
                     className="w-full h-full object-cover rounded-b-lg"
                   />
@@ -583,7 +586,8 @@ export default function Lookbook({
                   <div className="flex items-center gap-3 w-full  ">
                     {detail?.base_info?.profile_picture_url ? (
                       <img
-                        src={detail?.base_info?.profile_picture_url}
+                        src={publicPortfolioImageSrc(detail?.base_info?.profile_picture_url)}
+                        onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, detail?.base_info?.profile_picture_url)}
                         alt="profile"
                         className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                       />
@@ -1047,7 +1051,8 @@ export default function Lookbook({
 
                     {detail?.base_info ? (
                       <img
-                        src={detail?.base_info?.cover_picture_url}
+                        src={publicPortfolioImageSrc(detail?.base_info?.cover_picture_url)}
+                        onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, detail?.base_info?.cover_picture_url)}
                         alt={`${selected.tailorName} cover`}
                         className="w-full h-full object-cover rounded-lg"
                       />
@@ -1070,7 +1075,8 @@ export default function Lookbook({
                         {detail?.images.map((imgUrl: string, idx: number) => (
                           <img
                             key={idx}
-                            src={imgUrl}
+                            src={publicPortfolioImageSrc(imgUrl)}
+                        onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, imgUrl)}
                             className="w-full h-[8rem] object-cover rounded-md"
                             alt=""
                           />

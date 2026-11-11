@@ -1809,7 +1809,14 @@ export default function Lookbook({
                       alt=""
                       loading={imageIndex < 2 ? 'eager' : 'lazy'}
                       decoding="async"
-                      onError={() => {
+                      onError={(event) => {
+                        if (!event.currentTarget.dataset.portfolioCdnFallback &&
+                            publicPortfolioImageSrc(imageUrl) !== imageUrl) {
+                          fallbackPublicPortfolioImage(event.currentTarget, imageUrl);
+
+                          return;
+                        }
+
                         setBusinessHeroImages((current) => current.filter((url) => url !== imageUrl));
                       }}
                       className={`absolute inset-0 w-full h-full object-cover rounded-b-3xl ${
@@ -2403,6 +2410,7 @@ export default function Lookbook({
                           <img
                             key={`desktop-hero-${imageUrl}`}
                             src={publicPortfolioImageSrc(imageUrl)}
+                            onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, imageUrl)}
                             alt={`${selected.tailorName} business`}
                             loading={imageIndex < 2 ? 'eager' : 'lazy'}
                             decoding="async"

@@ -12,9 +12,8 @@ export default function MarketplaceNotificationPanel({
 }: {
   onOpen: (entry: MarketplaceInboxEntry) => Promise<boolean>;
 }) {
-  const {
-    entries, loading, error, muted, setMuted, unlockAudio, refresh, markRead,
-  } = useMarketplaceInbox();
+  const { entries, loading, error, muted, setMuted, unlockAudio, refresh, markRead } =
+    useMarketplaceInbox();
   const [opening, setOpening] = useState<number | null>(null);
   const [openError, setOpenError] = useState('');
 
@@ -30,7 +29,9 @@ export default function MarketplaceNotificationPanel({
       if (opened && !entry.readAt) {
         void markRead(entry.id);
       } else if (!opened) {
-        setOpenError('Could not find this business. Open the business in Studio to review its proposal.');
+        setOpenError(
+          'Could not find this business. Open the business in Studio to review its proposal.'
+        );
       }
     } catch {
       setOpenError('Could not open this notification. Please try again.');
@@ -71,9 +72,21 @@ export default function MarketplaceNotificationPanel({
           </button>
         </div>
       </div>
-      {loading && <p role="status" className="mt-2 text-xs">Loading notifications…</p>}
-      {error && <p role="alert" className="mt-2 text-xs text-rose-700">{error}</p>}
-      {openError && <p role="alert" className="mt-2 text-xs text-rose-700">{openError}</p>}
+      {loading && (
+        <p role="status" className="mt-2 text-xs">
+          Loading notifications…
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-rose-700">
+          {error}
+        </p>
+      )}
+      {openError && (
+        <p role="alert" className="mt-2 text-xs text-rose-700">
+          {openError}
+        </p>
+      )}
       {!loading && !error && entries.length === 0 && (
         <p className="mt-2 text-xs text-[#796C80]">No notifications yet.</p>
       )}

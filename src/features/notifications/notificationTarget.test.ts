@@ -13,16 +13,29 @@ beforeEach(() => {
 test('verifies boutique identity before resolving proposal destination', async () => {
   get.mockImplementation(async (path: string) => {
     if (path.includes('fetch-all')) {
-      return { status: true, data: {
-        content: [{ userName: 'other', tailorName: 'Other' }, { userName: 'right', tailorName: 'Right Business' }],
-        lastPage: true,
-      } };
+      return {
+        status: true,
+        data: {
+          content: [
+            { userName: 'other', tailorName: 'Other' },
+            { userName: 'right', tailorName: 'Right Business' },
+          ],
+          lastPage: true,
+        },
+      };
     }
 
-    return { status: true, data: {
-      commerce: { boutique_id: path.includes('right') ? 99001 : 100, enabled: true, customer_safe: true },
-      base_info: { user_name: path.includes('right') ? 'right' : 'other' },
-    } };
+    return {
+      status: true,
+      data: {
+        commerce: {
+          boutique_id: path.includes('right') ? 99001 : 100,
+          enabled: true,
+          customer_safe: true,
+        },
+        base_info: { user_name: path.includes('right') ? 'right' : 'other' },
+      },
+    };
   });
 
   await expect(resolveNotificationTarget(99001)).resolves.toEqual({

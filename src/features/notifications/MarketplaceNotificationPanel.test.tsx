@@ -46,9 +46,11 @@ test('shows a clickable proposal and marks read after opening it', async () => {
   const onOpen = jest.fn().mockResolvedValue(true);
 
   render(<MarketplaceNotificationPanel onOpen={onOpen} />);
-  fireEvent.click(screen.getByRole('button', {
-    name: 'Open Your design proposal is ready',
-  }));
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Open Your design proposal is ready',
+    })
+  );
 
   await waitFor(() => expect(markRead).toHaveBeenCalledWith(23));
   expect(onOpen).toHaveBeenCalledWith(entry);
@@ -58,9 +60,11 @@ test('does not acknowledge notification if target cannot be resolved', async () 
   const onOpen = jest.fn().mockResolvedValue(false);
 
   render(<MarketplaceNotificationPanel onOpen={onOpen} />);
-  fireEvent.click(screen.getByRole('button', {
-    name: 'Open Your design proposal is ready',
-  }));
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Open Your design proposal is ready',
+    })
+  );
 
   expect(await screen.findByText(/Could not find this business/)).toBeTruthy();
   expect(markRead).not.toHaveBeenCalled();

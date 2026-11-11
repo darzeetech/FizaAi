@@ -52,23 +52,25 @@ export async function resolveNotificationTarget(
   const all = Array.from(candidates.values());
   // Limit concurrent detail lookups; fail closed rather than open a wrong proposal.
   for (let index = 0; index < all.length; index += 5) {
-    const matches = await Promise.all(all.slice(index, index + 5).map(async (item) => {
-      try {
-        const response = await api.getRequest(
-          `portfolio/fetch-by-username?username=${encodeURIComponent(item.userName)}`
-        );
-        if (!response?.status) {
+    const matches = await Promise.all(
+      all.slice(index, index + 5).map(async (item) => {
+        try {
+          const response = await api.getRequest(
+            `portfolio/fetch-by-username?username=${encodeURIComponent(item.userName)}`
+          );
+          if (!response?.status) {
+            return null;
+          }
+
+          const business = resolveCommerceBusiness(response.data, item.userName);
+          return business.boutiqueId === boutiqueId
+            ? { username: item.userName, name: item.tailorName || item.userName }
+            : null;
+        } catch {
           return null;
         }
-
-        const business = resolveCommerceBusiness(response.data, item.userName);
-        return business.boutiqueId === boutiqueId
-          ? { username: item.userName, name: item.tailorName || item.userName }
-          : null;
-      } catch {
-        return null;
-      }
-    }));
+      })
+    );
 
     const found = matches.find((item) => item !== null);
     if (found) {

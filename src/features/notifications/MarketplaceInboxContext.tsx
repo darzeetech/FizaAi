@@ -221,38 +221,53 @@ export function MarketplaceInboxProvider({
     };
   }, []);
 
-  const markRead = useCallback(async (id: number) => {
-    if (readFizaCheckoutOwner() !== owner || !owner.startsWith('verified:')) {
-      return false;
-    }
-
-    const request = generation.current;
-    try {
-      const response = await api.postRequest(`customer/marketplace-notifications/${id}/read`);
-      if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
+  const markRead = useCallback(
+    async (id: number) => {
+      if (readFizaCheckoutOwner() !== owner || !owner.startsWith('verified:')) {
         return false;
       }
-      if (response?.status && response.data === true) {
-        setEntries((current) =>
-          current.map((entry) =>
-            entry.id === id ? { ...entry, readAt: entry.readAt || new Date().toISOString() } : entry
-          )
-        );
-        return true;
+
+      const request = generation.current;
+      try {
+        const response = await api.postRequest(`customer/marketplace-notifications/${id}/read`);
+        if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
+          return false;
+        }
+        if (response?.status && response.data === true) {
+          setEntries((current) =>
+            current.map((entry) =>
+              entry.id === id
+                ? { ...entry, readAt: entry.readAt || new Date().toISOString() }
+                : entry
+            )
+          );
+          return true;
+        }
+      } catch {
+        // Leave notification unread when acknowledgement fails.
       }
-    } catch {
-      // Leave notification unread when acknowledgement fails.
-    }
-    setError('Could not mark notification as read.');
-    return false;
-  }, [owner]);
+      setError('Could not mark notification as read.');
+      return false;
+    },
+    [owner]
+  );
 
   const unreadCount = entries.filter((entry) => !entry.readAt).length;
 
   return (
-    <InboxContext.Provider value={{
-      entries, unreadCount, loading, error, muted, setMuted, unlockAudio, refresh, markRead,
-    }}>
+    <InboxContext.Provider
+      value={{
+        entries,
+        unreadCount,
+        loading,
+        error,
+        muted,
+        setMuted,
+        unlockAudio,
+        refresh,
+        markRead,
+      }}
+    >
       {children}
     </InboxContext.Provider>
   );

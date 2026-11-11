@@ -29,3 +29,9 @@ None in this frontend PR. The backend uses `marketplace_notification_inbox` depl
 **Navigation:** customer inbox rows include `boutiqueId` and `approvalId`, but not merchant username. Click-through discovers public portfolios and compares the resolved business `boutiqueId` before opening the existing `FizaAiApprovalPanel(initialRequestId)`. It fails closed for unpublished/unresolvable businesses rather than opening a different tenant's design. A future authenticated backend-provided destination would make this faster and complete. Non-proposal notification types remain read-only.
 
 **Schema changes:** none. **Dev functions:** `MarketplaceInboxProvider.refresh`, `hasNewUnreadNotification`, `resolveNotificationTarget`, `FizaApprovalUpdates.openNotification`. No PII logs. **QA:** focused tests and local signed-in browser verification required before rollout. The count is for the latest 50 returned records, not a guaranteed global unread total; a dedicated count API is a follow-up for high-volume inboxes.
+
+## Phase 9 — Global notification bell and scoped historical activity
+
+**Impact:** The bell defaults to All notifications regardless of Studio business. Historical approval requests are labeled Design history, scoped to the currently selected business. The previous business's list is hidden until the new business history loads. The existing global inbox, unread badge, account isolation, sound and polling are preserved. New customer order confirmations require the companion unmerged backend branch `feature/marketplace-customer-order-inbox-v1` and will not appear for historical orders.
+
+**Schema:** none in frontend. **Functions:** `FizaApprovalUpdates`, `MarketplaceInboxProvider.refresh`. **Validation:** focused CI and authenticated staging E2E pending; no production deployment.

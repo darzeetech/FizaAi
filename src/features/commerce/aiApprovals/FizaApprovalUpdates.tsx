@@ -44,11 +44,12 @@ export default function FizaApprovalUpdates({ business }: Props) {
   const [expanded, setExpanded] = useState(false);
   const { unreadCount, unlockAudio } = useMarketplaceInbox();
   const [detailMessage, setDetailMessage] = useState('');
-  const [tab, setTab] = useState<'approvals' | 'notifications'>('approvals');
+  const [tab, setTab] = useState<'approvals' | 'notifications'>('notifications');
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailBusiness, setDetailBusiness] = useState<Props['business']>(null);
   const [requestId, setRequestId] = useState<number | undefined>();
   const [requests, setRequests] = useState<CustomerAiApproval[]>([]);
+  const [loadedForUsername, setLoadedForUsername] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [owner, setOwner] = useState(readFizaCheckoutOwner);
@@ -62,8 +63,9 @@ export default function FizaApprovalUpdates({ business }: Props) {
       if (current !== owner) {
         setOwner(current);
         setRequests([]);
+        setLoadedForUsername('');
         setExpanded(false);
-        setTab('approvals');
+        setTab('notifications');
         setDetailOpen(false);
       }
     };
@@ -81,6 +83,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
 
   useEffect(() => {
     setRequests([]);
+    setLoadedForUsername('');
   }, [username, owner]);
 
   useEffect(() => {
@@ -94,6 +97,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
       .then(page => {
         if (!cancelled && readFizaCheckoutOwner() === owner) {
           setRequests(Array.isArray(page.content) ? page.content : []);
+          setLoadedForUsername(username);
         }
       })
       .catch(reason => {
@@ -142,7 +146,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
       <div className="relative">
         <button
           type="button"
-          aria-label="Design approval activity"
+          aria-label="Fiza AI notifications"
           aria-expanded={expanded}
           onClick={() => {
             unlockAudio();
@@ -160,11 +164,11 @@ export default function FizaApprovalUpdates({ business }: Props) {
         {expanded && (
           <div
             role="dialog"
-            aria-label="Design approval activity"
+            aria-label="Fiza AI notifications"
             className="absolute right-0 top-11 z-[85] w-[min(340px,calc(100vw-1rem))] rounded-2xl border border-[#E9DDEA] bg-white p-3 text-left shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-[#33253A]">Design approvals</h3>
+              <h3 className="text-sm font-extrabold text-[#33253A]">Notifications</h3>
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
@@ -185,7 +189,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
                     tab === 'approvals' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
                   }`}
                 >
-                  Design approvals
+                  Design history
                 </button>
                 <button
                   type="button"
@@ -205,7 +209,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
             ) : (
               <>
             <p className="mt-1 text-[11px] text-[#817486]">
-              {business ? `Recent requests for ${business.name}` : 'Choose a business in Studio to see requests.'}
+              {business ? `Historical design requests for ${business.name}` : 'Design history is business-specific. Choose a business in Studio.'}
             </p>
             {!owner && <p className="mt-3 text-xs text-[#796C80]">Sign in to see your approval requests.</p>}
             {owner && business && loading && (
@@ -216,7 +220,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
               <p className="mt-3 text-xs text-[#796C80]">No requests found for this business.</p>
             )}
             <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-              {owner && requests.map(request => {
+              {owner && username && loadedForUsername === username && requests.map(request => {
                 const quote = reviewedMerchantQuote(request);
 
                 return (
@@ -248,7 +252,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
               </button>
             )}
             <p className="mt-2 text-[10px] text-[#908394]">
-              This shows current-business approval activity, not unread push notifications.
+              This is selected-business design history, not unread notifications.
             </p>
               </>
             )}

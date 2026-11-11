@@ -21,3 +21,11 @@ None in this frontend PR. The backend uses `marketplace_notification_inbox` depl
 
 ### Tests
 `MarketplaceNotificationPanel.test.tsx` validates listing, read acknowledgement, mismatched identity refusal and stale response protection. The existing frontend CI checks for PR #66 must also be considered before any merge. Browser authenticated end-to-end approval submission remains pending. Screenshots not yet captured.
+
+## Local-preview notification UX v2
+
+**Impact:** One shared inbox provider across responsive headers. An unread badge loads after authentication and refreshes at 30-second intervals when the tab is visible, plus focus/visibility updates. Backend inbox worker processes events independently; polling is near-real-time, not websocket/FCM instant. A short Web Audio chime only plays for newly seen unread IDs after the user has clicked the bell and browser audio is unlocked. The initial load and existing notifications are silent; mute preference is saved locally. No WhatsApp, FCM or production deployment.
+
+**Navigation:** customer inbox rows include `boutiqueId` and `approvalId`, but not merchant username. Click-through discovers public portfolios and compares the resolved business `boutiqueId` before opening the existing `FizaAiApprovalPanel(initialRequestId)`. It fails closed for unpublished/unresolvable businesses rather than opening a different tenant's design. A future authenticated backend-provided destination would make this faster and complete. Non-proposal notification types remain read-only.
+
+**Schema changes:** none. **Dev functions:** `MarketplaceInboxProvider.refresh`, `hasNewUnreadNotification`, `resolveNotificationTarget`, `FizaApprovalUpdates.openNotification`. No PII logs. **QA:** focused tests and local signed-in browser verification required before rollout. The count is for the latest 50 returned records, not a guaranteed global unread total; a dedicated count API is a follow-up for high-volume inboxes.

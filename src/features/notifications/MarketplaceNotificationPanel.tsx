@@ -1,86 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { FaSyncAlt } from 'react-icons/fa';
 
-import { api } from '../../utils/apiRequest';
-import { readFizaCheckoutOwner } from '../commerce/checkout/checkoutOwner';
+import { useMarketplaceInbox } from './MarketplaceInboxContext';
+import type { MarketplaceInboxEntry } from './MarketplaceInboxContext';
 
-/**
- * docs/fiza-marketplace-notification-preview-v1.md
- * Customer-scoped in-app notifications; does not send messages or modify checkout.
- * Account boundaries are enforced again by the backend's verified JWT.
+/** docs/fiza-marketplace-notification-preview-v1.md
+ * Click-to-open is delegated to the existing approval panel, not a new checkout route.
  */
-export type MarketplaceInboxEntry = {
-  id: number;
-  eventType: string;
-  boutiqueId: number;
-  title: string;
-  body: string;
-  createdAt: string;
-  readAt: string | null;
-};
+export default function MarketplaceNotificationPanel({
+  onOpen,
+}: {
+  onOpen: (entry: MarketplaceInboxEntry) => Promise<boolean>;
+}) {
+  const {
+    entries, loading, error, muted, setMuted, unlockAudio, refresh, markRead,
+  } = useMarketplaceInbox();
+  const [opening, setOpening] = useState<number | null>(null);
+  const [openError, setOpenError] = useState('');
 
-export default function MarketplaceNotificationPanel({ owner }: { owner: string }) {
-  const [entries, setEntries] = useState<MarketplaceInboxEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const version = useRef(0);
-
-  const refresh = useCallback(async () => {
-    if (readFizaCheckoutOwner() !== owner) return;
-
-    const current = ++version.current;
-    setLoading(true);
-    setError('');
-
-    try {
-      const response = await api.getRequest('customer/marketplace-notifications?page=0&size=20');
-
-      if (current !== version.current || readFizaCheckoutOwner() !== owner) return;
-
-      if (response?.status && Array.isArray(response.data)) {
-        setEntries(response.data);
-      } else {
-        setEntries([]);
-        setError('Could not load notifications. Try again.');
-      }
-    } catch {
-      if (current === version.current && readFizaCheckoutOwner() === owner) {
-        setError('Could not load notifications. Try again.');
-      }
-    } finally {
-      if (current === version.current) setLoading(false);
+  const open = async (entry: MarketplaceInboxEntry) => {
+    if (opening !== null) {
+      return;
     }
-  }, [owner]);
-
-  useEffect(() => {
-    void refresh();
-
-    return () => {
-      version.current += 1;
-    };
-  }, [refresh]);
-
-  const acknowledge = async (id: number) => {
-    if (readFizaCheckoutOwner() !== owner) return;
-
-    const current = version.current;
+    setOpenError('');
+    setOpening(entry.id);
 
     try {
-      const response = await api.postRequest(`customer/marketplace-notifications/${id}/read`);
-
-      if (current !== version.current || readFizaCheckoutOwner() !== owner) return;
-
-      if (response?.status && response.data === true) {
-        setEntries((previous) =>
-          previous.map((item) =>
-            item.id === id ? { ...item, readAt: new Date().toISOString() } : item
-          )
-        );
-      } else {
-        setError('Could not mark notification as read.');
+      const opened = await onOpen(entry);
+      if (opened && !entry.readAt) {
+        void markRead(entry.id);
+      } else if (!opened) {
+        setOpenError('Could not find this business. Open the business in Studio to review its proposal.');
       }
     } catch {
-      if (current === version.current) setError('Could not mark notification as read.');
+      setOpenError('Could not open this notification. Please try again.');
+    } finally {
+      setOpening(null);
     }
   };
 
@@ -88,22 +43,41 @@ export default function MarketplaceNotificationPanel({ owner }: { owner: string 
     <section aria-label="All marketplace notifications" className="mt-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] text-[#817486]">Updates from all your Fiza AI businesses</p>
-        <button
-          type="button"
-          aria-label="Refresh all notifications"
-          onClick={() => void refresh()}
-          disabled={loading}
-          className="rounded-lg p-2 text-[#5F3055] disabled:opacity-50"
-        >
-          <FaSyncAlt aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label={muted ? 'Enable notification sound' : 'Mute notification sound'}
+            onClick={() => {
+              if (muted) {
+                setMuted(false);
+                // Sound is unlocked on this click under browser autoplay rules.
+                unlockAudio();
+              } else {
+                setMuted(true);
+              }
+            }}
+            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-[#5F3055]"
+          >
+            {muted ? 'Sound off' : 'Sound on'}
+          </button>
+          <button
+            type="button"
+            aria-label="Refresh all notifications"
+            onClick={() => void refresh()}
+            disabled={loading}
+            className="rounded-lg p-2 text-[#5F3055] disabled:opacity-50"
+          >
+            <FaSyncAlt aria-hidden="true" />
+          </button>
+        </div>
       </div>
       {loading && <p role="status" className="mt-2 text-xs">Loading notifications…</p>}
       {error && <p role="alert" className="mt-2 text-xs text-rose-700">{error}</p>}
+      {openError && <p role="alert" className="mt-2 text-xs text-rose-700">{openError}</p>}
       {!loading && !error && entries.length === 0 && (
         <p className="mt-2 text-xs text-[#796C80]">No notifications yet.</p>
       )}
-      <div className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+      <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">
         {entries.map((entry) => (
           <div
             key={entry.id}
@@ -111,13 +85,26 @@ export default function MarketplaceNotificationPanel({ owner }: { owner: string 
               entry.readAt ? 'border-[#F0E8F1]' : 'border-[#C7A9C6] bg-[#FAF5FA]'
             }`}
           >
-            <p className="text-xs font-bold text-[#49324D]">{entry.title}</p>
-            <p className="mt-1 text-xs text-[#74647A]">{entry.body}</p>
+            <button
+              type="button"
+              onClick={() => void open(entry)}
+              disabled={opening !== null || !entry.approvalId}
+              aria-label={`Open ${entry.title}`}
+              className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              <span className="block text-xs font-bold text-[#49324D]">{entry.title}</span>
+              <span className="mt-1 block text-xs text-[#74647A]">{entry.body}</span>
+              {entry.approvalId && (
+                <span className="mt-2 block text-[11px] font-semibold text-[#5F3055]">
+                  {opening === entry.id ? 'Opening proposal…' : 'View proposal →'}
+                </span>
+              )}
+            </button>
             {!entry.readAt && (
               <button
                 type="button"
                 className="mt-2 text-[11px] font-semibold text-[#5F3055] underline"
-                onClick={() => void acknowledge(entry.id)}
+                onClick={() => void markRead(entry.id)}
               >
                 Mark as read
               </button>

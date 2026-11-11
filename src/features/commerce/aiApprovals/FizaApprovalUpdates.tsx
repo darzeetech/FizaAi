@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { FaBell } from 'react-icons/fa';
 
 import MarketplaceNotificationPanel from '../../notifications/MarketplaceNotificationPanel';
+import { useMarketplaceInbox } from '../../notifications/MarketplaceInboxContext';
+import type { MarketplaceInboxEntry } from '../../notifications/MarketplaceInboxContext';
+import { resolveNotificationTarget } from '../../notifications/notificationTarget';
 import { isMarketplaceNotificationsPreviewEnabled } from '../../notifications/previewFlag';
 
 import { readFizaCheckoutOwner } from '../checkout/checkoutOwner';
@@ -39,6 +42,8 @@ const statusLabel = (request: CustomerAiApproval) => {
  */
 export default function FizaApprovalUpdates({ business }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const { unreadCount, unlockAudio } = useMarketplaceInbox();
+  const [detailMessage, setDetailMessage] = useState('');
   const [tab, setTab] = useState<'approvals' | 'notifications'>('approvals');
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailBusiness, setDetailBusiness] = useState<Props['business']>(null);
@@ -107,6 +112,24 @@ export default function FizaApprovalUpdates({ business }: Props) {
 
   if (!FIZA_AI_APPROVAL_ENABLED) return null;
 
+  const openNotification = async (entry: MarketplaceInboxEntry): Promise<boolean> => {
+    if (!entry.approvalId || readFizaCheckoutOwner() !== owner) {
+      return false;
+    }
+
+    const target = await resolveNotificationTarget(entry.boutiqueId);
+    if (!target || readFizaCheckoutOwner() !== owner) {
+      return false;
+    }
+
+    setRequestId(entry.approvalId);
+    setDetailBusiness(target);
+    setExpanded(false);
+    setDetailMessage('');
+    setDetailOpen(true);
+    return true;
+  };
+
   const openDetails = (id?: number) => {
     setRequestId(id);
     setDetailBusiness(business);
@@ -121,10 +144,18 @@ export default function FizaApprovalUpdates({ business }: Props) {
           type="button"
           aria-label="Design approval activity"
           aria-expanded={expanded}
-          onClick={() => setExpanded(value => !value)}
-          className="grid h-9 w-9 place-items-center rounded-xl border border-[#ECE3EE] bg-white text-[#5F3055]"
+          onClick={() => {
+            unlockAudio();
+            setExpanded((value) => !value);
+          }}
+          className="relative grid h-9 w-9 place-items-center rounded-xl border border-[#ECE3EE] bg-white text-[#5F3055]"
         >
           <FaBell aria-hidden="true" />
+          {isMarketplaceNotificationsPreviewEnabled() && unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 rounded-full bg-[#A23765] px-1.5 text-[10px] font-bold text-white">
+              {unreadCount > 49 ? "49+" : unreadCount}
+            </span>
+          )}
         </button>
         {expanded && (
           <div
@@ -170,7 +201,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
               </div>
             )}
             {tab === 'notifications' && isMarketplaceNotificationsPreviewEnabled() && owner ? (
-              <MarketplaceNotificationPanel owner={owner} />
+              <MarketplaceNotificationPanel onOpen={openNotification} />
             ) : (
               <>
             <p className="mt-1 text-[11px] text-[#817486]">

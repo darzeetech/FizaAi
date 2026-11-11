@@ -4,6 +4,7 @@ import { FizaCartProvider } from '../../features/commerce';
 import { isCommercePreviewEnabled } from '../../features/commerce/preview/previewCommerce';
 import { currentCartOwner } from '../../features/commerce/checkout/checkoutOwner';
 import FizaAI from './aifiza';
+import { MarketplaceInboxProvider } from '../../features/notifications/MarketplaceInboxContext';
 
 const FizaCartSurface = lazy(
   () => import('../../features/commerce/cart/FizaCartSurface')
@@ -37,7 +38,9 @@ export default function FizaApp() {
 
   return (
     <FizaCartProvider owner={cartOwner}>
-      <FizaAI />
+      <MarketplaceInboxProvider owner={cartOwner}>
+        <FizaAI />
+      </MarketplaceInboxProvider>
       <FizaCartUiGate key={cartOwner} />
       {commercePreviewEnabled && (
         <div className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[300] -translate-x-1/2 rounded-full border border-[#D9D5FF] bg-[#F7F5FF]/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#5B5FEC] shadow-sm backdrop-blur">

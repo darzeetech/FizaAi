@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
 import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
@@ -43,6 +44,7 @@ export interface FavouriteItem {
   userInfo?: {
     fullName?: string | null;
     profilePicture?: string | null;
+    profilePictureCdnUrl?: string | null;
     activeSuscription?: boolean;
   };
   address?: {
@@ -111,7 +113,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
     const userGender = item.dressInfo?.gender?.toLowerCase() || '';
 
     if (profilePic) {
-      return profilePic;
+      return item.platForm === 'DARZEE'
+        ? publicBusinessProfileSrc(item.userInfo?.profilePictureCdnUrl, profilePic)
+        : profilePic;
     }
 
     if (userGender === 'female') {
@@ -347,6 +351,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
               <div className="flex items-center gap-1 mt-1">
                 <img
                   src={getProfilePic()}
+                  onError={(event) => {
+                    if (item.platForm === 'DARZEE') {
+                      fallbackPublicBusinessProfileImage(
+                        event.currentTarget,
+                        item.userInfo?.profilePictureCdnUrl,
+                        item.userInfo?.profilePicture
+                      );
+                    }
+                  }
                   alt="Profile"
                   className="w-5 h-5 rounded-full object-cover"
                 />
@@ -580,6 +593,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
             <div className="flex items-center gap-2 mt-1">
               <img
                 src={getProfilePic()}
+                  onError={(event) => {
+                    if (item.platForm === 'DARZEE') {
+                      fallbackPublicBusinessProfileImage(
+                        event.currentTarget,
+                        item.userInfo?.profilePictureCdnUrl,
+                        item.userInfo?.profilePicture
+                      );
+                    }
+                  }
                 alt="Profile"
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover"
               />

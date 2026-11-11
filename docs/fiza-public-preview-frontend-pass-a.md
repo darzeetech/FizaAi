@@ -48,3 +48,12 @@ Backend PR #498 already has green focused CDN CI but remains draft and opt-in OF
 **Validation:** Run TypeScript compile and focused Jest tests; then on a staging-enabled profile verify an image request to the public-preview backend endpoint yields a 302 to `/stage/portfolio/fiza-collective/public-portfolio-profiles/...` and a 200 JPEG, while the original S3 field remains present in API responses. Existing backend opt-in is OFF until independent stage/IAM approval. The full Create React App production build has previously failed on broad repository lint warnings and is not claimed green by this change.
 
 **Database:** No schema changes or migrations.
+
+
+## Shared and standalone portfolio avatar completion — November 10, 2026
+
+**Impact:** `publicShare/portfolio.tsx`, `singlePortfolio/portfolio.tsx`, and the legacy `Favourites/CollectiveCard.tsx` now prefer backend-provided authorized `profilePictureCdnUrl`, `base_info.profile_picture_cdn_url` or DARZEE-origin `userInfo.profilePictureCdnUrl`. These were previously direct original-S3 render paths not included in the main Explore/Favorites implementation. Unchanged original URLs remain error fallbacks, and FIZA-origin consumer avatars remain untouched. No API, backend, production, storefront or private Studio changes, and no database schema changes.
+
+**Validation:** Verify the correct deployed profile-preview field in stage API and inspect *both* Network URL and Initiator for shared/standalone portfolio cards, Favorites Collective, and Explore. `304` for CloudFront is a valid browser-cache validation, while a separate S3 request may indicate an older render path or true preview failure. Test `npx tsc --noEmit` and the focused CDN test in CI. Do not claim source-S3 requests have been eliminated without a fresh browser smoke test.
+
+**Developer references:** `publicBusinessProfileSrc` selects the allowed backend preview; `fallbackPublicBusinessProfileImage` retries the original on a failed preview and logs `[Fiza CDN] public business profile preview unavailable; using original` without identifiers or signed URL data.

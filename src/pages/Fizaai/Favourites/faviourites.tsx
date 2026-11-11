@@ -9,7 +9,7 @@ import {
 import GlassMediaLoader from '../../../features/fiza-media/GlassMediaLoader';
 import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { resolvePublicPortfolioCdnUrl } from '../publicPortfolioCdn';
-import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
+import { publicBusinessProfileSrc } from '../publicBusinessProfileCdn';
 import SavedVerifiedReviewFavorites from '../../../features/commerce/collective/SavedVerifiedReviewFavorites';
 import { useImageBatchReady } from '../../../features/fiza-media/useImageBatchReady';
 import type { Portfolio } from '../Lookbook';
@@ -570,9 +570,7 @@ const Favourites: React.FC<FavouritesProps> = ({
                 >
                   <GlassFeedImage
                     src={publicBusinessProfileSrc(p.profilePictureCdnUrl, p.profilePictureUrl)}
-                    onError={(event) => fallbackPublicBusinessProfileImage(
-                      event.currentTarget, p.profilePictureCdnUrl, p.profilePictureUrl
-                    )}
+                    fallbackSrc={p.profilePictureUrl}
                     eager={index < 6}
                     reveal={index >= 6 || initialFavoritesBatchReady}
                     className="w-14 h-14 rounded-2xl flex-shrink-0 bg-[#F0EBF2]"

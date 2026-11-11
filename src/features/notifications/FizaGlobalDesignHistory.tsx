@@ -116,7 +116,7 @@ export default function FizaGlobalDesignHistory({
             className="w-full rounded-xl border border-[#F0E8F1] p-3 text-left hover:bg-[#FAF5FA] disabled:cursor-not-allowed disabled:opacity-70"
           >
             <span className="block text-xs font-bold text-[#49324D]">
-              Request #{item.approval.id} · {item.approval.status.replaceAll('_', ' ')}
+              Request #{item.approval.id} · {String(item.approval.status).replace(/_/g, ' ')}
             </span>
             <span className="mt-1 block text-[11px] text-[#74647A]">
               {item.businessName || item.businessUsername || 'Business'}

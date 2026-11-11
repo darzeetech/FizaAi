@@ -30,3 +30,6 @@ jobs:
         env:
           CI: 'true'
         run: npm test -- --watch=false --runTestsByPath src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.test.ts
+
+      - name: TypeScript compile check (no deployment)
+        run: npx tsc --noEmit

@@ -49,7 +49,7 @@ export async function resolveNotificationTarget(
     }
   }
 
-  const all = [...candidates.values()];
+  const all = Array.from(candidates.values());
   // Limit concurrent detail lookups; fail closed rather than open a wrong proposal.
   for (let index = 0; index < all.length; index += 5) {
     const matches = await Promise.all(all.slice(index, index + 5).map(async (item) => {

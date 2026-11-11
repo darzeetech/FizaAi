@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FaBell } from 'react-icons/fa';
 
+import MarketplaceNotificationPanel from '../../notifications/MarketplaceNotificationPanel';
+import { isMarketplaceNotificationsPreviewEnabled } from '../../notifications/previewFlag';
+
 import { readFizaCheckoutOwner } from '../checkout/checkoutOwner';
 import { merchantMoney } from '../pricing/businessCurrency';
 import FizaAiApprovalPanel from './FizaAiApprovalPanel';
@@ -36,6 +39,7 @@ const statusLabel = (request: CustomerAiApproval) => {
  */
 export default function FizaApprovalUpdates({ business }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [tab, setTab] = useState<'approvals' | 'notifications'>('approvals');
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailBusiness, setDetailBusiness] = useState<Props['business']>(null);
   const [requestId, setRequestId] = useState<number | undefined>();
@@ -54,6 +58,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
         setOwner(current);
         setRequests([]);
         setExpanded(false);
+        setTab('approvals');
         setDetailOpen(false);
       }
     };
@@ -74,7 +79,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
   }, [username, owner]);
 
   useEffect(() => {
-    if (!expanded || !username || !owner || !FIZA_AI_APPROVAL_ENABLED) return;
+    if (!expanded || tab !== 'approvals' || !username || !owner || !FIZA_AI_APPROVAL_ENABLED) return;
 
     let cancelled = false;
     setLoading(true);
@@ -98,7 +103,7 @@ export default function FizaApprovalUpdates({ business }: Props) {
       });
 
     return () => { cancelled = true; };
-  }, [expanded, username, owner]);
+  }, [expanded, username, owner, tab]);
 
   if (!FIZA_AI_APPROVAL_ENABLED) return null;
 
@@ -138,6 +143,36 @@ export default function FizaApprovalUpdates({ business }: Props) {
                 ✕
               </button>
             </div>
+            {isMarketplaceNotificationsPreviewEnabled() && owner && (
+              <div role="tablist" aria-label="Notification categories" className="mt-3 flex rounded-lg bg-[#F5EFF6] p-1">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'approvals'}
+                  onClick={() => setTab('approvals')}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
+                    tab === 'approvals' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
+                  }`}
+                >
+                  Design approvals
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'notifications'}
+                  onClick={() => setTab('notifications')}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
+                    tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
+                  }`}
+                >
+                  All notifications
+                </button>
+              </div>
+            )}
+            {tab === 'notifications' && isMarketplaceNotificationsPreviewEnabled() && owner ? (
+              <MarketplaceNotificationPanel owner={owner} />
+            ) : (
+              <>
             <p className="mt-1 text-[11px] text-[#817486]">
               {business ? `Recent requests for ${business.name}` : 'Choose a business in Studio to see requests.'}
             </p>
@@ -184,6 +219,8 @@ export default function FizaApprovalUpdates({ business }: Props) {
             <p className="mt-2 text-[10px] text-[#908394]">
               This shows current-business approval activity, not unread push notifications.
             </p>
+              </>
+            )}
           </div>
         )}
       </div>

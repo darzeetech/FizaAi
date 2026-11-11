@@ -359,7 +359,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
                         item.userInfo?.profilePicture
                       );
                     }
-                  }
+                  }}
                   alt="Profile"
                   className="w-5 h-5 rounded-full object-cover"
                 />
@@ -601,7 +601,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
                         item.userInfo?.profilePicture
                       );
                     }
-                  }
+                  }}
                 alt="Profile"
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover"
               />

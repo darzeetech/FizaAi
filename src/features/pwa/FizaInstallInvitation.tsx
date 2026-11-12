@@ -7,8 +7,7 @@ type InstallPromptEvent = Event & {
 
 const ENABLED = process.env.REACT_APP_PWA_INSTALL_PROMPT_ENABLED === 'true';
 const DISMISS_KEY = 'fiza:pwa-install-dismissed-until';
-const LIMIT_KEY = 'fiza:pwa-install-impressions';
-const COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 function installed(): boolean {
   return (
@@ -20,35 +19,31 @@ function installed(): boolean {
 function canShow(): boolean {
   try {
     const until = Number(localStorage.getItem(DISMISS_KEY) || '0');
-    const record = JSON.parse(localStorage.getItem(LIMIT_KEY) || '{"start":0,"count":0}');
-    const withinWindow = Date.now() - Number(record.start || 0) < 30 * 24 * 60 * 60 * 1000;
 
-    return Date.now() >= until && !(withinWindow && Number(record.count) >= 2);
+    return Date.now() >= until;
   } catch {
-    return false;
+    // Browsing and the invitation remain available if storage is unavailable.
+    return true;
   }
 }
 
-function recordImpression(): void {
-  try {
-    const record = JSON.parse(localStorage.getItem(LIMIT_KEY) || '{"start":0,"count":0}');
-    const active = Date.now() - Number(record.start || 0) < 30 * 24 * 60 * 60 * 1000;
-    const next = active
-      ? { start: Number(record.start), count: Number(record.count) + 1 }
-      : { start: Date.now(), count: 1 };
-
-    localStorage.setItem(LIMIT_KEY, JSON.stringify(next));
-  } catch {
-    // Do not interrupt browsing when storage is unavailable.
-  }
-}
-
-/** docs/fiza-pwa-install-invitation-v1.md — opt-in install UI; never intercept checkout. */
-export default function FizaInstallInvitation() {
+/** docs/fiza-modern-marketplace-pwa-integration-v1.md — immediate home-only PWA invitation. */
+export default function FizaInstallInvitation({ pathname }: { pathname: string }) {
   const [deferredPrompt, setDeferredPrompt] = useState<InstallPromptEvent | null>(null);
-  const [visible, setVisible] = useState(false);
-  const [engaged, setEngaged] = useState(false);
+  const [visible, setVisible] = useState(
+    () => ENABLED && pathname === '/' && !installed() && canShow()
+  );
   const [instructions, setInstructions] = useState(false);
+
+  useEffect(() => {
+    if (!ENABLED) {
+      return;
+    }
+
+    // The router controls visibility as customers navigate between pages.
+    setVisible(pathname === '/' && !installed() && canShow());
+    setInstructions(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!ENABLED || installed()) {
@@ -59,7 +54,11 @@ export default function FizaInstallInvitation() {
       event.preventDefault();
       setDeferredPrompt(event as InstallPromptEvent);
     };
-    const onInstalled = () => setVisible(false);
+    const onInstalled = () => {
+      setVisible(false);
+      setDeferredPrompt(null);
+    };
+
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
 
@@ -69,53 +68,13 @@ export default function FizaInstallInvitation() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!ENABLED || installed() || !engaged || !canShow()) {
-      return;
-    }
-
-    // Engage in Studio first, then allow a quiet 20-second delay.
-    const timeout = window.setTimeout(() => {
-      if (canShow() && !installed()) {
-        setVisible(true);
-        recordImpression();
-      }
-    }, 20000);
-
-    return () => window.clearTimeout(timeout);
-  }, [engaged]);
-
-  useEffect(() => {
-    if (!ENABLED || installed()) {
-      return;
-    }
-
-    let interactions = 0;
-    const onClick = () => {
-      interactions += 1;
-
-      if (interactions >= 2) {
-        setEngaged(true);
-        window.removeEventListener('click', onClick);
-      }
-    };
-
-    window.addEventListener('click', onClick);
-
-    return () => window.removeEventListener('click', onClick);
-  }, []);
-
-  if (!ENABLED || !visible || installed() || window.location.pathname !== '/') {
-    return null;
-  }
-
   const dismiss = () => {
     setVisible(false);
 
     try {
       localStorage.setItem(DISMISS_KEY, String(Date.now() + COOLDOWN_MS));
     } catch {
-      // Storage is optional.
+      // Local storage is optional; never interrupt the customer.
     }
   };
 
@@ -137,16 +96,16 @@ export default function FizaInstallInvitation() {
         dismiss();
       }
     } catch {
+      setDeferredPrompt(null);
       setInstructions(true);
     }
   };
 
-  const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent);
-  const isCheckout = /checkout|payment|cart/i.test(window.location.pathname);
-
-  if (isCheckout) {
+  if (!ENABLED || !visible || installed() || pathname !== '/') {
     return null;
   }
+
+  const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   return (
     <aside
@@ -179,7 +138,7 @@ export default function FizaInstallInvitation() {
         {deferredPrompt ? 'Install Fiza AI' : 'How to install Fiza AI'}
       </button>
       <button type="button" onClick={dismiss} className="mt-2 w-full text-xs text-[#74647A]">
-        Continue in browser
+        Not now
       </button>
     </aside>
   );

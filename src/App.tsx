@@ -11,7 +11,6 @@ import { api } from './utils/apiRequest';
 import { GA_ID } from './utils/contant';
 import { getValueFromLocalStorage, installAIBot, installGA } from './utils/common';
 import routes from './router';
-import FizaInstallInvitation from './features/pwa/FizaInstallInvitation';
 
 const App = () => {
   const dispatch = useDispatch();
@@ -59,12 +58,7 @@ const App = () => {
     }
   }, []);
 
-  return (
-    <>
-      <RouterProvider router={routes} />
-      <FizaInstallInvitation />
-    </>
-  );
+  return <RouterProvider router={routes} />;
 };
 
 export default App;

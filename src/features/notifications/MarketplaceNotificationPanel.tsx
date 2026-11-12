@@ -32,12 +32,11 @@ export default function MarketplaceNotificationPanel({
       }
 
       const opened = await onOpen(entry);
+
       if (opened && !entry.readAt && !entry.orderId) {
         void markRead(entry.id);
       } else if (!opened) {
-        setOpenError(
-          'Could not open this update. Find your order in Fiza AI My Orders.'
-        );
+        setOpenError('Could not open this update. Find your order in Fiza AI My Orders.');
       }
     } catch {
       setOpenError('Could not open this notification. Please try again.');

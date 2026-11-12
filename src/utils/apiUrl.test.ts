@@ -4,7 +4,9 @@ describe('Fiza API base URL normalization', () => {
   const host = 'https://backend.stage.darzeeapp.com';
 
   it('joins API paths when Termux exports the host WITHOUT its final slash', () => {
-    expect(resolveApiUrl(host, 'master-data/height-units')).toBe(host + '/master-data/height-units');
+    expect(resolveApiUrl(host, 'master-data/height-units')).toBe(
+      host + '/master-data/height-units'
+    );
   });
 
   it('does not double slashes when the env URL ends in /', () => {
@@ -32,9 +34,7 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
       expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(
         `/__fiza_dev_api/${endpoint}`
       );
-      expect(resolveDevelopmentAuthApiUrl(host, endpoint, false)).toBe(
-        `${host}/${endpoint}`
-      );
+      expect(resolveDevelopmentAuthApiUrl(host, endpoint, false)).toBe(`${host}/${endpoint}`);
     }
   );
 
@@ -46,14 +46,12 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
     ];
 
     cases.forEach((endpoint) => {
-      expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(
-        `${host}/${endpoint}`
-      );
+      expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(`${host}/${endpoint}`);
     });
 
-    expect(
-      resolveDevelopmentAuthApiUrl(host, 'https://example.com/verify_otp', true)
-    ).toBe('https://example.com/verify_otp');
+    expect(resolveDevelopmentAuthApiUrl(host, 'https://example.com/verify_otp', true)).toBe(
+      'https://example.com/verify_otp'
+    );
   });
 
   it('refuses to proxy when the API target is not the approved HTTPS staging host', () => {

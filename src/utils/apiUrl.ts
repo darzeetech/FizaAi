@@ -2,8 +2,14 @@
  * Preserve absolute URLs and same-origin relative requests.
  */
 export function resolveApiUrl(baseUrl: string, endpoint: string): string {
-  if (/^https?:\/\//i.test(endpoint)) return endpoint;
-  if (!baseUrl) return endpoint;
+  if (/^https?:\/\//i.test(endpoint)) {
+    return endpoint;
+  }
+
+  if (!baseUrl) {
+    return endpoint;
+  }
+
   return `${baseUrl.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
 }
 
@@ -24,8 +30,11 @@ export function resolveDevelopmentAuthApiUrl(
     try {
       const target = new URL(baseUrl);
 
-      if (target.protocol === 'https:' && target.hostname === STAGE_AUTH_HOST &&
-          (target.pathname === '/' || target.pathname === '')) {
+      if (
+        target.protocol === 'https:' &&
+        target.hostname === STAGE_AUTH_HOST &&
+        (target.pathname === '/' || target.pathname === '')
+      ) {
         return `/__fiza_dev_api/${endpoint.replace(/^\/+/, '')}`;
       }
     } catch {

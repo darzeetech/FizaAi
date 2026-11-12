@@ -49,9 +49,9 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
       expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(`${host}/${endpoint}`);
     });
 
-    expect(
-      resolveDevelopmentAuthApiUrl(host, 'https://example.com/verify_otp', true)
-    ).toBe('https://example.com/verify_otp');
+    expect(resolveDevelopmentAuthApiUrl(host, 'https://example.com/verify_otp', true)).toBe(
+      'https://example.com/verify_otp'
+    );
   });
 
   it('refuses to proxy when the API target is not the approved HTTPS staging host', () => {

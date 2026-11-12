@@ -20,3 +20,10 @@
 - Static branch integration created; TypeScript/Prettier, FCM SDK runtime, staging backend authentication, permission denial, opt-out, session switching, Android Chrome, installed iOS PWA and foreground/background delivery **pending**.
 - No VAPID key was invented, no Firebase secret exposed, no branch merged or production deployment.
 - The older `feature/fiza-web-fcm-optin-v1` was based on outdated `main` and must not be merged. Continue only on this PR #70-based branch.
+
+
+## Validation results and user sign-out safeguard (2026-11-12)
+- **PASS:** GitHub Actions `Fiza Web FCM integration validation (no deploy)` at `395c3d1`, run 43167039184: TypeScript no-emit, scoped Prettier, and CRA production build succeeded with push disabled.
+- Existing marketplace-wide ESLint errors were observed when CRA ran its global lint plugin. The FCM workflow disables the project-wide CRA lint plugin for the **build only**, retaining TypeScript and scoped formatting checks. Unrelated files were not reformatted.
+- `revokeFizaWebPushOnSignOut` is called from the actual `src/pages/Fizaai/userProfile.tsx` Sign Out action **before** auth is cleared. Both server-side registration and local Firebase token are revoked on a best-effort basis; failures are logged without secret/token/PII content. Interrupted sign-out and account switching still require device QA.
+- The linked Vercel project still reports a failed deploy status on PR #70 and PR #71; this is not proof of working preview FCM. No VAPID key or staging push was verified. User/browser consent required.

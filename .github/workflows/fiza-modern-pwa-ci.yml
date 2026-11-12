@@ -1,0 +1,34 @@
+name: Fiza modern marketplace PWA integration review
+on:
+  push:
+    branches:
+      - feature/fiza-modern-marketplace-pwa-integration-v1
+  pull_request:
+    paths:
+      - src/features/pwa/**
+      - src/App.tsx
+      - public/manifest.json
+      - docs/fiza-modern-marketplace-pwa-integration-v1.md
+      - .github/workflows/fiza-modern-pwa-ci.yml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: PWA scoped formatting
+        run: npx prettier --check src/App.tsx src/features/pwa/FizaInstallInvitation.tsx
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Build modern Fiza with PWA enabled
+        env:
+          REACT_APP_PWA_INSTALL_PROMPT_ENABLED: 'true'
+          CI: 'false'
+        run: npm run build

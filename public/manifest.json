@@ -1,6 +1,6 @@
 {
   "short_name": "Fiza AI",
-  "name": "Dasign your dream outfit with Fiza AI",
+  "name": "Fiza AI — Fashion Design Studio",
   "icons": [
     {
       "src": "faviconone.png",
@@ -18,8 +18,10 @@
       "sizes": "512x512"
     }
   ],
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#5F3055",
+  "background_color": "#FFFFFF",
+  "description": "Design outfits, track orders and receive updates with Fiza AI.",
+  "scope": "/"
 }

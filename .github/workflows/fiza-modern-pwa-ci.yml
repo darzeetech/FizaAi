@@ -24,15 +24,19 @@ jobs:
           cache: npm
       - run: npm ci
       - name: PWA scoped formatting
-        run: npx prettier --check src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx src/features/pwa/FizaInstallInvitation.test.tsx
+        run: npx prettier --check src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx src/features/pwa/FizaInstallInvitation.test.tsx src/utils/apiUrl.ts src/utils/apiUrl.test.ts src/utils/apiRequest.tsx src/setupProxy.js
       - name: Scoped PWA source lint
-        run: npx eslint src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx
+        run: npx eslint src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx src/utils/apiUrl.ts src/utils/apiRequest.tsx src/setupProxy.js
       - name: TypeScript
         run: npx tsc --noEmit
       - name: PWA invitation interaction tests
         env:
           CI: 'true'
         run: npm test -- --watch=false --runTestsByPath src/features/pwa/FizaInstallInvitation.test.tsx
+      - name: Staging auth proxy URL safety tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runTestsByPath src/utils/apiUrl.test.ts
       - name: Marketplace notification regression tests
         env:
           CI: 'true'

@@ -23,6 +23,8 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
+      - name: Report exact auth-test formatting diff
+        run: npx prettier src/utils/apiUrl.test.ts
       - name: PWA scoped formatting
         run: npx prettier --check src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx src/features/pwa/FizaInstallInvitation.test.tsx src/utils/apiUrl.ts src/utils/apiUrl.test.ts src/utils/apiRequest.tsx src/setupProxy.js
       - name: Scoped PWA source lint

@@ -12,6 +12,7 @@ import {
 } from 'react-icons/fa';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firbase';
+import { revokeFizaWebPushOnSignOut } from './FizaWebPushOptIn';
 //import discord from '../../assets/icons/Discord.gif';
 import fizzai from '../../assets/icons/share_aistylist.gif';
 import vision from '../../assets/icons/Vision_Fiza_AI.gif';
@@ -446,6 +447,8 @@ const UserProfile: React.FC<UserProfileProps> = ({
         <div
           onClick={async () => {
             try {
+              // docs/fiza-web-fcm-v1.md: revoke before clearing customer auth.
+              await revokeFizaWebPushOnSignOut();
               // Sign out from Firebase Auth
               await signOut(auth);
 

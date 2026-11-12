@@ -30,6 +30,7 @@ module.exports = function setupProxy(app) {
       process.stderr.write(
         `[fiza-dev-auth-proxy] staging auth request failed: ${error.code || 'proxy-error'}\n`
       );
+
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'application/json' });
       }

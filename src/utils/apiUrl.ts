@@ -2,8 +2,14 @@
  * Preserve absolute URLs and same-origin relative requests.
  */
 export function resolveApiUrl(baseUrl: string, endpoint: string): string {
-  if (/^https?:\/\//i.test(endpoint)) return endpoint;
-  if (!baseUrl) return endpoint;
+  if (/^https?:\/\//i.test(endpoint)) {
+    return endpoint;
+  }
+
+  if (!baseUrl) {
+    return endpoint;
+  }
+
   return `${baseUrl.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
 }
 

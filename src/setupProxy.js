@@ -24,16 +24,16 @@ module.exports = function setupProxy(app) {
       proxyReq.removeHeader('origin');
       proxyReq.removeHeader('referer');
       // Keep diagnostics to HTTP method and route only: no phone/OTP or tokens.
-      console.info('[fiza-dev-auth-proxy] %s %s', req.method, req.path);
+      process.stdout.write(`[fiza-dev-auth-proxy] ${req.method} ${req.path}\n`);
     },
     onError(error, req, res) {
-      console.error(
-        '[fiza-dev-auth-proxy] staging auth request failed:',
-        error.code || 'proxy-error'
+      process.stderr.write(
+        `[fiza-dev-auth-proxy] staging auth request failed: ${error.code || 'proxy-error'}\n`
       );
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'application/json' });
       }
+
       res.end(JSON.stringify({ message: 'Staging authentication proxy unavailable' }));
     },
   });

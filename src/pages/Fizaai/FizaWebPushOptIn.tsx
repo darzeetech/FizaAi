@@ -27,6 +27,38 @@ function installationId(): string {
   return id;
 }
 
+/**
+ * docs/fiza-web-fcm-v1.md: sign out clears the remote registration and
+ * unsubscribes locally before the authentication token is discarded.
+ */
+export async function revokeFizaWebPushOnSignOut(): Promise<void> {
+  if (!ENABLED || !VAPID_KEY || localStorage.getItem(SUBSCRIBED_KEY) !== 'true') {
+    return;
+  }
+
+  try {
+    const response = await api.deleteRequest('customer/web-push/subscriptions', {
+      app: 'FIZA_AI',
+      installationId: installationId(),
+    });
+
+    if (!response.status) {
+      console.warn('FIZA_WEB_PUSH_SIGNOUT_REMOTE_REVOKE_FAILED');
+    }
+  } catch {
+    console.warn('FIZA_WEB_PUSH_SIGNOUT_REMOTE_REVOKE_FAILED');
+  } finally {
+    try {
+      if (await isSupported()) {
+        await deleteToken(getMessaging(auth.app));
+      }
+    } catch {
+      console.warn('FIZA_WEB_PUSH_SIGNOUT_LOCAL_REVOKE_FAILED');
+    }
+    localStorage.removeItem(SUBSCRIBED_KEY);
+  }
+}
+
 interface Props {
   signedIn: boolean;
 }

@@ -1,27 +1,25 @@
 {
+  "name": "Fiza AI",
   "short_name": "Fiza AI",
-  "name": "Fiza AI — Fashion Design Studio",
-  "icons": [
-    {
-      "src": "faviconone.png",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
-    },
-    {
-      "src": "fiza_192.png",
-      "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "fiza_512.png",
-      "type": "image/png",
-      "sizes": "512x512"
-    }
-  ],
+  "description": "Design, discover and shop fashion with AI.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "theme_color": "#5F3055",
   "background_color": "#FFFFFF",
-  "description": "Design outfits, track orders and receive updates with Fiza AI.",
-  "scope": "/"
+  "icons": [
+    {
+      "src": "/fiza_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/fiza_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

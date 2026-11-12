@@ -33,3 +33,37 @@
 - `RootLayout` also updates the browser tab title and favicon to Fiza AI/sparkle, removing its older override of the approved PWA branding.
 - Validation: on a fresh local origin, the banner appears upon `/` mounting; X/Not now sets `fiza:pwa-install-dismissed-until` to seven days from dismissal; reload within the week hides it; navigate to checkout/other routes hides it; appinstalled/standalone suppress it; no native install event displays instructions. Automated focused tests verify immediate display, dismissal and route hiding.
 - Browser QA after pulling newest draft PR #70: local `npm start` on port 3000 with `REACT_APP_PWA_INSTALL_PROMPT_ENABLED=true`; no wait/click condition. Existing Chrome storage may contain an old 14-day cooldown. To test fresh-visit only, clear `fiza:pwa-install-dismissed-until` for localhost:3000 (not all site data) and reload. Confirm no changes in checkout, approvals or notifications. No DB change or backend changes.
+
+## Development-only mobile OTP same-origin proxy (12 Nov 2026)
+
+### Impact analysis / security boundaries
+- User reproduced `OPTIONS https://backend.stage.darzeeapp.com/api/v1/auth/user/generate_otp` returning **403** from a Cloudflare Quick Tunnel. The browser prevented the following POST, surfacing `Failed to fetch`. The cause is a rejected CORS preflight from the temporary origin, not the PWA installation invitation.
+- `src/setupProxy.js` adds an opt-in **Create React App development server** reverse proxy at `/__fiza_dev_api/api/v1/auth/user/{generate_otp,verify_otp,refresh_token}`. Only `POST` and exactly these three routes are forwarded to the fixed HTTPS `backend.stage.darzeeapp.com`. All other prefixed paths receive 404, non-POST requests 405. No arbitrary target URL and no production server proxy. The reverse proxy strips transient browser Origin and Referer before forwarding the server-side request. Actual staging auth/OTP validation, rate limits, and user permissions are unchanged.
+- `src/utils/apiUrl.ts` adds `resolveDevelopmentAuthApiUrl(baseUrl, endpoint, enabled)` for *only* those auth routes, *only* when the base host is the expected staging HTTPS host. `src/utils/apiRequest.tsx` calls this resolver when both `NODE_ENV=development` and `REACT_APP_FIZA_LOCAL_API_PROXY_ENABLED=true`; it also routes refresh-token calls through the proxy. Flag defaults OFF, and bundling for production never enables this behavior.
+- Existing direct commerce and AI approval clients require absolute `REACT_APP_BASE_API_URL=https://backend.stage.darzeeapp.com` to enforce staging-only writes. **Do not set `REACT_APP_BASE_API_URL` to a relative URL**: those checks are intentionally preserved. Checkout, design approvals, other APIs, authentication validation and notification requests are NOT proxied; they still need normal CORS authorization for a public tunnel origin. This is an OTP login test workaround, not a general staging CORS fix.
+- No DB schema migration, API contract change, Spring Security modification, Firebase change, FCM change or production deployment. Do not expose the development tunnel beyond a temporary QA window; keep staging OTP rate limiting enforced. Avoid logging phone numbers, OTPs or auth tokens.
+
+### Port 3000 QA runbook (Windows PowerShell)
+```powershell
+cd C:\Users\Tushar\Darzee-Fizaai-PWA-Integrated
+git status --short
+git fetch origin feature/fiza-modern-marketplace-pwa-integration-v1
+git switch --detach origin/feature/fiza-modern-marketplace-pwa-integration-v1
+$env:HOST = "0.0.0.0"
+$env:PORT = "3000"
+$env:DISABLE_ESLINT_PLUGIN = "true"
+$env:REACT_APP_FIZA_LOCAL_API_PROXY_ENABLED = "true"
+$env:REACT_APP_PWA_INSTALL_PROMPT_ENABLED = "true"
+$env:REACT_APP_FIZA_MARKETPLACE_INBOX_ENABLED = "true"
+$env:REACT_APP_FIZA_AI_APPROVAL_ENABLED = "true"
+# Leave REACT_APP_BASE_API_URL at the configured absolute HTTPS staging backend.
+npm start
+```
+- Run `cloudflared tunnel --url http://localhost:3000` in another terminal for mobile HTTPS testing. Navigate to its temporary HTTPS URL and try the normal test-account OTP flow. In DevTools Network, **Send OTP** should now request `https://<tunnel-host>/__fiza_dev_api/api/v1/auth/user/generate_otp`, *not* `https://backend.stage.darzeeapp.com/api/v1/auth/user/generate_otp`; the local CRA dev server forwards it to staging. The browser should not issue a cross-origin preflight for this request. Do not submit real customer phone numbers or actual OTP secrets in screenshots.
+- Expected behavior: test OTP send + verify work if backend auth permits the supplied phone/test account. An application-level 4xx from staging can still occur, and further non-OTP API calls may still encounter staging CORS restrictions, which require separate investigation.
+- Stop CRA/tunnel after testing. To disable proxy without code changes, stop/restart npm with `$env:REACT_APP_FIZA_LOCAL_API_PROXY_ENABLED = "false"`. Do not commit or deploy local tunnel URLs.
+
+### Tests / diagnostic logging
+- `src/utils/apiUrl.test.ts`: scoped tests for three allowed auth routes, flag disabled, wrong host, malicious lookalikes, non-auth checkout/approval routes, and absolute links. Proxy middleware itself must be manually verified from Chrome Network under localhost and HTTPS tunnel; routing unit tests alone do not verify upstream behavior.
+- `src/setupProxy.js`: developer logs only HTTP method/path via `[fiza-dev-auth-proxy]`; no request body, phone, OTP, cookie or Authorization logging. On connectivity failures it logs only an error code and returns generic 502.
+- CI includes scoped TypeScript, formatting, lint of touched TS files, auth resolver tests and PWA regression tests. A green CI doesn't prove mobile OTP delivery or upstream rate-limit handling.

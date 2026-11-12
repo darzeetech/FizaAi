@@ -66,7 +66,7 @@ test('does not acknowledge notification if target cannot be resolved', async () 
     })
   );
 
-  expect(await screen.findByText(/Could not find this business/)).toBeTruthy();
+  expect(await screen.findByText(/Could not open this update/)).toBeTruthy();
   expect(markRead).not.toHaveBeenCalled();
 });
 

@@ -11,6 +11,7 @@ import {
 import './sidebar.css';
 import type { Portfolio as LookbookPortfolio } from './Lookbook';
 import MarketplaceExplore from './MarketplaceExplore';
+import FizaWebPushOptIn from './FizaWebPushOptIn';
 import type { BusinessDesign } from '../../features/studio/business/BusinessAIStudio';
 import {
   parseBusinessStudioCreation,
@@ -2741,6 +2742,8 @@ export default function FizaAI() {
         selectedTab === 'lookbook' ? 'overflow-x-hidden overflow-y-auto' : 'overflow-hidden'
       }`}
     >
+      {/* docs/fiza-web-fcm-v1.md: verified customer must opt in explicitly. */}
+      <FizaWebPushOptIn signedIn={isLoggedIn} />
       {/* Sidebar */}
       {(showStudio || sidebarAnimating) && (
         <>

@@ -66,9 +66,14 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
     setMessage('');
 
     try {
-      if (!('serviceWorker' in navigator) || !('Notification' in window) ||
-          !(await isSupported())) {
-        setMessage('This browser does not support web push. On iPhone, install Fiza AI to your Home Screen first.');
+      if (
+        !('serviceWorker' in navigator) ||
+        !('Notification' in window) ||
+        !(await isSupported())
+      ) {
+        setMessage(
+          'This browser does not support web push. On iPhone, install Fiza AI to your Home Screen first.'
+        );
         return;
       }
 
@@ -79,10 +84,9 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
         return;
       }
 
-      const registration = await navigator.serviceWorker.register(
-        '/firebase-messaging-sw.js',
-        { scope: '/' }
-      );
+      const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+        scope: '/',
+      });
       const token = await getToken(getMessaging(auth.app), {
         vapidKey: VAPID_KEY,
         serviceWorkerRegistration: registration,
@@ -165,7 +169,11 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
       >
         {busy ? 'Updating…' : subscribed ? 'Disable notifications' : 'Enable notifications'}
       </button>
-      {message && <p role="status" className="mt-2 text-xs text-gray-700">{message}</p>}
+      {message && (
+        <p role="status" className="mt-2 text-xs text-gray-700">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import _isEmpty from 'lodash/isEmpty';
+import { resolveApiUrl } from './apiUrl';
 
 import { toasts } from '../ui-component';
 import { getValueFromLocalStorage, setValueInLocalStorage } from './common';
@@ -58,7 +59,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     }
 
     // Support both relative and absolute URLs
-    const fullUrl = url.startsWith('http') ? url : baseUrl + url;
+    const fullUrl = resolveApiUrl(baseUrl, url);
 
     const response = await fetch(fullUrl, updatedConfig);
     const { status, statusText } = response;
@@ -75,7 +76,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
 
       if (!_isEmpty(refreshToken)) {
         try {
-          const refreshResponse = await fetch(baseUrl + 'api/v1/auth/user/refresh_token', {
+          const refreshResponse = await fetch(resolveApiUrl(baseUrl, 'api/v1/auth/user/refresh_token'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

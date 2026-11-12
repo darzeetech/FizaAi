@@ -4,7 +4,9 @@ describe('Fiza API base URL normalization', () => {
   const host = 'https://backend.stage.darzeeapp.com';
 
   it('joins API paths when Termux exports the host WITHOUT its final slash', () => {
-    expect(resolveApiUrl(host, 'master-data/height-units')).toBe(host + '/master-data/height-units');
+    expect(resolveApiUrl(host, 'master-data/height-units')).toBe(
+      host + '/master-data/height-units'
+    );
   });
 
   it('does not double slashes when the env URL ends in /', () => {

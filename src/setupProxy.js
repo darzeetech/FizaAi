@@ -5,7 +5,8 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const PREFIX = '/__fiza_dev_api';
 const STAGE_BACKEND = 'https://backend.stage.darzeeapp.com';
-const ALLOWED_PATH = /^\/__fiza_dev_api\/api\/v1\/auth\/user\/(generate_otp|verify_otp|refresh_token)$/;
+const ALLOWED_PATH =
+  /^\/__fiza_dev_api\/api\/v1\/auth\/user\/(generate_otp|verify_otp|refresh_token)$/;
 
 module.exports = function setupProxy(app) {
   if (process.env.REACT_APP_FIZA_LOCAL_API_PROXY_ENABLED !== 'true') {
@@ -26,7 +27,10 @@ module.exports = function setupProxy(app) {
       console.info('[fiza-dev-auth-proxy] %s %s', req.method, req.path);
     },
     onError(error, req, res) {
-      console.error('[fiza-dev-auth-proxy] staging auth request failed:', error.code || 'proxy-error');
+      console.error(
+        '[fiza-dev-auth-proxy] staging auth request failed:',
+        error.code || 'proxy-error'
+      );
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'application/json' });
       }

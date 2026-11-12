@@ -34,9 +34,7 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
       expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(
         `/__fiza_dev_api/${endpoint}`
       );
-      expect(resolveDevelopmentAuthApiUrl(host, endpoint, false)).toBe(
-        `${host}/${endpoint}`
-      );
+      expect(resolveDevelopmentAuthApiUrl(host, endpoint, false)).toBe(`${host}/${endpoint}`);
     }
   );
 
@@ -48,9 +46,7 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
     ];
 
     cases.forEach((endpoint) => {
-      expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(
-        `${host}/${endpoint}`
-      );
+      expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(`${host}/${endpoint}`);
     });
 
     expect(

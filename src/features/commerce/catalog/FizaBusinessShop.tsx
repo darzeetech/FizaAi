@@ -250,6 +250,24 @@ export default function FizaBusinessShop({
     currency,
   ]);
 
+  // docs/fiza-consumer-order-status-shop-filters-v1.md: Fiza business pages
+  // can scroll an ancestor pane instead of window or the Shop section itself.
+  // Capture real scroll gestures on either owner before arming pagination.
+  useEffect(() => {
+    if (!enabled || previewEnabled) return;
+    const onActualScroll = (event: Event) => {
+      const target = event.target;
+      const nestedTop = target instanceof Element ? target.scrollTop : 0;
+      if (window.scrollY > 32 || nestedTop > 32) setPagingArmed(true);
+    };
+    document.addEventListener('scroll', onActualScroll, true);
+    window.addEventListener('scroll', onActualScroll, { passive: true });
+    return () => {
+      document.removeEventListener('scroll', onActualScroll, true);
+      window.removeEventListener('scroll', onActualScroll);
+    };
+  }, [enabled, previewEnabled]);
+
   const canLoadMore = !previewEnabled && pagination.page < pagination.totalPages;
   useEffect(() => {
     if (

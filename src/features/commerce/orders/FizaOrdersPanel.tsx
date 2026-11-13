@@ -2,11 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FaArrowLeft, FaBox, FaSearch, FaStore, FaSyncAlt } from 'react-icons/fa';
 import FizaOrderDetailsContent from './FizaOrderDetailsContent';
 import FizaOrderReviewSheet from './FizaOrderReviewSheet';
-import {
-  REAL_REVIEWS_ENABLED,
-  getMyItemReview,
-  getMyOrderReview,
-} from './customerReviewsApi';
+import { REAL_REVIEWS_ENABLED, getMyItemReview, getMyOrderReview } from './customerReviewsApi';
 import type { CustomerReview } from './customerReviewsApi';
 import { publicBusinessPicture } from './publicBusinessImage';
 import { orderFulfilmentLabel, orderSourceLabel, selectVisibleOrders } from './orderPresentation';
@@ -294,7 +290,11 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
     const username = selectedOrder.business?.username;
     const orderId = selectedOrder.order_id;
 
-    if (!username || (selectedDetail.order?.order_id != null && String(selectedDetail.order.order_id) !== String(orderId))) {
+    if (
+      !username ||
+      (selectedDetail.order?.order_id != null &&
+        String(selectedDetail.order.order_id) !== String(orderId))
+    ) {
       return;
     }
 
@@ -315,9 +315,7 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
       ]),
     ];
 
-    setSavedReviews(
-      Object.fromEntries(entries.map(([key]) => [key, { status: 'loading' }]))
-    );
+    setSavedReviews(Object.fromEntries(entries.map(([key]) => [key, { status: 'loading' }])));
 
     // Small batches avoid burst requests on older orders with many delivered items.
     void (async () => {
@@ -355,10 +353,12 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
 
   useEffect(() => {
     const afterReviewSaved = (event: Event) => {
-      const changed = (event as CustomEvent<{
-        username?: string;
-        orderId?: number;
-      }>).detail;
+      const changed = (
+        event as CustomEvent<{
+          username?: string;
+          orderId?: number;
+        }>
+      ).detail;
 
       if (
         changed?.username === selectedOrder?.business?.username &&
@@ -669,6 +669,13 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
                   {progress && (
                     <p className="mt-2 text-[11px] font-semibold text-[#84718A]">{progress}</p>
                   )}
+                  {(Number(fulfillment.deliveredItems || 0) > 0 ||
+                    fulfillment.key === 'DELIVERED') && (
+                    <p className="mt-2 rounded-xl bg-[#FBF5FC] px-3 py-2 text-xs font-semibold text-[#633659]">
+                      <span aria-hidden="true">✦ </span>
+                      Qualifying photo/video item reviews can earn up to 10 Fiza AI Tokens per item.
+                    </p>
+                  )}
 
                   <div className="mt-4 flex items-end justify-between gap-3 border-t border-[#F0EDF2] pt-3">
                     <div>
@@ -832,7 +839,8 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
                     {detailError}
                   </p>
                   <p className="mt-2 text-xs text-[#807986]">
-                    This order is still listed in your account. Please retry its details in a moment. Fiza only opens orders verified for your customer account.
+                    This order is still listed in your account. Please retry its details in a
+                    moment. Fiza only opens orders verified for your customer account.
                   </p>
                   <button
                     type="button"
@@ -865,13 +873,27 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
                     {savedReviews.order?.status === 'loading'
                       ? 'Checking saved order review…'
                       : savedReviews.order?.status === 'ready' && savedReviews.order.review
-                      ? `${reviewStars(savedReviews.order.review)} · Edit order review`
-                      : savedReviews.order?.status === 'error'
-                      ? 'View or edit your order review'
-                      : 'Rate and review this order'}
+                        ? `${reviewStars(savedReviews.order.review)} · Edit order review`
+                        : savedReviews.order?.status === 'error'
+                          ? 'View or edit your order review'
+                          : 'Rate and review this order'}
                   </button>
                 )}
 
+              {selectedDetail &&
+                !detailLoading &&
+                (selectedDetail.items || []).some(
+                  (item) =>
+                    String(item.status || '')
+                      .trim()
+                      .toUpperCase() === 'DELIVERED'
+                ) && (
+                  <p className="rounded-xl border border-[#E6D6E7] bg-[#FBF6FC] px-4 py-3 text-xs leading-5 text-[#593052]">
+                    <strong>Earn Fiza AI Tokens for item reviews.</strong> Add qualifying photos for
+                    5 tokens, or a qualifying video for up to 10 total per delivered item review.
+                    Maximum 10 per item review regardless of uploads.
+                  </p>
+                )}
               {selectedDetail && !detailLoading && (
                 <FizaOrderDetailsContent
                   key={selectedOrder.order_id}

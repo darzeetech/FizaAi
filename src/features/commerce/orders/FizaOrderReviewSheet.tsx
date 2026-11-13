@@ -15,7 +15,7 @@ import {
 /**
  * docs/fiza-order-review-media-coins-v1.md
  * Business reviews: rating/text only on non-draft orders.
- * Delivered purchased-item reviews: rating/text plus photos/video, 5/10 Coins total.
+ * Delivered purchased-item reviews: rating/text plus media, max 10 Fiza AI Tokens total.
  */
 export default function FizaOrderReviewSheet({
   username,
@@ -175,9 +175,11 @@ export default function FizaOrderReviewSheet({
       await removeItemReviewMedia(username, existingReviewId, mediaId);
       setExistingMedia((current) => current.filter((entry) => entry.id !== mediaId));
       setNotice('Media removed from the public review.');
-      window.dispatchEvent(new CustomEvent('fiza:reviews-updated', {
-        detail: { username, orderId, itemId },
-      }));
+      window.dispatchEvent(
+        new CustomEvent('fiza:reviews-updated', {
+          detail: { username, orderId, itemId },
+        })
+      );
     } catch (reason: any) {
       setError(reason?.message || 'Could not remove media.');
     } finally {
@@ -207,7 +209,7 @@ export default function FizaOrderReviewSheet({
     setNotice('');
 
     try {
-      // Only a purchased-item review can carry media and earn Fiza Coins.
+      // Only a purchased-item review can carry media and earn Fiza AI Tokens.
       const saved = await saveCustomerReview(username, orderId, itemId, rating, reviewText.trim());
       setExistingReviewId(saved.id);
       applyCatalogLink(saved);
@@ -274,15 +276,17 @@ export default function FizaOrderReviewSheet({
         photosUploaded > 0 || videoUploaded
           ? 'Your review and uploaded photos/videos are now public.'
           : credited > 0
-          ? `Item review saved. +${credited} Fiza Coins earned!`
-          : isItemReview
-          ? 'Your verified purchased-item review was saved.'
-          : 'Your verified overall order review was saved.'
+            ? `Item review saved. +${credited} Fiza AI Tokens earned!`
+            : isItemReview
+              ? 'Your verified purchased-item review was saved.'
+              : 'Your verified overall order review was saved.'
       );
       if (photosUploaded > 0 || videoUploaded) {
-        window.dispatchEvent(new CustomEvent('fiza:reviews-updated', {
-          detail: { username, orderId, itemId },
-        }));
+        window.dispatchEvent(
+          new CustomEvent('fiza:reviews-updated', {
+            detail: { username, orderId, itemId },
+          })
+        );
       }
 
       if (itemId !== null) {
@@ -329,6 +333,28 @@ export default function FizaOrderReviewSheet({
           </p>
         )}
 
+        {isItemReview && canUpload && (
+          <div
+            className="mt-4 rounded-xl border border-[#E7D9EC] bg-[#FBF6FC] px-4 py-3 text-xs leading-5 text-[#593052]"
+            role="note"
+          >
+            <p className="font-extrabold">
+              Earn up to 10 Fiza AI Tokens for this verified purchased-item review
+            </p>
+            <p className="mt-1">
+              Qualifying photos earn 5 tokens total. A qualifying video brings it to 10 total.
+              Multiple uploads and re-uploads cannot earn more than 10 for the same item review.
+            </p>
+            {totalEarned > 0 && (
+              <p className="mt-1 font-bold" role="status">
+                Already earned: {totalEarned} of 10 Fiza AI Tokens.
+                {totalEarned >= 10
+                  ? ' Maximum reward reached.'
+                  : ' Only the remaining amount can be earned.'}
+              </p>
+            )}
+          </div>
+        )}
         <div className="mt-5 flex gap-1" aria-label="Star rating">
           {[1, 2, 3, 4, 5].map((value) => (
             <button
@@ -357,8 +383,8 @@ export default function FizaOrderReviewSheet({
 
         {isItemReview && !canUpload && (
           <p className="mt-4 rounded-xl border border-[#E9E0EB] p-3 text-xs text-[#736779]">
-            Photo and video reviews are being prepared for secure uploads.
-            Ratings and text reviews work now; media rewards are not yet enabled.
+            Photo and video reviews are being prepared for secure uploads. Ratings and text reviews
+            work now; media rewards are not yet enabled.
           </p>
         )}
 
@@ -366,8 +392,8 @@ export default function FizaOrderReviewSheet({
           <section className="mt-4 space-y-3 rounded-xl border border-[#E9E0EB] p-3">
             <p className="text-sm font-bold">Share photos or a video (optional)</p>
             <p className="text-xs text-[#665A6B]">
-              Photos and videos publish publicly with this verified item review when uploaded.
-              You can remove them later.
+              Photos and videos publish publicly with this verified item review when uploaded. You
+              can remove them later.
             </p>
             <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#5F3055]">
               <label className="cursor-pointer rounded-xl border px-3 py-2">
@@ -465,7 +491,6 @@ export default function FizaOrderReviewSheet({
               </div>
             )}
 
-
             <p className="text-xs text-[#817685]">
               {canUpload
                 ? REVIEW_VIDEO_ENABLED
@@ -475,7 +500,7 @@ export default function FizaOrderReviewSheet({
             </p>
             {totalEarned > 0 && (
               <p className="text-xs font-semibold text-[#5F3055]">
-                Review reward level: {totalEarned} Coins
+                Already earned for this review: {totalEarned} of 10 Fiza AI Tokens
               </p>
             )}
           </section>
@@ -509,8 +534,8 @@ export default function FizaOrderReviewSheet({
                     ? catalogLink
                       ? `Your review is linked to the purchased ${catalogLink.type} (catalog #${catalogLink.id}) and is also visible under the business's Purchased products & services reviews. Item ratings do not change the overall business score.`
                       : catalogLink === null
-                      ? "Your review is visible in the business's Reviews → Purchased products & services section. This offline item was not linked to a catalog listing, so it does not affect a product's rating."
-                      : "Your review is saved as a verified purchased-item review. Check the business's Purchased products & services reviews section."
+                        ? "Your review is visible in the business's Reviews → Purchased products & services section. This offline item was not linked to a catalog listing, so it does not affect a product's rating."
+                        : "Your review is saved as a verified purchased-item review. Check the business's Purchased products & services reviews section."
                     : 'Find this review in the business profile under Reviews. Overall order reviews contribute to the business rating.'}
                 </p>
               </div>

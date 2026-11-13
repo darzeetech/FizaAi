@@ -83,7 +83,9 @@ export default function FizaOrderDetailsContent({
 }) {
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [openedImages, setOpenedImages] = useState<{
-    images: string[]; index: number; title: string;
+    images: string[];
+    index: number;
+    title: string;
   } | null>(null);
   const currency = order.currency;
   const activity = Array.isArray(detail.payment_activity) ? detail.payment_activity : [];
@@ -123,8 +125,12 @@ export default function FizaOrderDetailsContent({
   return (
     <div className="space-y-4">
       {detail.item_details_partial && (
-        <div role="status" className="rounded-2xl border border-[#E9DABD] bg-[#FFF9EA] px-4 py-3 text-xs leading-5 text-[#7A6131]">
-          Some saved item measurements or options are temporarily unavailable. Your order and payment summary remain unchanged. Please retry later for the complete item details.
+        <div
+          role="status"
+          className="rounded-2xl border border-[#E9DABD] bg-[#FFF9EA] px-4 py-3 text-xs leading-5 text-[#7A6131]"
+        >
+          Some saved item measurements or options are temporarily unavailable. Your order and
+          payment summary remain unchanged. Please retry later for the complete item details.
         </div>
       )}
       <section className="space-y-3">
@@ -209,9 +215,7 @@ export default function FizaOrderDetailsContent({
                         }
 
                         if (saved?.status === 'ready' && saved.review) {
-                          const stars = '★'.repeat(
-                            Math.max(0, Math.min(5, saved.review.rating))
-                          );
+                          const stars = '★'.repeat(Math.max(0, Math.min(5, saved.review.rating)));
 
                           return `${stars} ${saved.review.rating}/5 · Edit item review`;
                         }
@@ -223,6 +227,15 @@ export default function FizaOrderDetailsContent({
                         return 'Rate and review delivered item';
                       })()}
                     </button>
+                  )}
+                {onReviewItem &&
+                  Number.isSafeInteger(item.id) &&
+                  item.id > 0 &&
+                  str(item.status).toUpperCase() === 'DELIVERED' && (
+                    <p className="mt-2 text-xs font-semibold text-[#67395F]">
+                      ✦ Photo review: 5 Fiza AI Tokens · Video review: up to 10 total. Maximum 10
+                      per purchased item review.
+                    </p>
                   )}
                 {(variants.length > 0 ||
                   pieces.length > 0 ||
@@ -337,12 +350,18 @@ export default function FizaOrderDetailsContent({
                                 <button
                                   key={i}
                                   type="button"
-                                  onClick={() => setOpenedImages({
-                                    images: cloth,
-                                    index: i,
-                                    title: first(item.outfit_alias, item.outfit_type_name,
-                                      item.outfit_type) || 'Order images',
-                                  })}
+                                  onClick={() =>
+                                    setOpenedImages({
+                                      images: cloth,
+                                      index: i,
+                                      title:
+                                        first(
+                                          item.outfit_alias,
+                                          item.outfit_type_name,
+                                          item.outfit_type
+                                        ) || 'Order images',
+                                    })
+                                  }
                                   aria-label={`View order image ${i + 1} of ${cloth.length}`}
                                   className="rounded-lg border border-[#EAE2EC] p-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5F3055]"
                                 >
@@ -416,7 +435,8 @@ export default function FizaOrderDetailsContent({
             <div className="text-xs font-bold text-[#994153]">Payment outstanding</div>
             <p className="mt-1 text-xs leading-5 text-[#806B74]">
               Secure online balance payments will appear here once the connected merchant gateway is
-              enabled for existing orders. Approved direct payment methods are shown below if available.
+              enabled for existing orders. Approved direct payment methods are shown below if
+              available.
             </p>
             {balanceChanged && (
               <p role="status" className="mt-2 text-xs font-bold text-[#994153]">
@@ -425,9 +445,7 @@ export default function FizaOrderDetailsContent({
             )}
             {!balanceChanged && manualOptions?.manual_methods?.length ? (
               <div className="mt-3 space-y-3 border-t border-[#F1E1E5] pt-3">
-                <h4 className="text-xs font-extrabold text-[#5F3055]">
-                  Pay merchant directly
-                </h4>
+                <h4 className="text-xs font-extrabold text-[#5F3055]">Pay merchant directly</h4>
                 {manualOptions.manual_methods.map((method, index) => (
                   <div
                     key={`${method.display_name}-${index}`}
@@ -466,8 +484,8 @@ export default function FizaOrderDetailsContent({
                   </div>
                 ))}
                 <p className="text-xs leading-5 text-[#806B74]">
-                  After paying, share your transaction reference with the business.
-                  Payment is marked received only after the merchant confirms it in Darzee.
+                  After paying, share your transaction reference with the business. Payment is
+                  marked received only after the merchant confirms it in Darzee.
                 </p>
               </div>
             ) : null}

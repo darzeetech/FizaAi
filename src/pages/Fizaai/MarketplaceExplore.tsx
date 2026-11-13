@@ -364,6 +364,8 @@ export default function MarketplaceExplore({
   }, [allRatingNames, ratingsRevision]);
   const exploreListRef = useRef<HTMLDivElement | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  // docs/fiza-explore-shop-pagination-v1.md: never drain pages while the feed is idle.
+  const [hasScrolledForPaging, setHasScrolledForPaging] = useState(savedScrollTop > 96);
   const exploreScrollTopRef = useRef(savedScrollTop);
   const restoreExploreScrollRef = useRef(false);
   const restoreSectionScrollRef = useRef(true);
@@ -520,9 +522,10 @@ export default function MarketplaceExplore({
       !onLoadMore ||
       loading ||
       loadingMore ||
+      !hasScrolledForPaging ||
       !pageInfo ||
       pageInfo.lastPage ||
-      (pageInfo.currentPage ?? 0) >= (pageInfo.totalPages ?? 1)
+      (pageInfo.currentPage ?? 0) + 1 >= (pageInfo.totalPages ?? 1)
     ) {
       return;
     }
@@ -533,7 +536,7 @@ export default function MarketplaceExplore({
           onLoadMore();
         }
       },
-      { root: exploreListRef.current, rootMargin: '900px 0px' }
+      { root: window.innerWidth >= 768 ? null : exploreListRef.current, rootMargin: '120px 0px' }
     );
 
     observer.observe(sentinel);
@@ -542,6 +545,7 @@ export default function MarketplaceExplore({
   }, [
     loading,
     loadingMore,
+    hasScrolledForPaging,
     onLoadMore,
     pageInfo?.currentPage,
     pageInfo?.lastPage,
@@ -633,6 +637,7 @@ export default function MarketplaceExplore({
     // docs/fiza-explore-scroll-public-discovery-v1.md — desktop scroll ownership.
     const onDesktopScroll = () => {
       const top = window.scrollY;
+      if (top > 96) setHasScrolledForPaging(true);
       exploreScrollTopRef.current = top;
       onScrollTopChange?.(top);
     };
@@ -872,6 +877,7 @@ export default function MarketplaceExplore({
       onScroll={(event) => {
         if (window.innerWidth >= 768) return;
         const current = event.currentTarget.scrollTop;
+        if (current > 96) setHasScrolledForPaging(true);
         exploreScrollTopRef.current = current;
         onScrollTopChange?.(current);
       }}
@@ -1297,7 +1303,16 @@ export default function MarketplaceExplore({
                   Loading more businesses…
                 </span>
               ) : (
-                <span className="text-[#A096A3]">More businesses load automatically</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasScrolledForPaging(true);
+                    onLoadMore();
+                  }}
+                  className="rounded-xl border border-[#E4D9E6] bg-white px-4 py-2 text-[#5F3055]"
+                >
+                  Load more businesses
+                </button>
               )}
             </div>
           )}

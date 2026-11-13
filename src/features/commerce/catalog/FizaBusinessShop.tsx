@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { commerceApiPaths } from '../api/paths';
 import { catalogPriceLabel } from '../pricing/catalogPrice';
@@ -64,12 +64,19 @@ export default function FizaBusinessShop({
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState<SortOrder>('featured');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [pagination, setPagination] = useState<PageCounts>({ page: 1, totalPages: 1, totalItems: 0 });
+  const [pagination, setPagination] = useState<PageCounts>({
+    page: 1,
+    totalPages: 1,
+    totalItems: 0,
+  });
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const activeQueryRef = useRef('');
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const pagingInFlightRef = useRef(false);
+  const [pagingArmed, setPagingArmed] = useState(false);
 
   useEffect(() => {
     setSearch('');
@@ -86,8 +93,12 @@ export default function FizaBusinessShop({
   }, [search]);
 
   useEffect(() => {
-    const key = `${username}:${currency || ''}:${debouncedSearch}:${previewEnabled}:${enabled}:${reload}`;
+    const key = `${username}:${
+      currency || ''
+    }:${debouncedSearch}:${previewEnabled}:${enabled}:${reload}`;
     activeQueryRef.current = key;
+    pagingInFlightRef.current = false;
+    setPagingArmed(false);
     setItems([]);
     setPagination({ page: 1, totalPages: 1, totalItems: 0 });
     setError('');
@@ -108,16 +119,20 @@ export default function FizaBusinessShop({
     }
 
     setLoading(true);
-    const path = commerceApiPaths.customerCatalog(username, 1, 24, 'COLLECTIVE') +
+    const path =
+      commerceApiPaths.customerCatalog(username, 1, 24, 'COLLECTIVE') +
       (debouncedSearch ? `&query=${encodeURIComponent(debouncedSearch)}` : '');
 
     getPublicCommerce(path)
       .then((response) => {
         if (activeQueryRef.current !== key) return;
         const data: any = response.data || {};
-        setItems(normalizeCommerceCatalogResponse(data).map(item => ({
-          ...item, currency: currency || item?.currency || null,
-        })));
+        setItems(
+          normalizeCommerceCatalogResponse(data).map((item) => ({
+            ...item,
+            currency: currency || item?.currency || null,
+          }))
+        );
         setPagination(readCounts(data, 1));
       })
       .catch((reason: any) => {
@@ -150,8 +165,16 @@ export default function FizaBusinessShop({
       if (type !== 'all' && item.type !== type) return false;
       if (category !== 'all' && String(item.category || '') !== category) return false;
       // Let server search results through even if matched by fields not on cards.
-      if (filterLocally && localQuery && ![item.name, item.display_name, item.category]
-        .some((field) => String(field || '').toLowerCase().includes(localQuery))) return false;
+      if (
+        filterLocally &&
+        localQuery &&
+        ![item.name, item.display_name, item.category].some((field) =>
+          String(field || '')
+            .toLowerCase()
+            .includes(localQuery)
+        )
+      )
+        return false;
       return true;
     });
 
@@ -162,30 +185,44 @@ export default function FizaBusinessShop({
         const value = Number(item.price || item.min_value || item.minValue || 0);
         return value > 0 ? value : Number.POSITIVE_INFINITY;
       };
-      filtered = [...filtered].sort((a, b) => sort === 'price-low'
-        ? price(a) - price(b)
-        : (Number.isFinite(price(b)) ? price(b) : -1) -
-          (Number.isFinite(price(a)) ? price(a) : -1));
+      filtered = [...filtered].sort((a, b) =>
+        sort === 'price-low'
+          ? price(a) - price(b)
+          : (Number.isFinite(price(b)) ? price(b) : -1) -
+            (Number.isFinite(price(a)) ? price(a) : -1)
+      );
     }
     return filtered;
   }, [items, type, category, sort, search, previewEnabled, debouncedSearch]);
 
-  async function loadMore() {
-    if (loading || loadingMore || previewEnabled || !enabled ||
-      pagination.page >= pagination.totalPages) return;
+  const loadMore = useCallback(async () => {
+    // docs/fiza-explore-shop-pagination-v1.md: guard duplicate observer callbacks
+    // and stale page responses after query or business changes.
+    if (
+      loading ||
+      loadingMore ||
+      pagingInFlightRef.current ||
+      previewEnabled ||
+      !enabled ||
+      pagination.page >= pagination.totalPages
+    )
+      return;
+    pagingInFlightRef.current = true;
 
     const key = activeQueryRef.current;
     const nextPage = pagination.page + 1;
     setLoadingMore(true);
     setError('');
     try {
-      const path = commerceApiPaths.customerCatalog(username, nextPage, 24, 'COLLECTIVE') +
+      const path =
+        commerceApiPaths.customerCatalog(username, nextPage, 24, 'COLLECTIVE') +
         (debouncedSearch ? `&query=${encodeURIComponent(debouncedSearch)}` : '');
       const response = await getPublicCommerce(path);
       if (activeQueryRef.current !== key) return;
       const data: any = response.data || {};
-      const moreItems = normalizeCommerceCatalogResponse(data).map(item => ({
-        ...item, currency: currency || item?.currency || null,
+      const moreItems = normalizeCommerceCatalogResponse(data).map((item) => ({
+        ...item,
+        currency: currency || item?.currency || null,
       }));
       setItems((current) => {
         const unique = new Map<string, Item>();
@@ -198,14 +235,53 @@ export default function FizaBusinessShop({
         setError(reason?.message || 'Unable to load more items');
       }
     } finally {
+      pagingInFlightRef.current = false;
       if (activeQueryRef.current === key) setLoadingMore(false);
     }
-  }
+  }, [
+    loading,
+    loadingMore,
+    previewEnabled,
+    enabled,
+    pagination.page,
+    pagination.totalPages,
+    username,
+    debouncedSearch,
+    currency,
+  ]);
 
   const canLoadMore = !previewEnabled && pagination.page < pagination.totalPages;
+  useEffect(() => {
+    if (
+      !enabled ||
+      !canLoadMore ||
+      !pagingArmed ||
+      loading ||
+      loadingMore ||
+      error ||
+      !items.length ||
+      !('IntersectionObserver' in window)
+    )
+      return;
+    const target = loadMoreSentinelRef.current;
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) void loadMore();
+      },
+      { root: null, rootMargin: '160px 0px' }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [enabled, canLoadMore, pagingArmed, loading, loadingMore, error, items.length, loadMore]);
 
   return (
-    <section className="mb-6" aria-label="Shop this business">
+    <section
+      className="mb-6"
+      aria-label="Shop this business"
+      onWheel={() => setPagingArmed(true)}
+      onTouchMove={() => setPagingArmed(true)}
+    >
       <div className="mb-4 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#8B7F8E]">
@@ -223,7 +299,9 @@ export default function FizaBusinessShop({
 
       <div className="mb-3 flex gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-[#E4DEE8] bg-white px-3 py-2.5">
-          <span className="text-[#978E9D]" aria-hidden="true">⌕</span>
+          <span className="text-[#978E9D]" aria-hidden="true">
+            ⌕
+          </span>
           <input
             type="search"
             value={search}
@@ -244,15 +322,20 @@ export default function FizaBusinessShop({
       </div>
 
       <div className="mb-3 flex gap-2 overflow-x-auto pb-1" data-horizontal-swipe-lock="true">
-        {([
-          ['all', 'All'],
-          ['product', 'Products'],
-          ['service', 'Services'],
-        ] as const).map(([value, label]) => (
+        {(
+          [
+            ['all', 'All'],
+            ['product', 'Products'],
+            ['service', 'Services'],
+          ] as const
+        ).map(([value, label]) => (
           <button
             key={value}
             type="button"
-            onClick={() => { setType(value); setCategory('all'); }}
+            onClick={() => {
+              setType(value);
+              setCategory('all');
+            }}
             aria-pressed={type === value}
             className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold ${
               type === value
@@ -275,7 +358,11 @@ export default function FizaBusinessShop({
               className="mt-2 w-full rounded-xl border border-[#E4DEE8] bg-white px-3 py-2.5 text-sm"
             >
               <option value="all">All categories</option>
-              {categories.map((value) => <option key={value} value={value}>{value}</option>)}
+              {categories.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
             </select>
           </label>
           <label className="block text-xs font-bold text-[#514853]">
@@ -293,7 +380,11 @@ export default function FizaBusinessShop({
           </label>
           <button
             type="button"
-            onClick={() => { setCategory('all'); setSort('featured'); setSearch(''); }}
+            onClick={() => {
+              setCategory('all');
+              setSort('featured');
+              setSearch('');
+            }}
             className="text-xs font-bold text-[#5F3055] underline underline-offset-2"
           >
             Clear filters
@@ -314,11 +405,19 @@ export default function FizaBusinessShop({
       )}
 
       {error && (
-        <div role="alert" className="mb-3 rounded-2xl border border-[#F1DCDC] bg-[#FFF8F8] p-3 text-sm text-[#8E4343]">
+        <div
+          role="alert"
+          className="mb-3 rounded-2xl border border-[#F1DCDC] bg-[#FFF8F8] p-3 text-sm text-[#8E4343]"
+        >
           {error}
           {items.length === 0 && (
-            <button type="button" onClick={() => setReload((count) => count + 1)}
-              className="ml-2 font-bold underline">Retry</button>
+            <button
+              type="button"
+              onClick={() => setReload((count) => count + 1)}
+              className="ml-2 font-bold underline"
+            >
+              Retry
+            </button>
           )}
         </div>
       )}
@@ -332,9 +431,12 @@ export default function FizaBusinessShop({
       {displayed.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {displayed.map((item) => {
-            const subtitle = item.type === 'service'
-              ? `${Number(item.pieces || 1)} piece${Number(item.pieces || 1) === 1 ? '' : 's'} · Made to order`
-              : String(item.category || 'Ready-made');
+            const subtitle =
+              item.type === 'service'
+                ? `${Number(item.pieces || 1)} piece${
+                    Number(item.pieces || 1) === 1 ? '' : 's'
+                  } · Made to order`
+                : String(item.category || 'Ready-made');
             return (
               <button
                 type="button"
@@ -355,7 +457,9 @@ export default function FizaBusinessShop({
                   <h4 className="line-clamp-2 min-h-[2.4em] text-sm font-extrabold leading-snug text-[#251C2C]">
                     {displayName(item)}
                   </h4>
-                  <p className="text-xs font-extrabold text-[#5F3055]">{priceLabel(item, currency)}</p>
+                  <p className="text-xs font-extrabold text-[#5F3055]">
+                    {priceLabel(item, currency)}
+                  </p>
                   <p className="truncate text-[11px] text-[#756B78]">{subtitle}</p>
                   {catalogItemDescription(item) && (
                     <p className="line-clamp-2 text-xs leading-5 text-[#756B78]">
@@ -378,14 +482,23 @@ export default function FizaBusinessShop({
             Loaded {items.length} of {pagination.totalItems || items.length} listings
           </p>
           {canLoadMore && (
-            <button
-              type="button"
-              disabled={loadingMore}
-              onClick={loadMore}
-              className="w-full rounded-xl border border-[#DCD3E0] bg-white px-4 py-3 text-sm font-extrabold text-[#5F3055] disabled:opacity-60"
+            <div
+              ref={loadMoreSentinelRef}
+              className="w-full text-center"
+              aria-label="Load more Shop items"
             >
-              {loadingMore ? 'Loading more…' : 'Load more items'}
-            </button>
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => {
+                  setPagingArmed(true);
+                  void loadMore();
+                }}
+                className="w-full rounded-xl border border-[#DCD3E0] bg-white px-4 py-3 text-sm font-extrabold text-[#5F3055] disabled:opacity-60"
+              >
+                {loadingMore ? 'Loading more…' : 'More items load as you scroll'}
+              </button>
+            </div>
           )}
           {canLoadMore && (category !== 'all' || sort !== 'featured') && (
             <p className="text-center text-[11px] text-[#8B7F8E]">

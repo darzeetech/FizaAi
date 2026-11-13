@@ -2668,24 +2668,8 @@ export default function FizaAI() {
         setPortfoliosTotalPages(totalPages);
         setPortfoliosLastPage(lastPage);
 
-        // Keep exactly one marketplace page warmed ahead. This makes the
-        // IntersectionObserver pagination feel immediate without eagerly
-        // downloading the entire directory.
-        if (!finalQuery && !lastPage && currentPage + 1 < totalPages) {
-          const nextPage = currentPage + 1;
-          const nextUrl =
-            `portfolio/fetch-all?pageNo=${nextPage}&pageSize=${FIZA_PAGE_SIZE.businesses}`;
-
-          scheduleIdleTask(() => {
-            void requestWithCache(
-              `portfolio:list:${nextUrl}`,
-              () => api.getRequest(nextUrl),
-              { ttlMs: FIZA_CACHE_TTL.businessLists }
-            ).catch(() => {
-              // Prefetch is opportunistic; normal pagination will retry if needed.
-            });
-          });
-        }
+        // docs/fiza-explore-shop-pagination-v1.md: no eager next-page fetch.
+        // The Explore sentinel loads one page only after meaningful user scroll.
       } else if (!append) {
         setPortfolios([]);
         setSelectedPortfolio(null);

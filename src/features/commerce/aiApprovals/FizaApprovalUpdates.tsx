@@ -195,7 +195,7 @@ export default function FizaApprovalUpdates({
 
   return (
     <>
-      <div className="relative">
+      <div className="relative flex h-10 items-center justify-center self-center" style={{ top: 0, transform: 'none' }}>
         <button
           type="button"
           aria-label="Fiza AI notifications"

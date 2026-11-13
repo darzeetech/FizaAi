@@ -10,8 +10,10 @@ export default function FizaHeaderCartButton({ compact = false }: { compact?: bo
       type="button"
       onClick={openCart}
       aria-label={`Open Fiza cart with ${itemCount} items`}
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-xl border border-[#E9DDEA] bg-white text-xs font-bold text-[#5F3055] hover:bg-[#F8F2F9] ${
-        compact ? 'h-9 w-9 p-1' : 'min-h-10 gap-1.5 px-2.5 py-2'
+      className={`inline-flex shrink-0 items-center justify-center self-center rounded-xl border border-[#E9DDEA] bg-white text-xs font-bold text-[#5F3055] hover:bg-[#F8F2F9] ${
+        compact
+          ? 'relative h-9 w-9 p-1'
+          : 'static h-10 min-h-10 gap-1.5 px-2.5 py-2 align-middle'
       }`}
     >
       <FaShoppingBag aria-hidden="true" />

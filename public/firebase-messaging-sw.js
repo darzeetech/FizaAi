@@ -56,7 +56,7 @@ messaging.onBackgroundMessage((payload) => {
   return self.registration.showNotification('Fiza AI QA', {
     body: 'This is a test notification.',
     icon: '/fiza_192.png',
-    badge: '/fiza_192.png',
+    badge: '/fiza-notification-badge.png',
     data: { url: 'https://qa.fizaai.com/' },
   }).then(() => console.info('FIZA_QA_PUSH_BACKGROUND_DISPLAYED'))
     .catch(() => console.warn('FIZA_QA_PUSH_BACKGROUND_DISPLAY_FAILED'));

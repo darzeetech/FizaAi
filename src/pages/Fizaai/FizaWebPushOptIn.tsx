@@ -194,14 +194,16 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
               return worker.showNotification('Fiza AI QA', {
                 body: 'This is a test notification.',
                 icon: '/fiza_192.png',
-                badge: '/fiza_192.png',
+                badge: '/fiza-notification-badge.png',
                 data: { url: QA_URL },
               });
             })
             .then(() => {
               console.info('FIZA_QA_PUSH_FOREGROUND_DISPLAYED');
               if (!cancelled) {
-                setMessage('QA test received in this open tab. Native notification displayed.');
+                setMessage(
+                  'QA push reached this tab. The browser accepted the native display request; check your notification shade.'
+                );
               }
             })
             .catch(() => {
@@ -321,7 +323,7 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
     }
   };
 
-  const sendTest = async () => {
+  const sendTest = async (allMyDevices = false) => {
     if (!signedIn || !subscribed || busy) {
       return;
     }
@@ -329,14 +331,26 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
     setBusy(true);
     setMessage('');
     try {
-      // docs/fiza-web-fcm-qa-mobile-v1.md: server verifies this authenticated device.
+      // docs/fiza-cross-device-qa-v1.md: backend verifies the same customer's installations.
       const response = await api.postRequest('customer/web-push/test', {
         installationId: installationId(),
+        allMyDevices,
       });
+
+      if (!response.status) {
+        setMessage('Test could not be sent. Check registration or the one-minute test limit.');
+        return;
+      }
+
+      const accepted = Number(response.data?.accepted) || 0;
+      const rejected = Number(response.data?.failed) || 0;
+
       setMessage(
-        response.status
-          ? 'Firebase accepted the test. Device delivery is not yet confirmed.'
-          : 'Test could not be sent. Verify this device is still registered.'
+        allMyDevices
+          ? `Firebase accepted tests for ${accepted} of ${
+              accepted + rejected
+            } of your active Fiza AI installations. Check each device for a banner.`
+          : 'Firebase accepted the test for this device. Delivery is not yet confirmed.'
       );
     } catch {
       setMessage('Test could not be sent. Try again after checking this device.');
@@ -364,14 +378,24 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
         {busy ? 'Updating…' : subscribed ? 'Disable notifications' : 'Enable notifications'}
       </button>
       {TEST_ENABLED && subscribed && window.location.hostname === 'qa.fizaai.com' && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void sendTest()}
-          className="mt-2 w-full rounded-lg border border-[#D8C7D5] bg-white px-3 py-2 text-sm font-medium text-[#4F2945] disabled:opacity-50"
-        >
-          Send test notification
-        </button>
+        <div className="mt-2 flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void sendTest()}
+            className="w-full rounded-lg border border-[#D8C7D5] bg-white px-3 py-2 text-sm font-medium text-[#4F2945] disabled:opacity-50"
+          >
+            Test this device
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void sendTest(true)}
+            className="w-full rounded-lg border border-[#D8C7D5] bg-white px-3 py-2 text-sm font-medium text-[#4F2945] disabled:opacity-50"
+          >
+            Test all my devices
+          </button>
+        </div>
       )}
       {message && (
         <p role="status" className="mt-2 text-xs text-gray-700">

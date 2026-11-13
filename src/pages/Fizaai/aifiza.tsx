@@ -2921,7 +2921,7 @@ export default function FizaAI() {
               onOpenHistory={handleShowStudio}
               onNewDesign={handleStartNewDesign}
             />
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex h-12 shrink-0 self-center items-center justify-end gap-2">
               <FizaApprovalUpdates business={approvalBusiness} />
               <FizaHeaderCartButton />
               <FizaCoinHeaderPromo balance={coinBalance}

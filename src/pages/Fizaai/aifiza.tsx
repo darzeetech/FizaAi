@@ -605,6 +605,40 @@ export default function FizaAI() {
   const [searchhTerm, setSearchhTerm] = useState('');
   const [isWhatsAppSharing, setIsWhatsAppSharing] = useState(false);
   const [mobileNavVisible, setMobileNavVisible] = useState(true);
+  // docs/fiza-qa-header-push-delivery-v2.md: feed scrolling collapses mobile header.
+  const [mobileHeaderHidden, setMobileHeaderHidden] = useState(false);
+
+  useEffect(() => {
+    const trackFeedScroll = (event: Event) => {
+      if (window.innerWidth >= 768) {
+        return;
+      }
+
+      const scroller = event.target === document
+        ? document.scrollingElement
+        : event.target;
+
+      if (
+        !(scroller instanceof HTMLElement) ||
+        scroller.closest('[role="dialog"], [data-fiza-push-controls]')
+      ) {
+        return;
+      }
+
+      if (scroller.scrollTop > 80) {
+        setMobileHeaderHidden(true);
+      } else if (scroller.scrollTop < 10) {
+        setMobileHeaderHidden(false);
+      }
+    };
+
+    document.addEventListener('scroll', trackFeedScroll, true);
+    return () => document.removeEventListener('scroll', trackFeedScroll, true);
+  }, []);
+
+  useEffect(() => {
+    setMobileHeaderHidden(false);
+  }, [selectedTab, selectlookbook]);
   const [approvalBusiness, setApprovalBusiness] = useState<{
     username: string;
     name: string;
@@ -2820,65 +2854,62 @@ export default function FizaAI() {
           </div>
         )}
 
-        {/* v32-inspired consumer shell: compact mobile brand header, existing desktop controls retained. */}
+        {/* docs/fiza-qa-header-push-delivery-v2.md: one-row mobile header.
+            It collapses when the independently-scrolling feed moves down. */}
         <header
           className={
-            (selectedTab === 'studio' && ((studioMode === 'business' && businessResultVisible) ||
-              (studioMode === 'free' && freeHistoryOpen))) ||
-            (selectedTab === 'lookbook' &&
-            (selectlookbook === 'Collective' || businessDetailOpen || !mobileNavVisible))
-              ? 'hidden md:block w-full md:px-6 px-4 py-3 border-b border-[#E6DEE9] bg-white md:bg-white/95 md:backdrop-blur-xl relative z-20'
-              : 'w-full md:px-6 px-4 py-3 border-b border-[#E6DEE9] bg-white md:bg-white/95 md:backdrop-blur-xl sticky top-0 z-50'
+            (selectedTab === 'studio' &&
+              ((studioMode === 'business' && businessResultVisible) ||
+                (studioMode === 'free' && freeHistoryOpen))) ||
+            (selectedTab === 'lookbook' && businessDetailOpen)
+              ? 'hidden md:block w-full border-b border-[#E6DEE9] bg-white px-3 py-2 relative z-20 md:px-6 md:py-3'
+              : `relative z-50 w-full border-b border-[#E6DEE9] bg-white px-3 transition-[max-height,opacity,padding] duration-200 md:sticky md:top-0 md:max-h-none md:overflow-visible md:bg-white/95 md:px-6 md:py-3 md:opacity-100 md:backdrop-blur-xl ${
+                  mobileHeaderHidden
+                    ? 'max-h-0 overflow-hidden border-b-0 py-0 opacity-0 pointer-events-none'
+                    : 'max-h-[84px] py-2 opacity-100'
+                }`
           }
         >
-          <div className="md:hidden flex flex-wrap items-center justify-between gap-y-2 w-full min-h-[44px]">
-            <div className="flex items-center gap-2 min-w-0">
-              {selectedTab === 'studio' && (
-                <button
-                  type="button"
-                  onClick={handleShowStudio}
-                  className="w-9 h-9 rounded-xl border border-[#ECE9F8] bg-white grid place-items-center flex-shrink-0"
-                  aria-label="Open version history"
-                >
-                  <img src={sidebar} alt="" className="h-5 w-5 object-contain" />
-                </button>
-              )}
+          <div className="flex min-h-[44px] w-full min-w-0 items-center gap-1.5 md:hidden">
+            {selectedTab === 'studio' && (
               <button
                 type="button"
-                onClick={() => {
-                  setShowProfile(false);
-                  setBusinessOpenState(false);
-                  clearBusinessReturnSection();
-                  handleTabChange('studio');
-                }}
-                className="flex items-center gap-2 text-left min-w-0"
+                onClick={handleShowStudio}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ECE9F8] bg-white"
+                aria-label="Open version history"
               >
-                {selectedTab === 'studio' && (
-                  <span className="w-9 h-9 rounded-2xl bg-[#5F3055] text-white grid place-items-center text-lg font-bold flex-shrink-0">
-                    ✦
-                  </span>
-                )}
-                <span className="min-w-0">
-                  <span className="block text-[17px] leading-5 font-extrabold text-[#18111C] truncate">
-                    {selectedTab === 'studio' ? 'Fiza AI' : selectlookbook}
-                  </span>
-                  {selectedTab === 'studio' && (
-                    <span className="block text-[10px] leading-3 font-semibold text-[#8A808D]">
-                      by Darzee
-                    </span>
-                  )}
-                </span>
+                <img src={sidebar} alt="" className="h-5 w-5 object-contain" />
               </button>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setShowProfile(false);
+                setBusinessOpenState(false);
+                clearBusinessReturnSection();
+                handleTabChange('studio');
+              }}
+              className="min-w-0 flex-1 truncate text-left"
+            >
+              <span className="block truncate text-[clamp(12px,3.8vw,16px)] font-extrabold leading-5 text-[#18111C]">
+                {selectedTab === 'studio'
+                  ? 'Fiza AI'
+                  : selectlookbook === 'Explore Designers'
+                    ? 'Explore'
+                    : selectlookbook}
+              </span>
+            </button>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
               <FizaApprovalUpdates business={approvalBusiness} />
               <FizaHeaderCartButton compact />
-            </div>
-            <div className="flex w-full justify-end">
-              <FizaCoinHeaderPromo compact balance={coinBalance}
-                coinImage={coins} opportunities={rewardOpportunities}
+              <FizaCoinHeaderPromo
+                minimal
+                balance={coinBalance}
+                coinImage={coins}
+                opportunities={rewardOpportunities}
                 onTopUp={() => setShowPopup(true)}
-                onReviewOrder={openReviewOpportunity} />
+                onReviewOrder={openReviewOpportunity}
+              />
             </div>
           </div>
 
@@ -2915,7 +2946,7 @@ export default function FizaAI() {
             role="dialog"
             aria-modal="true"
             aria-label="Fiza profile"
-            className="fixed inset-0 z-[110] overflow-y-auto bg-white md:flex md:items-start md:justify-center md:bg-black/40 md:px-5 md:pb-6 md:pt-12"
+            className="fixed inset-x-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-[110] overflow-y-auto bg-white md:inset-0 md:flex md:items-start md:justify-center md:bg-black/40 md:px-5 md:pb-6 md:pt-12"
           >
             <div className="relative min-h-full bg-white md:min-h-0 md:max-h-[calc(100dvh-6rem)] md:w-full md:max-w-[620px] md:overflow-y-auto md:rounded-[26px] md:shadow-2xl">
               <Suspense fallback={<DeferredSectionFallback label="Loading profile…" />}>
@@ -5004,27 +5035,6 @@ export default function FizaAI() {
                         }}
                         savedScrollTop={fizaScrollStateRef.current.collective}
                         onScrollTopChange={rememberCollectiveScroll}
-                        mobileHeader={
-                          <div className="flex min-h-[68px] items-center justify-between border-b border-[#E6DEE9] bg-white px-4 py-3">
-                            <span className="text-[17px] font-extrabold text-[#18111C]">
-                              Collective
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <FizaHeaderCartButton />
-                            <button
-                              type="button"
-                              onClick={() => setShowPopup(true)}
-                              className="flex items-center gap-1.5 rounded-full border border-[#F3E69C] bg-[#FFF6CE] px-3 py-2 active:scale-[0.97] transition"
-                              aria-label="Buy Fiza coins"
-                            >
-                              <img src={coins} alt="" className="h-4 w-4 object-contain" />
-                              <span className="text-xs font-extrabold text-[#7D6700]">
-                                {coinBalance}
-                              </span>
-                            </button>
-                            </div>
-                          </div>
-                        }
                         pageInfo={{
                           currentPage: collectivePage,
                           totalPages: collectiveTotalPages,

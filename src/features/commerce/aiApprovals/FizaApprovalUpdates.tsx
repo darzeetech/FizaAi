@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FaBell } from 'react-icons/fa';
+import { createPortal } from 'react-dom';
 
 import MarketplaceNotificationPanel from '../../notifications/MarketplaceNotificationPanel';
 import { useMarketplaceInbox } from '../../notifications/MarketplaceInboxContext';
@@ -34,6 +35,38 @@ export default function FizaApprovalUpdates({
   );
   const [requestId, setRequestId] = useState<number | undefined>();
   const [owner, setOwner] = useState(readFizaCheckoutOwner);
+  const [desktop, setDesktop] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 768
+  );
+
+  useEffect(() => {
+    const handleResize = () => setDesktop(window.innerWidth >= 768);
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (!expanded || desktop) {
+      return;
+    }
+
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExpanded(false);
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [expanded, desktop]);
   const { unreadCount, unlockAudio } = useMarketplaceInbox();
 
   useEffect(() => {
@@ -111,6 +144,55 @@ export default function FizaApprovalUpdates({
     return true;
   };
 
+  const panelContent = (
+    <>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#F0E8F0] px-4 py-3">
+        <h3 className="text-base font-extrabold text-[#33253A]">Notifications</h3>
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          aria-label="Close notifications"
+          className="rounded-lg px-2 py-1 text-sm text-[#766A79]"
+        >
+          ✕
+        </button>
+      </div>
+      {isMarketplaceNotificationsPreviewEnabled() && owner && (
+        <div role="tablist" aria-label="Notification categories" className="mx-3 mt-3 flex shrink-0 rounded-lg bg-[#F5EFF6] p-1">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'notifications'}
+            onClick={() => setTab('notifications')}
+            className={`flex-1 rounded-md px-2 py-2 text-xs font-semibold ${
+              tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
+            }`}
+          >
+            All notifications
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'history'}
+            onClick={() => setTab('history')}
+            className={`flex-1 rounded-md px-2 py-2 text-xs font-semibold ${
+              tab === 'history' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
+            }`}
+          >
+            Design history
+          </button>
+        </div>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+        {tab === 'history' && isMarketplaceNotificationsPreviewEnabled() && owner ? (
+          <FizaGlobalDesignHistory owner={owner} onOpen={openHistory} />
+        ) : (
+          <MarketplaceNotificationPanel onOpen={openNotification} />
+        )}
+      </div>
+    </>
+  );
+
   return (
     <>
       <div className="relative">
@@ -131,61 +213,35 @@ export default function FizaApprovalUpdates({
             </span>
           )}
         </button>
-        {expanded && (
+        {expanded && desktop && (
           <div
             role="dialog"
             aria-label="Fiza AI notifications"
-            className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+5.5rem)] z-[200] max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-2xl border border-[#E9DDEA] bg-white p-3 text-left shadow-xl md:absolute md:left-auto md:right-0 md:top-11 md:w-[340px] md:max-h-[min(70vh,620px)]"
+            className="absolute right-0 top-11 z-[200] flex max-h-[min(70vh,620px)] w-[340px] flex-col overflow-hidden rounded-2xl border border-[#E9DDEA] bg-white text-left shadow-xl"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-[#33253A]">Notifications</h3>
-              <button
-                type="button"
-                onClick={() => setExpanded(false)}
-                aria-label="Close notifications"
-                className="rounded-lg px-2 py-1 text-sm text-[#766A79]"
-              >
-                ✕
-              </button>
-            </div>
-            {isMarketplaceNotificationsPreviewEnabled() && owner && (
-              <div
-                role="tablist"
-                aria-label="Notification categories"
-                className="mt-3 flex rounded-lg bg-[#F5EFF6] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'notifications'}
-                  onClick={() => setTab('notifications')}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
-                    tab === 'notifications' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
-                  }`}
-                >
-                  All notifications
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'history'}
-                  onClick={() => setTab('history')}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold ${
-                    tab === 'history' ? 'bg-white text-[#5F3055] shadow-sm' : 'text-[#817486]'
-                  }`}
-                >
-                  Design history
-                </button>
-              </div>
-            )}
-            {tab === 'history' && isMarketplaceNotificationsPreviewEnabled() && owner ? (
-              <FizaGlobalDesignHistory owner={owner} onOpen={openHistory} />
-            ) : (
-              <MarketplaceNotificationPanel onOpen={openNotification} />
-            )}
+            {panelContent}
           </div>
         )}
       </div>
+      {expanded && !desktop && createPortal(
+        <div className="fixed inset-0 z-[800]" data-fiza-notification-drawer>
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            aria-label="Close notification drawer"
+            className="absolute inset-0 h-full w-full bg-black/40"
+          />
+          <section
+            role="dialog"
+            aria-label="Fiza AI notifications"
+            aria-modal="true"
+            className="absolute inset-y-0 right-0 flex w-[min(420px,100vw)] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
+          >
+            {panelContent}
+          </section>
+        </div>,
+        document.body
+      )}
       {detailOpen && owner && detailBusiness && (
         <FizaAiApprovalPanel
           username={detailBusiness.username}

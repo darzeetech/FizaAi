@@ -10,6 +10,7 @@ type Props = {
   onTopUp: () => void;
   onReviewOrder: (orderId: number) => void;
   compact?: boolean;
+  minimal?: boolean;
 };
 
 /**
@@ -17,7 +18,7 @@ type Props = {
  * from this control: all Coins are earned by uploading qualifying item media.
  */
 export default function FizaCoinHeaderPromo({
-  balance, coinImage, opportunities, onTopUp, onReviewOrder, compact = false,
+  balance, coinImage, opportunities, onTopUp, onReviewOrder, compact = false, minimal = false,
 }: Props) {
   const [showEarn, setShowEarn] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
@@ -40,26 +41,42 @@ export default function FizaCoinHeaderPromo({
 
   return (
     <>
-      <div className={
-        compact
-          ? 'flex shrink-0 items-center gap-1 rounded-full border border-[#ECE9F8] bg-[#FBFAFE] py-1 pl-2 pr-1'
-          : 'flex shrink-0 items-center gap-2 rounded-full border border-[#ECE9F8] bg-[#FBFAFE] py-1.5 pl-3 pr-1'
-      }>
-        <img src={coinImage} alt="" className={compact ? 'h-4 w-4 object-contain' : 'h-5 w-5 object-contain'} />
-        <span className={compact ? 'text-xs font-bold text-[#3E3141]' : 'text-sm font-bold text-[#3E3141]'}>
-          {balance}
-        </span>
-        <button type="button"
-          key={earn ? 'earn' : 'topup'}
-          onClick={earn ? () => setShowOptions(true) : onTopUp}
-          aria-label={earn ? `Review items to earn up to ${total} Fiza Coins` : 'Top up Fiza Coins'}
-          className={
-            (compact ? 'max-w-[140px] px-2 py-2 text-[10px]' : 'max-w-[210px] px-3 py-2 text-xs') +
-            ' animate-[fadeIn_250ms_ease-in] rounded-full bg-[#5F3055] font-bold text-white hover:opacity-90'
-          }>
-          {earn ? `Earn up to ${total}` : 'Top Up'}
-        </button>
-      </div>
+      {minimal ? (
+        <div className="flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#ECE9F8] bg-[#FBFAFE] pl-1.5 pr-1">
+          <img src={coinImage} alt="" className="h-4 w-4 object-contain" />
+          <span className="text-xs font-bold tabular-nums text-[#3E3141]">{balance}</span>
+          <button
+            type="button"
+            onClick={earn ? () => setShowOptions(true) : onTopUp}
+            aria-label={earn ? `Review items to earn up to ${total} Fiza Coins` : 'Top up Fiza Coins'}
+            className="grid h-6 w-6 place-items-center rounded-full bg-[#5F3055] text-sm font-bold text-white"
+          >
+            +
+          </button>
+        </div>
+      ) : (
+        <div className={
+          compact
+            ? 'flex shrink-0 items-center gap-1 rounded-full border border-[#ECE9F8] bg-[#FBFAFE] py-1 pl-2 pr-1'
+            : 'flex shrink-0 items-center gap-2 rounded-full border border-[#ECE9F8] bg-[#FBFAFE] py-1.5 pl-3 pr-1'
+        }>
+          <img src={coinImage} alt="" className={compact ? 'h-4 w-4 object-contain' : 'h-5 w-5 object-contain'} />
+          <span className={compact ? 'text-xs font-bold text-[#3E3141]' : 'text-sm font-bold text-[#3E3141]'}>
+            {balance}
+          </span>
+          <button type="button"
+            key={earn ? 'earn' : 'topup'}
+            onClick={earn ? () => setShowOptions(true) : onTopUp}
+            aria-label={earn ? `Review items to earn up to ${total} Fiza Coins` : 'Top up Fiza Coins'}
+            className={
+              (compact ? 'max-w-[140px] px-2 py-2 text-[10px]' : 'max-w-[210px] px-3 py-2 text-xs') +
+              ' animate-[fadeIn_250ms_ease-in] rounded-full bg-[#5F3055] font-bold text-white hover:opacity-90'
+            }>
+            {earn ? `Earn up to ${total}` : 'Top Up'}
+          </button>
+        </div>
+  
+      )}
 
       {showOptions && available && opportunities && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[500] flex items-center justify-center bg-black/50 p-4"

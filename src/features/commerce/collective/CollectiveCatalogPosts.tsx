@@ -124,6 +124,11 @@ export default function CollectiveCatalogPosts({
   const [publishedPage, setPublishedPage] = useState(0);
   const [publishedMore, setPublishedMore] = useState(false);
   const [publishedLoading, setPublishedLoading] = useState(false);
+  // docs/fiza-collective-shop-search-v1.md: search all published Shop records,
+  // not only cards currently loaded in the browser.
+  const [shopSearchInput, setShopSearchInput] = useState('');
+  const [shopSearch, setShopSearch] = useState('');
+  const publishedRequestRef = useRef(0);
   const publishedPagingRef = useRef(false);
   const publishedSentinelRef = useRef<HTMLDivElement | null>(null);
   const lastShopAutoRef = useRef<{page: number; visibleCount: number} | null>(null);
@@ -142,18 +147,25 @@ export default function CollectiveCatalogPosts({
   const [feedback, setFeedback] = useState('');
   const [engagement, setEngagement] = useState<Record<number, {liked: boolean; saved: boolean; likes: number; saves: number}>>({});
 
+  useEffect(() => {
+    const handle = window.setTimeout(() => setShopSearch(shopSearchInput.trim()), 250);
+    return () => window.clearTimeout(handle);
+  }, [shopSearchInput]);
+
   const loadPublished = useCallback(async (nextPage: number, append: boolean) => {
     const base = apiBase();
-    if (!base || publishedPagingRef.current) return;
+    if (!base || (append && publishedPagingRef.current)) return;
+    const requestId = ++publishedRequestRef.current;
     publishedPagingRef.current = true;
     setPublishedLoading(true);
     setError('');
     try {
       // Ranking comes from the backend BEFORE paging; do not sort only loaded rows.
       const res = await fetch(
-        `${base}/fiza/collective/catalog_feed?pageNo=${nextPage}&pageSize=${browseAll ? 24 : 2}&sortBy=${feedSort}`,
+        `${base}/fiza/collective/catalog_feed?pageNo=${nextPage}&pageSize=${browseAll ? 24 : 2}&sortBy=${feedSort}${browseAll && shopSearch ? `&query=${encodeURIComponent(shopSearch)}` : ''}`,
         { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } }
       );
+      if (requestId !== publishedRequestRef.current) return;
       if (res.status === 404) {
         // Catalog-post publication backend is a separate staging draft PR.
         // Missing route is expected; local preview still uses public catalog.
@@ -164,6 +176,7 @@ export default function CollectiveCatalogPosts({
       if (!res.ok) throw new Error(`Catalog feed unavailable: ${res.status}`);
       setPublishedUnavailable(false);
       const body = await res.json();
+      if (requestId !== publishedRequestRef.current) return;
       const content = body?.content || body?.data?.content || [];
       const items: PublishedCatalogPost[] = (Array.isArray(content) ? content : [])
         .filter((item: any) => Number(item?.catalogItemId) > 0 &&
@@ -197,17 +210,26 @@ export default function CollectiveCatalogPosts({
       setPublishedPage(nextPage);
       setPublishedMore(!Boolean(body?.isLastPage ?? body?.data?.isLastPage ?? true));
     } catch (error: any) {
-      // The endpoint is still on a draft backend branch. Do not fabricate
-      // published IDs or fake social counts while awaiting staging deploy.
-      if (browseAll) setError(error?.message || 'Could not load Collective Shop.');
+      if (browseAll && requestId === publishedRequestRef.current) {
+        setError(error?.message || 'Could not load Collective Shop.');
+      }
     } finally {
-      publishedPagingRef.current = false;
-      setPublishedLoading(false);
+      if (requestId === publishedRequestRef.current) {
+        publishedPagingRef.current = false;
+        setPublishedLoading(false);
+      }
     }
-  }, [browseAll, feedSort]);
+  }, [browseAll, feedSort, shopSearch]);
 
-  // All gets a small real catalog slice; Shop owns the full independently paged feed.
-  useEffect(() => { void loadPublished(0, false); }, [loadPublished]);
+  // Each sort/query starts at page zero. Old async responses cannot overwrite it.
+  useEffect(() => {
+    publishedPagingRef.current = false;
+    lastShopAutoRef.current = null;
+    setPublished([]);
+    setPublishedPage(0);
+    setPublishedMore(false);
+    void loadPublished(0, false);
+  }, [loadPublished]);
 
   const refreshPreview = useCallback(async (nextPage: number, append: boolean) => {
     if (!previewUsername) return;
@@ -215,7 +237,7 @@ export default function CollectiveCatalogPosts({
     setError('');
     try {
       const catalog = await getPublicCommerce(
-        commerceApiPaths.customerCatalog(previewUsername, nextPage, 24)
+        commerceApiPaths.customerCatalog(previewUsername, nextPage, 24, 'COLLECTIVE')
       );
       // Catalog can still be previewed if the public portfolio API is
       // temporarily unavailable. Never infer a merchant's customer-safe flag.
@@ -337,8 +359,8 @@ export default function CollectiveCatalogPosts({
       const profile = await getProfile(row.username);
       const response = await getPublicCommerce(
         row.type === 'product'
-          ? commerceApiPaths.customerProductDetails(row.username, row.itemId)
-          : commerceApiPaths.customerServiceDetails(row.username, row.itemId)
+          ? commerceApiPaths.customerProductDetails(row.username, row.itemId, 'COLLECTIVE')
+          : commerceApiPaths.customerServiceDetails(row.username, row.itemId, 'COLLECTIVE')
       );
       const raw = response.data;
       const normalized = normalizeCustomerCommerceDetail(
@@ -424,6 +446,18 @@ export default function CollectiveCatalogPosts({
           Real products and services from Darzee businesses. Options and measurements are optional.
           Prices and checkout availability come from the business.
         </p>
+        <label htmlFor="fiza-collective-shop-search"
+          className="mt-3 block text-xs font-bold text-[#554456]">
+          Search all published Shop items
+        </label>
+        <input
+          id="fiza-collective-shop-search"
+          type="search"
+          value={shopSearchInput}
+          onChange={event => setShopSearchInput(event.target.value)}
+          placeholder="Search products and services"
+          className="mt-1 w-full rounded-xl border border-[#E2DAE8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#86577C]"
+        />
         {browseAll && isLocalPreview && (
           <form className="mt-3 flex flex-wrap gap-2" onSubmit={event => {
             event.preventDefault();

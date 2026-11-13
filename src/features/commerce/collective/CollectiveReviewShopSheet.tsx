@@ -36,8 +36,8 @@ export default function CollectiveReviewShopSheet({
             review.businessUsername
           )}`),
           getPublicCommerce(type === 'product'
-            ? commerceApiPaths.customerProductDetails(review.businessUsername, id)
-            : commerceApiPaths.customerServiceDetails(review.businessUsername, id)),
+            ? commerceApiPaths.customerProductDetails(review.businessUsername, id, 'COLLECTIVE')
+            : commerceApiPaths.customerServiceDetails(review.businessUsername, id, 'COLLECTIVE')),
         ]);
         if (!profile?.status) throw new Error('Merchant profile is unavailable.');
         const business = profile.data || profile;

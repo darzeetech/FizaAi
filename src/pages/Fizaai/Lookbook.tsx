@@ -955,8 +955,8 @@ export default function Lookbook({
       const isService = commerceItem?.type === 'service';
       const res = await getPublicCommerce(
         isService
-          ? commerceApiPaths.customerServiceDetails(commerceBusiness.username, backendId)
-          : commerceApiPaths.customerProductDetails(commerceBusiness.username, backendId)
+          ? commerceApiPaths.customerServiceDetails(commerceBusiness.username, backendId, 'COLLECTIVE')
+          : commerceApiPaths.customerProductDetails(commerceBusiness.username, backendId, 'COLLECTIVE')
       );
 
       // getPublicCommerce throws on request failure and always returns data

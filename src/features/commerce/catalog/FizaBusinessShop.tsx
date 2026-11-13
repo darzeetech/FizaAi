@@ -108,7 +108,7 @@ export default function FizaBusinessShop({
     }
 
     setLoading(true);
-    const path = commerceApiPaths.customerCatalog(username, 1, 24) +
+    const path = commerceApiPaths.customerCatalog(username, 1, 24, 'COLLECTIVE') +
       (debouncedSearch ? `&query=${encodeURIComponent(debouncedSearch)}` : '');
 
     getPublicCommerce(path)
@@ -179,7 +179,7 @@ export default function FizaBusinessShop({
     setLoadingMore(true);
     setError('');
     try {
-      const path = commerceApiPaths.customerCatalog(username, nextPage, 24) +
+      const path = commerceApiPaths.customerCatalog(username, nextPage, 24, 'COLLECTIVE') +
         (debouncedSearch ? `&query=${encodeURIComponent(debouncedSearch)}` : '');
       const response = await getPublicCommerce(path);
       if (activeQueryRef.current !== key) return;

@@ -462,10 +462,10 @@ export default function FizaCommerceItemSheet({
       // but keep checkout disabled and show an explicit Retry action.
       const [measurementsResult, optionsResult] = await Promise.allSettled([
         getPublicCommerce(
-          commerceApiPaths.customerServiceMeasurements(merchant.username, pieceId)
+          commerceApiPaths.customerServiceMeasurements(merchant.username, pieceId, 'COLLECTIVE')
         ),
         getPublicCommerce(
-          commerceApiPaths.customerServiceStitchOptions(merchant.username, pieceId)
+          commerceApiPaths.customerServiceStitchOptions(merchant.username, pieceId, 'COLLECTIVE')
         ),
       ]);
 
@@ -1403,12 +1403,12 @@ export default function FizaCommerceItemSheet({
                 {String(process.env.REACT_APP_BASE_API_URL || '').trim() && (
                   <div className="mt-2 flex gap-3 font-bold underline">
                     <a
-                      href={`${String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '')}/${commerceApiPaths.customerServiceMeasurements(merchant.username, activePieceId)}`}
+                      href={`${String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '')}/${commerceApiPaths.customerServiceMeasurements(merchant.username, activePieceId, 'COLLECTIVE')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >Raw measurements</a>
                     <a
-                      href={`${String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '')}/${commerceApiPaths.customerServiceStitchOptions(merchant.username, activePieceId)}`}
+                      href={`${String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '')}/${commerceApiPaths.customerServiceStitchOptions(merchant.username, activePieceId, 'COLLECTIVE')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >Raw options</a>

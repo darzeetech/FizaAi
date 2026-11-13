@@ -108,7 +108,7 @@ export async function loadLocalSpotlightDemo(): Promise<LocalSpotlightDemoReview
   const entries: Array<Record<string, any>> = [];
   for (let page = 1; page <= 3; page++) {
     const response = await getPublicCommerce(
-      commerceApiPaths.customerCatalog(LOCAL_SPOTLIGHT_DEMO_USERNAME, page, 24)
+      commerceApiPaths.customerCatalog(LOCAL_SPOTLIGHT_DEMO_USERNAME, page, 24, 'COLLECTIVE')
     );
     entries.push(...normalizeCommerceCatalogResponse(response.data));
     const current = makeLocalSpotlightDemo(entries);

@@ -1,11 +1,4 @@
-import React, {
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   FaArrowRight,
   FaCompass,
@@ -20,13 +13,11 @@ import {
 
 import type { Portfolio } from './Lookbook';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
-import PublicCommerceReviews, { type ReviewRating } from '../../features/commerce/reviews/PublicCommerceReviews';
+import PublicCommerceReviews, {
+  type ReviewRating,
+} from '../../features/commerce/reviews/PublicCommerceReviews';
 import { isTrustedBusiness } from '../../features/fiza-business/trustedBusiness';
-import {
-  isImageReady,
-  markImageReady,
-  warmImages,
-} from '../../features/fiza-data/imagePreload';
+import { isImageReady, markImageReady, warmImages } from '../../features/fiza-data/imagePreload';
 import GlassMediaLoader from '../../features/fiza-media/GlassMediaLoader';
 import { useImageBatchReady } from '../../features/fiza-media/useImageBatchReady';
 
@@ -53,7 +44,6 @@ function BusinessDetailFallback() {
     </div>
   );
 }
-
 
 type PageInfo = {
   currentPage?: number;
@@ -108,9 +98,7 @@ function SmoothBusinessImage({
 }) {
   const initialSrc = src || fallbackSrc || '';
   const [activeSrc, setActiveSrc] = useState(initialSrc);
-  const [loaded, setLoaded] = useState(
-    isImageReady(initialSrc)
-  );
+  const [loaded, setLoaded] = useState(isImageReady(initialSrc));
   const [failed, setFailed] = useState(!initialSrc);
 
   useEffect(() => {
@@ -141,7 +129,9 @@ function SmoothBusinessImage({
 
   if (failed || !activeSrc) {
     return (
-      <div className={`${className} flex items-center justify-center bg-gradient-to-br from-[#EEE8F2] via-[#F8F5F8] to-[#EDE7F0] text-[#6B5D70]`}>
+      <div
+        className={`${className} flex items-center justify-center bg-gradient-to-br from-[#EEE8F2] via-[#F8F5F8] to-[#EDE7F0] text-[#6B5D70]`}
+      >
         {fallbackLabel ? (
           <span className="text-lg font-black">{fallbackLabel.charAt(0).toUpperCase()}</span>
         ) : (
@@ -154,7 +144,9 @@ function SmoothBusinessImage({
   const visible = loaded && reveal;
 
   return (
-    <div className={`relative overflow-hidden bg-gradient-to-br from-[#EEE8F2] via-[#F8F5F8] to-[#EDE7F0] ${className}`}>
+    <div
+      className={`relative overflow-hidden bg-gradient-to-br from-[#EEE8F2] via-[#F8F5F8] to-[#EDE7F0] ${className}`}
+    >
       {!visible && <GlassMediaLoader />}
       <img
         src={activeSrc}
@@ -174,7 +166,9 @@ function SmoothBusinessImage({
 
           setFailed(true);
         }}
-        className={`h-full w-full object-cover transition-opacity duration-300 ease-out ${visible ? 'opacity-100' : 'opacity-0'}`}
+        className={`h-full w-full object-cover transition-opacity duration-300 ease-out ${
+          visible ? 'opacity-100' : 'opacity-0'
+        }`}
       />
     </div>
   );
@@ -242,11 +236,14 @@ function portfolioContentScore(portfolio: Portfolio) {
     ? raw.outfit_details.reduce((total: number, group: any) => {
         if (!Array.isArray(group?.portfolio_outfits)) return total;
 
-        return total + group.portfolio_outfits.reduce((groupTotal: number, outfit: any) => {
-          const imageCount = Array.isArray(outfit?.image_url) ? outfit.image_url.length : 1;
+        return (
+          total +
+          group.portfolio_outfits.reduce((groupTotal: number, outfit: any) => {
+            const imageCount = Array.isArray(outfit?.image_url) ? outfit.image_url.length : 1;
 
-          return groupTotal + Math.max(imageCount, 1);
-        }, 0);
+            return groupTotal + Math.max(imageCount, 1);
+          }, 0)
+        );
       }, 0)
     : 0;
 
@@ -315,12 +312,12 @@ export default function MarketplaceExplore({
   const [ratingsError, setRatingsError] = useState(false);
   const [ratingsRevision, setRatingsRevision] = useState(0);
   useEffect(() => {
-    const onReviewSaved = () => setRatingsRevision(value => value + 1);
+    const onReviewSaved = () => setRatingsRevision((value) => value + 1);
     window.addEventListener('fiza:reviews-updated', onReviewSaved);
     return () => window.removeEventListener('fiza:reviews-updated', onReviewSaved);
   }, []);
   const allRatingNames = useMemo(
-    () => Array.from(new Set(portfolios.map(p => p.userName).filter(Boolean))).join(','),
+    () => Array.from(new Set(portfolios.map((p) => p.userName).filter(Boolean))).join(','),
     [portfolios]
   );
 
@@ -338,20 +335,32 @@ export default function MarketplaceExplore({
     setRatingsError(false);
     const chunks: string[][] = [];
     for (let i = 0; i < usernames.length; i += 50) chunks.push(usernames.slice(i, i + 50));
-    void Promise.all(chunks.map(async chunk => {
-      const query = chunk.map(encodeURIComponent).join(',');
-      const response = await fetch(`${apiBase}/customer/commerce/reviews/business/ratings?usernames=${query}`,
-        { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.json() as Promise<Record<string, ReviewRating>>;
-    })).then(parts => {
-      if (live) setRatingsByUsername(Object.assign({}, ...parts));
-    }).catch(() => {
-      if (live) { setRatingsError(true); setRatingsByUsername({}); }
-    }).finally(() => {
-      if (live) setRatingsLoading(false);
-    });
-    return () => { live = false; };
+    void Promise.all(
+      chunks.map(async (chunk) => {
+        const query = chunk.map(encodeURIComponent).join(',');
+        const response = await fetch(
+          `${apiBase}/customer/commerce/reviews/business/ratings?usernames=${query}`,
+          { headers: { Accept: 'application/json' } }
+        );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<Record<string, ReviewRating>>;
+      })
+    )
+      .then((parts) => {
+        if (live) setRatingsByUsername(Object.assign({}, ...parts));
+      })
+      .catch(() => {
+        if (live) {
+          setRatingsError(true);
+          setRatingsByUsername({});
+        }
+      })
+      .finally(() => {
+        if (live) setRatingsLoading(false);
+      });
+    return () => {
+      live = false;
+    };
   }, [allRatingNames, ratingsRevision]);
   const exploreListRef = useRef<HTMLDivElement | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -392,8 +401,7 @@ export default function MarketplaceExplore({
         new Set(
           portfolios
             .filter(
-              (portfolio) =>
-                !selectedCountry || portfolio.country?.trim() === selectedCountry
+              (portfolio) => !selectedCountry || portfolio.country?.trim() === selectedCountry
             )
             .map((portfolio) => portfolio.city?.trim())
             .filter((city): city is string => Boolean(city))
@@ -453,7 +461,15 @@ export default function MarketplaceExplore({
       }))
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map(({ portfolio }) => portfolio);
-  }, [activeFilter, portfolios, searchTerm, selectedCity, selectedCountry, reviewFilter, ratingsByUsername]);
+  }, [
+    activeFilter,
+    portfolios,
+    searchTerm,
+    selectedCity,
+    selectedCountry,
+    reviewFilter,
+    ratingsByUsername,
+  ]);
 
   const initialExploreBatchUrls = useMemo(
     () =>
@@ -476,10 +492,7 @@ export default function MarketplaceExplore({
   useEffect(() => {
     const warmUrls = visiblePortfolios
       .slice(4, 8)
-      .flatMap((portfolio) => [
-        portfolioExploreCover(portfolio),
-        portfolio.profilePictureUrl || '',
-      ])
+      .flatMap((portfolio) => [portfolioExploreCover(portfolio), portfolio.profilePictureUrl || ''])
       .filter(Boolean);
 
     return warmImages(warmUrls, { concurrency: 3, delayMs: 100 });
@@ -539,7 +552,12 @@ export default function MarketplaceExplore({
 
   const openBusiness = (portfolio: Portfolio) => {
     const scroller = exploreListRef.current;
-    const scrollTop = scroller?.scrollTop ?? exploreScrollTopRef.current;
+    // docs/fiza-explore-scroll-public-discovery-v1.md: desktop scrolls the
+    // document; mobile uses the nested Explore feed. Save the correct one.
+    const scrollTop =
+      window.innerWidth >= 768
+        ? window.scrollY
+        : scroller?.scrollTop ?? exploreScrollTopRef.current;
     const card = businessCardRefs.current.get(portfolio.userName);
 
     exploreScrollTopRef.current = scrollTop;
@@ -576,36 +594,31 @@ export default function MarketplaceExplore({
   useLayoutEffect(() => {
     if (businessOpen) return;
 
-    if (typeof window !== 'undefined') {
-      const root = document.scrollingElement || document.documentElement;
-      if (root) root.scrollTop = 0;
-      window.scrollTo(0, 0);
-    }
-
     const scroller = exploreListRef.current;
-
     if (!scroller) return;
 
-    const restoringBusinessAnchor = restoreExploreScrollRef.current;
+    const returningFromBusiness = restoreExploreScrollRef.current;
+    if (!returningFromBusiness && !restoreSectionScrollRef.current) return;
 
-    if (!restoringBusinessAnchor && !restoreSectionScrollRef.current) {
-      return;
-    }
-
-    const anchor = restoringBusinessAnchor ? exploreAnchorRef.current : null;
+    const desktop = window.innerWidth >= 768;
+    const anchor = returningFromBusiness ? exploreAnchorRef.current : null;
     const fallbackTop = anchor?.scrollTop ?? savedScrollTop ?? 0;
 
-    scroller.scrollTop = fallbackTop;
+    // Restore exactly once on entry/return, not on each page of new businesses.
+    // Never reset the document to zero while a desktop reader is scrolling.
+    const restoreTop = (top: number) => {
+      if (desktop) window.scrollTo(0, top);
+      else scroller.scrollTop = top;
+    };
+    restoreTop(fallbackTop);
 
     let finalTop = fallbackTop;
-
     if (anchor) {
       const card = businessCardRefs.current.get(anchor.username);
-
       if (card) {
         const delta = card.getBoundingClientRect().top - anchor.viewportTop;
         finalTop = Math.max(0, fallbackTop + delta);
-        scroller.scrollTop = finalTop;
+        restoreTop(finalTop);
       }
     }
 
@@ -614,6 +627,18 @@ export default function MarketplaceExplore({
     restoreExploreScrollRef.current = false;
     restoreSectionScrollRef.current = false;
   }, [businessOpen, savedScrollTop, visiblePortfolios.length, onScrollTopChange]);
+
+  useEffect(() => {
+    if (businessOpen || window.innerWidth < 768) return;
+    // docs/fiza-explore-scroll-public-discovery-v1.md — desktop scroll ownership.
+    const onDesktopScroll = () => {
+      const top = window.scrollY;
+      exploreScrollTopRef.current = top;
+      onScrollTopChange?.(top);
+    };
+    window.addEventListener('scroll', onDesktopScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onDesktopScroll);
+  }, [businessOpen, onScrollTopChange]);
 
   useEffect(() => {
     if (!businessOpen || !selected || !hasActiveFilters) return;
@@ -687,7 +712,9 @@ export default function MarketplaceExplore({
           >
             <option value="">All countries</option>
             {countryOptions.map((country) => (
-              <option key={country} value={country}>{country}</option>
+              <option key={country} value={country}>
+                {country}
+              </option>
             ))}
           </select>
         </div>
@@ -701,7 +728,9 @@ export default function MarketplaceExplore({
           >
             <option value="">All cities</option>
             {cityOptions.map((city) => (
-              <option key={city} value={city}>{city}</option>
+              <option key={city} value={city}>
+                {city}
+              </option>
             ))}
           </select>
         </div>
@@ -709,23 +738,35 @@ export default function MarketplaceExplore({
         <div className="mt-4">
           <div className="text-xs font-extrabold text-[#4B414E]">Verified customer reviews</div>
           <div className="mt-2 flex flex-wrap gap-2">
-            {([
-              ['any', 'Any rating'],
-              ['reviewed', 'Has verified reviews'],
-              ['4plus', '★ 4.0+']
-            ] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setReviewFilter(value)}
-                className={reviewFilter === value
-                  ? 'rounded-full bg-[#5F3055] px-3.5 py-2 text-xs font-bold text-white'
-                  : 'rounded-full border border-[#E4DCE6] px-3.5 py-2 text-xs font-bold text-[#5F3055]'}>
+            {(
+              [
+                ['any', 'Any rating'],
+                ['reviewed', 'Has verified reviews'],
+                ['4plus', '★ 4.0+'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setReviewFilter(value)}
+                className={
+                  reviewFilter === value
+                    ? 'rounded-full bg-[#5F3055] px-3.5 py-2 text-xs font-bold text-white'
+                    : 'rounded-full border border-[#E4DCE6] px-3.5 py-2 text-xs font-bold text-[#5F3055]'
+                }
+              >
                 {label}
               </button>
             ))}
           </div>
-          {ratingsLoading && <p className="mt-2 text-xs text-[#877D8B]">Loading verified ratings…</p>}
-          {ratingsError && <p className="mt-2 text-xs text-[#877D8B]">
-            Ratings are temporarily unavailable; rating filters cannot be applied.
-          </p>}
+          {ratingsLoading && (
+            <p className="mt-2 text-xs text-[#877D8B]">Loading verified ratings…</p>
+          )}
+          {ratingsError && (
+            <p className="mt-2 text-xs text-[#877D8B]">
+              Ratings are temporarily unavailable; rating filters cannot be applied.
+            </p>
+          )}
         </div>
 
         <div className="mt-6 flex gap-2">
@@ -829,6 +870,7 @@ export default function MarketplaceExplore({
     <div
       ref={exploreListRef}
       onScroll={(event) => {
+        if (window.innerWidth >= 768) return;
         const current = event.currentTarget.scrollTop;
         exploreScrollTopRef.current = current;
         onScrollTopChange?.(current);
@@ -1024,7 +1066,10 @@ export default function MarketplaceExplore({
         </section>
 
         {loading && portfolios.length === 0 ? (
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Loading businesses">
+          <div
+            className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2"
+            aria-label="Loading businesses"
+          >
             {[0, 1, 2, 3].map((item) => (
               <div
                 key={item}
@@ -1052,9 +1097,7 @@ export default function MarketplaceExplore({
         ) : loading && searchTerm.trim() && visiblePortfolios.length === 0 ? (
           <div className="mt-6 rounded-[24px] border border-[#E5DDE7] bg-white p-7 text-center shadow-[0_10px_28px_rgba(46,25,42,0.04)]">
             <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-[#DDD4DF] border-t-[#5F3055]" />
-            <div className="mt-3 text-sm font-extrabold text-[#342B36]">
-              Searching businesses…
-            </div>
+            <div className="mt-3 text-sm font-extrabold text-[#342B36]">Searching businesses…</div>
             <div className="mt-1 text-xs text-[#827785]">
               Results will update without clearing the Explore screen.
             </div>
@@ -1100,7 +1143,15 @@ export default function MarketplaceExplore({
                     onWarmBusiness?.(portfolio.userName);
                   }}
                   onClick={() => openBusiness(portfolio)}
-                  onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openBusiness(portfolio); } }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.target === event.currentTarget &&
+                      (event.key === 'Enter' || event.key === ' ')
+                    ) {
+                      event.preventDefault();
+                      openBusiness(portfolio);
+                    }
+                  }}
                   className="overflow-hidden rounded-[26px] border border-[#E7DFE9] bg-white text-left shadow-[0_12px_30px_rgba(46,25,42,0.05)] md:transition md:hover:-translate-y-0.5 md:hover:shadow-[0_16px_36px_rgba(46,25,42,0.08)]"
                   style={{ contentVisibility: 'auto', containIntrinsicSize: '300px' }}
                 >
@@ -1115,7 +1166,9 @@ export default function MarketplaceExplore({
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#EEE8F0] via-[#F8F5F8] to-[#EFE8F2]">
-                        <span className="text-xs font-extrabold text-[#8B7F8E]">Business showcase</span>
+                        <span className="text-xs font-extrabold text-[#8B7F8E]">
+                          Business showcase
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1134,7 +1187,9 @@ export default function MarketplaceExplore({
                         </div>
                       ) : (
                         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3EEFF] text-sm font-black text-[#66599C]">
-                          {(portfolio.tailorName || portfolio.userName || '?').charAt(0).toUpperCase()}
+                          {(portfolio.tailorName || portfolio.userName || '?')
+                            .charAt(0)
+                            .toUpperCase()}
                         </div>
                       )}
 
@@ -1148,13 +1203,19 @@ export default function MarketplaceExplore({
                         <div className="mt-0.5 truncate text-[12px] font-semibold text-[#887C8B]">
                           @{portfolio.userName}
                         </div>
-                        {ratingsLoading
-                          ? <span className="text-[11px] text-[#877D8B]">Loading rating…</span>
-                          : ratingsError
-                          ? <span className="text-[11px] text-[#877D8B]">Rating unavailable</span>
-                          : <PublicCommerceReviews username={portfolio.userName} compact
-                              ratingSummary={ratingsByUsername[portfolio.userName] ?? { count: 0, average: null }} />}
-
+                        {ratingsLoading ? (
+                          <span className="text-[11px] text-[#877D8B]">Loading rating…</span>
+                        ) : ratingsError ? (
+                          <span className="text-[11px] text-[#877D8B]">Rating unavailable</span>
+                        ) : (
+                          <PublicCommerceReviews
+                            username={portfolio.userName}
+                            compact
+                            ratingSummary={
+                              ratingsByUsername[portfolio.userName] ?? { count: 0, average: null }
+                            }
+                          />
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1 rounded-full bg-[#FFF7E4] px-2.5 py-1 text-[11px] font-extrabold text-[#806221]">
@@ -1193,7 +1254,10 @@ export default function MarketplaceExplore({
         )}
 
         {loadingMore && (
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Loading more businesses">
+          <div
+            className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2"
+            aria-label="Loading more businesses"
+          >
             {[0, 1].map((item) => (
               <div
                 key={item}

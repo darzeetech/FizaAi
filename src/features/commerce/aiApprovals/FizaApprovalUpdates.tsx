@@ -135,7 +135,7 @@ export default function FizaApprovalUpdates({
           <div
             role="dialog"
             aria-label="Fiza AI notifications"
-            className="absolute right-0 top-11 z-[85] w-[min(340px,calc(100vw-1rem))] rounded-2xl border border-[#E9DDEA] bg-white p-3 text-left shadow-xl"
+            className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+5.5rem)] z-[200] max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-2xl border border-[#E9DDEA] bg-white p-3 text-left shadow-xl md:absolute md:left-auto md:right-0 md:top-11 md:w-[340px] md:max-h-[min(70vh,620px)]"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-[#33253A]">Notifications</h3>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
 import { toast } from 'react-toastify';
 
@@ -12,6 +13,7 @@ import { api } from '../../utils/apiRequest';
  */
 const ENABLED = process.env.REACT_APP_FIZA_WEB_FCM_ENABLED === 'true';
 const VAPID_KEY = process.env.REACT_APP_FIREBASE_WEB_PUSH_VAPID_KEY || '';
+const TEST_ENABLED = process.env.REACT_APP_FIZA_WEB_FCM_TEST_ENABLED === 'true';
 const INSTALLATION_KEY = 'fiza:consumer-push:installation-id';
 const SUBSCRIBED_KEY = 'fiza:consumer-push:subscribed';
 
@@ -183,13 +185,37 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
     }
   };
 
+  const sendTest = async () => {
+    if (!signedIn || !subscribed || busy) {
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+    try {
+      // docs/fiza-web-fcm-qa-mobile-v1.md: server verifies this authenticated device.
+      const response = await api.postRequest('customer/web-push/test', {
+        installationId: installationId(),
+      });
+      setMessage(
+        response.status
+          ? 'Test sent to Firebase. Check this device for a notification.'
+          : 'Test could not be sent. Verify this device is still registered.'
+      );
+    } catch {
+      setMessage('Test could not be sent. Try again after checking this device.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!ENABLED || !VAPID_KEY || !signedIn) {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed bottom-4 right-4 z-[80] max-w-[270px] rounded-xl border border-gray-200 bg-white p-3 shadow-lg"
+      className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-3 z-[250] w-[min(270px,calc(100vw-1.5rem))] rounded-xl border border-gray-200 bg-white p-3 shadow-lg md:bottom-4 md:right-4"
       role="region"
       aria-label="Fiza AI push notification preferences"
     >
@@ -201,11 +227,22 @@ export default function FizaWebPushOptIn({ signedIn }: Props) {
       >
         {busy ? 'Updating…' : subscribed ? 'Disable notifications' : 'Enable notifications'}
       </button>
+      {TEST_ENABLED && subscribed && window.location.hostname === 'qa.fizaai.com' && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void sendTest()}
+          className="mt-2 w-full rounded-lg border border-[#D8C7D5] bg-white px-3 py-2 text-sm font-medium text-[#4F2945] disabled:opacity-50"
+        >
+          Send test notification
+        </button>
+      )}
       {message && (
         <p role="status" className="mt-2 text-xs text-gray-700">
           {message}
         </p>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }

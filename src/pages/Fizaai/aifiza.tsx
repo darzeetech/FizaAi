@@ -2831,7 +2831,7 @@ export default function FizaAI() {
               : 'w-full md:px-6 px-4 py-3 border-b border-[#E6DEE9] bg-white md:bg-white/95 md:backdrop-blur-xl sticky top-0 z-50'
           }
         >
-          <div className="md:hidden flex items-center justify-between w-full min-h-[44px]">
+          <div className="md:hidden flex flex-wrap items-center justify-between gap-y-2 w-full min-h-[44px]">
             <div className="flex items-center gap-2 min-w-0">
               {selectedTab === 'studio' && (
                 <button
@@ -2870,9 +2870,11 @@ export default function FizaAI() {
                 </span>
               </button>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               <FizaApprovalUpdates business={approvalBusiness} />
-              <FizaHeaderCartButton />
+              <FizaHeaderCartButton compact />
+            </div>
+            <div className="flex w-full justify-end">
               <FizaCoinHeaderPromo compact balance={coinBalance}
                 coinImage={coins} opportunities={rewardOpportunities}
                 onTopUp={() => setShowPopup(true)}

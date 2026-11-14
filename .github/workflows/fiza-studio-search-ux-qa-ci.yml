@@ -1,0 +1,44 @@
+name: Fiza Studio search and mobile header QA (no deploy)
+on:
+  pull_request:
+    branches:
+      - feature/fiza-qa-studio-discovery-version-batches-v1
+      - main
+    paths:
+      - 'src/features/studio/business/**'
+      - 'src/pages/Fizaai/aifiza.tsx'
+      - 'src/utils/apiRequest.tsx'
+      - '.github/workflows/fiza-studio-search-ux-qa-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: New public business-search Prettier
+        run: >-
+          npx prettier --check
+          src/features/studio/business/studioBusinessSearch.ts
+          src/features/studio/business/studioBusinessSearch.test.ts
+      - name: TypeScript compile check
+        run: npx tsc --noEmit --pretty false
+      - name: Search behavior regression tests
+        env:
+          CI: 'true'
+        run: >-
+          npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/studio/business/studioBusinessSearch.test.ts
+          src/features/studio/business/studioDiscovery.test.ts
+          src/features/studio/business/studioDiscoveryBatch.test.ts
+      - name: QA-compatible bundle
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

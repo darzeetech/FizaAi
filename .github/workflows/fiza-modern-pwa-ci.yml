@@ -1,0 +1,51 @@
+name: Fiza modern marketplace PWA integration review
+on:
+  push:
+    branches:
+      - feature/fiza-modern-marketplace-pwa-integration-v1
+  pull_request:
+    paths:
+      - src/features/pwa/**
+      - src/App.tsx
+      - public/manifest.json
+      - docs/fiza-modern-marketplace-pwa-integration-v1.md
+      - .github/workflows/fiza-modern-pwa-ci.yml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: PWA scoped formatting
+        run: npx prettier --check src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx src/features/pwa/FizaInstallInvitation.test.tsx src/utils/apiUrl.ts src/utils/apiUrl.test.ts src/utils/apiRequest.tsx src/setupProxy.js
+      - name: Scoped PWA source lint
+        run: npx eslint src/App.tsx src/router/RootLayout.tsx src/features/pwa/FizaInstallInvitation.tsx src/utils/apiUrl.ts src/utils/apiRequest.tsx src/setupProxy.js
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: PWA invitation interaction tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runTestsByPath src/features/pwa/FizaInstallInvitation.test.tsx
+      - name: Staging auth proxy URL safety tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runTestsByPath src/utils/apiUrl.test.ts
+      - name: Marketplace notification regression tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runTestsByPath src/features/notifications/MarketplaceInboxContext.test.tsx src/features/notifications/MarketplaceNotificationPanel.test.tsx src/features/notifications/notificationTarget.test.ts src/features/notifications/FizaGlobalDesignHistory.test.tsx
+      - name: Build modern Fiza with PWA enabled
+        env:
+          REACT_APP_PWA_INSTALL_PROMPT_ENABLED: 'true'
+          CI: 'false'
+          # Existing marketplace tree has non-PWA ESLint failures. Scoped lint above is strict;
+          # bundling with this flag does not claim the full repository lint is clean.
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

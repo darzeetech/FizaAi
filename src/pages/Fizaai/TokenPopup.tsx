@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { api } from '../../utils/apiRequest';
+import { FIZA_CACHE_TTL, getIpRegion, requestWithCache } from '../../features/fiza-data';
 import { loadRazorpayScript } from './loadRazorpay';
 
 interface TokenPopupProps {
   onClose: () => void;
+  onPurchaseComplete?: () => void | Promise<void>;
 }
 
 interface CoinPlan {
@@ -18,106 +20,71 @@ interface CoinPlan {
   discount: string | null;
 }
 
-const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
+const TokenPopup: React.FC<TokenPopupProps> = ({ onClose, onPurchaseComplete }) => {
   const [plans, setPlans] = useState<CoinPlan[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [region, setRegion] = useState<string>('USD');
   const [isProcessing, setIsProcessing] = useState(false);
-
-  // useEffect(() => {
-  //   const fetchRegionAndPlans = async () => {
-  //     try {
-  //       let regionCurrency = 'USD'; // default fallback
-
-  //       try {
-  //         const ipRes = await fetch('https://ipapi.co/json/');
-
-  //         if (ipRes.ok) {
-  //           const ipData = await ipRes.json();
-  //           // Only override if currency exists and isn't empty
-
-  //           if (ipData?.currency) {
-  //             regionCurrency = ipData.currency;
-  //           }
-  //         }
-  //       } catch (err) {
-  //         // eslint-disable-next-line no-console
-  //         console.warn('IP API failed, defaulting to USD', err);
-  //       }
-
-  //       setRegion(regionCurrency);
-
-  //       const response = await api.getRequest('coin_price_unit', {
-  //         Region: regionCurrency,
-  //       });
-
-  //       const sorted = response.data.sort((a: CoinPlan, b: CoinPlan) => a.sortIndex - b.sortIndex);
-  //       setPlans(sorted);
-  //     } catch (err) {
-  //       // eslint-disable-next-line no-console
-  //       console.error('Failed to fetch region or plans:', err);
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   };
-
-  //   fetchRegionAndPlans();
-  // }, []);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchRegionAndPlans = async () => {
       try {
-        let regionCurrency = 'USD'; // default fallback
+        // Region lookup is lazy and shared. Existing localStorage data is reused;
+        // opening the popup should not create a new IP request every time.
+        const ipData = await getIpRegion();
+        const regionCurrency = String(ipData?.currency || 'USD');
 
-        // 1️⃣ Try to read from localStorage first
-        const savedRegionData = localStorage.getItem('ipapidata');
+        if (!cancelled) setRegion(regionCurrency);
 
-        if (savedRegionData) {
-          const ipData = JSON.parse(savedRegionData);
+        const response = await requestWithCache(
+          `coin-plans:${regionCurrency}`,
+          () => api.getRequest('coin_price_unit', { Region: regionCurrency }),
+          { ttlMs: FIZA_CACHE_TTL.coinPlans }
+        );
 
-          if (ipData?.currency) {
-            regionCurrency = ipData.currency;
-          }
-        } else {
-          // 2️⃣ If not in localStorage, call the API
-          try {
-            const ipRes = await fetch('https://ipapi.co/json/');
-
-            if (ipRes.ok) {
-              const ipData = await ipRes.json();
-              // Save the important part in localStorage for next time
-              localStorage.setItem('ipapidata', JSON.stringify(ipData));
-
-              if (ipData?.currency) {
-                regionCurrency = ipData.currency;
-              }
-            }
-          } catch (err) {
-            // eslint-disable-next-line no-console
-            console.warn('IP API failed, defaulting to USD', err);
-          }
+        if (!response?.status) {
+          throw new Error(response?.message || 'Could not load coin packages.');
         }
 
-        // 3️⃣ Set region based on localStorage or API result
-        setRegion(regionCurrency);
+        const rawPlans = Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.content)
+            ? response.data.content
+            : Array.isArray(response.data?.data)
+              ? response.data.data
+              : [];
 
-        // 4️⃣ Fetch your coin plans
-        const response = await api.getRequest('coin_price_unit', {
-          Region: regionCurrency,
-        });
+        const sorted = [...rawPlans].sort(
+          (a: CoinPlan, b: CoinPlan) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0)
+        );
 
-        const sorted = response.data.sort((a: CoinPlan, b: CoinPlan) => a.sortIndex - b.sortIndex);
+        if (cancelled) return;
+
         setPlans(sorted);
-      } catch (err) {
+        setSelectedId(sorted.length > 0 ? sorted[0].id : null);
+
+        if (sorted.length === 0) {
+          setErrorMessage('No coin packages are available for this region right now.');
+        }
+      } catch (err: any) {
+        if (cancelled) return;
         // eslint-disable-next-line no-console
         console.error('Failed to fetch region or plans:', err);
+        setErrorMessage(err?.message || 'Could not load coin packages.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchRegionAndPlans();
+    void fetchRegionAndPlans();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const initiatePayment = async () => {
@@ -141,13 +108,27 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
 
     try {
       setIsProcessing(true);
-      const res = await api.postRequest('order/coins', { coinId: selectedPlan.id }, false, {
-        Region: region,
-        Authorization: `Bearer ${localStorage.getItem('userToken')}`,
-        Accept: '*/*',
-      });
+      setErrorMessage('');
 
-      const order = res.data;
+      const res = await api.postRequest(
+        'order/coins',
+        { coinId: selectedPlan.id },
+        false,
+        {
+          Region: region,
+          Accept: '*/*',
+        }
+      );
+
+      if (!res?.status) {
+        throw new Error(res?.message || 'Could not create the payment order.');
+      }
+
+      const order = res.data?.data || res.data;
+
+      if (!order?.key || !order?.amount || !order?.currency || !(order?.orderId || order?.order_id)) {
+        throw new Error('The payment order response is incomplete.');
+      }
       let contact = '';
       const demoEmail = 'fizzaaidemo@gmail.com';
       const storedData = localStorage.getItem('fizaaiuser');
@@ -169,19 +150,30 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
         amount: order.amount,
         currency: order.currency,
         name: 'Fiza AI by Darzee',
-        description: `${selectedPlan.coins} Tokens Purchase`,
-        order_id: order.orderId,
+        description: `${selectedPlan.coins} Coins Purchase`,
+        order_id: order.orderId || order.order_id,
 
         handler: async function (response: any) {
           try {
             const txnId = response.razorpay_payment_id;
-            const verifyRes = await api.putRequest(`order/success?txnId=${txnId}`, {}, false, {
-              Authorization: `Bearer ${localStorage.getItem('userToken')}`,
-              Accept: '*/*',
-            });
-            // eslint-disable-next-line no-console
-            console.log('Payment verification response:', verifyRes.data);
-            alert('Payment verified and tokens added!');
+            const verifyRes = await api.putRequest(
+              `order/success?txnId=${txnId}`,
+              {},
+              false,
+              { Accept: '*/*' }
+            );
+
+            if (!verifyRes?.status) {
+              throw new Error(verifyRes?.message || 'Payment verification failed.');
+            }
+
+            alert('Payment verified and coins added!');
+
+            try {
+              await Promise.resolve(onPurchaseComplete?.());
+            } catch {
+              // Balance refresh is best-effort; payment verification already succeeded.
+            }
           } catch (err) {
             // eslint-disable-next-line no-console
             console.error('Verification failed:', err);
@@ -189,7 +181,6 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
           }
 
           onClose();
-          window.location.reload();
         },
 
         prefill: {
@@ -204,13 +195,23 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
           'https://s3.us-east-1.amazonaws.com/darzee.backend.stage/1754302132247-XeiCxUFpfiza_ai_insta.png',
       };
 
+      if (!(window as any).Razorpay) {
+        throw new Error('Razorpay checkout did not initialize. Please try again.');
+      }
+
       const rzp = new (window as any).Razorpay(options);
+      rzp.on?.('payment.failed', (response: any) => {
+        setErrorMessage(
+          response?.error?.description || 'Payment was not completed. Please try again.'
+        );
+        setIsProcessing(false);
+      });
       rzp.open();
       setIsProcessing(false);
-    } catch (error) {
+    } catch (error: any) {
       // eslint-disable-next-line no-console
       console.error('Payment initiation failed', error);
-      alert('Payment initiation failed');
+      setErrorMessage(error?.message || 'Payment initiation failed. Please try again.');
       setIsProcessing(false);
     }
   };
@@ -226,11 +227,14 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
         </button>
 
         <h2 className="text-base sm:text-lg font-semibold mb-5 sm:mb-6 text-center">
-          Select Fiza AI tokens package
+          Select Fiza AI coins package
         </h2>
 
         {loading ? (
-          <p className="text-center text-sm">Loading...</p>
+          <div className="space-y-3 mb-5">
+            <div className="h-20 rounded-xl bg-[#F4F0F5] animate-pulse" />
+            <div className="h-10 rounded-xl bg-[#F4F0F5] animate-pulse" />
+          </div>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5 sm:mb-6">
             {plans.map((plan) => {
@@ -244,7 +248,7 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
                       ${isSelected ? 'border-[#4f2945] bg-[#f9f0fc]' : 'border-gray-300'}
                     `}
                   >
-                    <p className="font-semibold text-xs sm:text-sm">{plan.coins} Tokens</p>
+                    <p className="font-semibold text-xs sm:text-sm">{plan.coins} Coins</p>
                     <p className="text-xs sm:text-sm text-gray-600">
                       {region} {plan.price}
                     </p>
@@ -276,9 +280,15 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
           </div>
         )}
 
+        {errorMessage && (
+          <div className="mb-3 rounded-xl border border-[#E9D6DD] bg-[#FFF7F9] px-3 py-2.5 text-xs font-semibold text-[#8B3F58]">
+            {errorMessage}
+          </div>
+        )}
+
         <button
           onClick={initiatePayment}
-          disabled={selectedId === null || isProcessing}
+          disabled={selectedId === null || isProcessing || plans.length === 0}
           className={`w-full py-2 rounded-lg text-white font-semibold ${
             selectedId !== null && !isProcessing ? 'bg-[#4f2945]' : 'bg-gray-300 cursor-not-allowed'
           }`}
@@ -308,14 +318,14 @@ const TokenPopup: React.FC<TokenPopupProps> = ({ onClose }) => {
               <span>Processing...</span>
             </div>
           ) : (
-            'Buy tokens'
+            'Buy coins'
           )}
         </button>
 
         <p className="text-[9px] sm:text-[10px] text-gray-500 text-center mt-3 sm:mt-4">
           *inclusive of all taxes and payment gateway fee
           <br />
-          *tokens have no expiry
+          *coins have no expiry
         </p>
       </div>
     </div>

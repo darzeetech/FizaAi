@@ -1,0 +1,33 @@
+name: Fiza public business profile CDN checks (no deployment)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/pages/Fizaai/publicBusinessProfileCdn.ts'
+      - 'src/pages/Fizaai/publicBusinessProfileCdn.test.ts'
+      - 'src/pages/Fizaai/Lookbook.tsx'
+      - 'src/pages/Fizaai/CollectiveCard.tsx'
+      - 'src/pages/Fizaai/Favourites/faviourites.tsx'
+      - 'src/pages/Fizaai/Favourites/portfoliofavourite.tsx'
+      - '.github/workflows/fiza-public-business-profile-cdn.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-business-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Compile TypeScript
+        run: npx tsc --noEmit
+      - name: Test public business profile preview URL allowlist
+        run: CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/pages/Fizaai/publicBusinessProfileCdn.test.ts

@@ -1,0 +1,41 @@
+name: Fiza Explore and Shop scrolling QA
+
+on:
+  pull_request:
+    branches:
+      - feature/fiza-modern-web-fcm-v1
+      - main
+    paths:
+      - 'src/pages/Fizaai/MarketplaceExplore.tsx'
+      - 'src/pages/Fizaai/aifiza.tsx'
+      - 'src/features/commerce/catalog/FizaBusinessShop.tsx'
+      - 'docs/fiza-explore-shop-pagination-v1.md'
+      - '.github/workflows/fiza-explore-shop-pagination-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript
+        run: npx tsc --noEmit --pretty false
+      - name: Scoped Prettier
+        run: npx prettier --check src/pages/Fizaai/MarketplaceExplore.tsx src/features/commerce/catalog/FizaBusinessShop.tsx
+      - name: Catalog and scroll regression tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/api/paths.test.ts src/features/fiza-data/collectiveAutoPaging.test.ts
+      - name: QA production build
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

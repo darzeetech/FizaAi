@@ -7,6 +7,7 @@ import { getPublicCommerce } from '../../commerce/api/publicCommerceRead';
 import { normalizeCommerceCatalogResponse } from '../../commerce/catalog/normalizeCatalogResponse';
 import { catalogPriceLabel } from '../../commerce/pricing/catalogPrice';
 import { catalogItemDescription } from '../../commerce/catalog/itemDescription';
+import { clearStudioDiscoveryCache, loadGroupedStudioServices } from './studioDiscoveryBatch';
 import type { FreeDesignReference } from './collectiveDesignRouting';
 import type { StudioInspirationChoice } from './StudioDiscoveryInspiration';
 import {
@@ -164,6 +165,7 @@ export default function BusinessDiscovery({
   const [showAllServices, setShowAllServices] = useState(false);
   const [showAllOtherBusinesses, setShowAllOtherBusinesses] = useState(false);
   const [catalogPagesChecked, setCatalogPagesChecked] = useState(0);
+  const [groupedDiscovery, setGroupedDiscovery] = useState(false);
   const [searchRevision, setSearchRevision] = useState(0);
   const requestId = useRef(0);
 
@@ -260,6 +262,8 @@ export default function BusinessDiscovery({
   };
 
   const doSearch = () => {
+    // Refresh public service summaries after an explicit new search.
+    clearStudioDiscoveryCache();
     const maxBudget = Number(budget);
     setSubmitted({
       idea: idea.trim().slice(0, 300),
@@ -272,6 +276,7 @@ export default function BusinessDiscovery({
     setCheckedCount(0);
     setCatalogErrors(0);
     setCatalogPagesChecked(0);
+    setGroupedDiscovery(false);
     setShowAllServices(false);
     setShowAllOtherBusinesses(false);
     setPreview(null);
@@ -329,9 +334,33 @@ export default function BusinessDiscovery({
         const next: DiscoveryResult[] = [];
         let unreadable = 0;
         let checkedServicePages = 0;
-        for (let offset = 0; offset < businesses.length; offset += MAX_CONCURRENT_READS) {
-          const batch = businesses.slice(offset, offset + MAX_CONCURRENT_READS);
-          const inspected = await Promise.all(batch.map(async business => {
+        // docs/fiza-studio-discovery-batch-qa-v1.md
+        // Never fetch catalogs for merchants excluded by the selected city.
+        const compatible = businesses.filter((business) =>
+          !filters.city || (business.city || '').toLowerCase().includes(filters.city.toLowerCase())
+        );
+        let grouped: Record<string, DiscoveryService[]> | null = null;
+        if (compatible.length > 0) {
+          try {
+            grouped = await loadGroupedStudioServices(
+              compatible.map((business) => business.userName)
+            );
+            if (!cancelled && requestId.current === sequence) setGroupedDiscovery(true);
+          } catch {
+            // Old staging backend: keep the existing public catalog query flow.
+            if (!cancelled && requestId.current === sequence) setGroupedDiscovery(false);
+          }
+        }
+        for (let offset = 0; offset < compatible.length; offset += MAX_CONCURRENT_READS) {
+          const batch = compatible.slice(offset, offset + MAX_CONCURRENT_READS);
+          const inspected = grouped
+            ? batch.map((business) => ({
+                business,
+                services: grouped?.[business.userName] || [],
+                failed: false,
+                pagesChecked: 0,
+              }))
+            : await Promise.all(batch.map(async business => {
             const services: DiscoveryService[] = [];
             const seen = new Set<string>();
             let pagesChecked = 0;
@@ -650,8 +679,14 @@ export default function BusinessDiscovery({
               <p className="mt-1 text-[11px] text-[#807586]">
                 {busySearch ? 'Checking… ' : ''}{checkedCount} businesses inspected
                 {catalogErrors > 0 ? ` · ${catalogErrors} catalogs unavailable` : ''}
-                {' · '}{catalogPagesChecked} public catalog pages checked
-                {' · '}Up to {MAX_CATALOG_PAGES} pages per business
+                {groupedDiscovery ? (
+                  <> · Grouped public service search</>
+                ) : (
+                  <>
+                    {' · '}{catalogPagesChecked} public catalog pages checked
+                    {' · '}Up to {MAX_CATALOG_PAGES} pages per business
+                  </>
+                )}
               </p>
             </div>
             <select aria-label="Sort checked results" value={sorting}

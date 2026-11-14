@@ -1,3 +1,4 @@
+import FizaWebPushOptIn from '../../../pages/Fizaai/FizaWebPushOptIn';
 import { useEffect, useState } from 'react';
 import { FaBell } from 'react-icons/fa';
 import { createPortal } from 'react-dom';
@@ -157,6 +158,8 @@ export default function FizaApprovalUpdates({
           ✕
         </button>
       </div>
+      {/* docs/fiza-qa-notification-test-popup-cleanup-v1.md: push consent inside bell; no QA send popup. */}
+      <FizaWebPushOptIn signedIn={Boolean(owner?.startsWith('verified:'))} controlsOnly />
       {isMarketplaceNotificationsPreviewEnabled() && owner && (
         <div role="tablist" aria-label="Notification categories" className="mx-3 mt-3 flex shrink-0 rounded-lg bg-[#F5EFF6] p-1">
           <button

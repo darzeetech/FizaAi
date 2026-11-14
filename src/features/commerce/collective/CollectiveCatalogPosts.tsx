@@ -421,24 +421,20 @@ export default function CollectiveCatalogPosts({
     return [...publishedRows, ...previewRows];
   }, [posts, published, preview, previewUsername, profiles, browseAll]);
 
+  // docs/fiza-shop-scroll-root-qa-v1.md: scrolling can belong to an outer
+  // desktop/mobile container; capture real scroll activity from any ancestor.
   useEffect(() => {
     if (!browseAll) return;
-    const markScroll = () => {
-      const nested = scrollRootRef?.current?.scrollTop || 0;
-      if (nested > 24 || window.scrollY > 24) setShopScrollSeen(true);
+    const markScroll = (event: Event) => {
+      const target = event.target;
+      const element = target instanceof HTMLElement ? target : document.scrollingElement;
+      if ((element?.scrollTop || window.scrollY) > 24) setShopScrollSeen(true);
     };
-    const nested = scrollRootRef?.current;
-    nested?.addEventListener('scroll', markScroll, { passive: true });
-    window.addEventListener('scroll', markScroll, { passive: true });
-    markScroll();
-    return () => {
-      nested?.removeEventListener('scroll', markScroll);
-      window.removeEventListener('scroll', markScroll);
-    };
-  }, [browseAll, scrollRootRef]);
+    document.addEventListener('scroll', markScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', markScroll, true);
+  }, [browseAll]);
 
   useEffect(() => {
-    const inner = scrollRootRef?.current || null;
     const sentinel = publishedSentinelRef.current;
     if (
       !browseAll ||
@@ -452,31 +448,36 @@ export default function CollectiveCatalogPosts({
     )
       return;
 
-    // If the page is scrolling rather than the Collective pane, observe the
-    // actual document viewport. This fixes desktop Shop pagination freezing.
-    const innerTop = inner?.scrollTop || 0;
-    const outerTop = window.scrollY;
-    const usingInner =
-      inner !== null &&
-      (innerTop > 0 || (outerTop === 0 && inner.scrollHeight > inner.clientHeight + 80));
-    const activeRoot = usingInner ? inner : null;
-    const metrics =
-      usingInner && inner
-        ? {
-            scrollTop: inner.scrollTop,
-            scrollHeight: inner.scrollHeight,
-            clientHeight: inner.clientHeight,
-          }
-        : {
-            scrollTop: window.scrollY,
-            scrollHeight:
-              document.scrollingElement?.scrollHeight || document.documentElement.scrollHeight,
-            clientHeight: window.innerHeight,
-          };
+    // Observe the actual scrollable parent of the sentinel, rather than
+    // choosing a root using stale initial scroll measurements.
+    let root: HTMLElement | null = sentinel.parentElement;
+    while (root) {
+      const overflow = window.getComputedStyle(root).overflowY;
+      if (
+        (overflow === 'auto' || overflow === 'scroll') &&
+        root.scrollHeight > root.clientHeight + 1
+      )
+        break;
+      root = root.parentElement;
+    }
 
+    const activeRoot = root;
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries[0]?.isIntersecting || publishedPagingRef.current) return;
+        // Read live scroll metrics at intersection time.
+        const metrics = activeRoot
+          ? {
+              scrollTop: activeRoot.scrollTop,
+              scrollHeight: activeRoot.scrollHeight,
+              clientHeight: activeRoot.clientHeight,
+            }
+          : {
+              scrollTop: window.scrollY || document.scrollingElement?.scrollTop || 0,
+              scrollHeight:
+                document.scrollingElement?.scrollHeight || document.documentElement.scrollHeight,
+              clientHeight: window.innerHeight,
+            };
         if (
           !canAutoPageCollective({
             visibleCount: rows.length,
@@ -502,7 +503,6 @@ export default function CollectiveCatalogPosts({
     publishedPage,
     error,
     loadPublished,
-    scrollRootRef,
   ]);
 
   const getProfile = useCallback(

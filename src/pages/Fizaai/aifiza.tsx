@@ -2760,8 +2760,9 @@ export default function FizaAI() {
         selectedTab === 'lookbook' ? 'overflow-x-hidden overflow-y-auto' : 'overflow-hidden'
       }`}
     >
-      {/* docs/fiza-web-fcm-v1.md: verified customer must opt in explicitly. */}
-      <FizaWebPushOptIn signedIn={isLoggedIn} />
+      {/* docs/fiza-qa-notification-test-popup-cleanup-v1.md:
+          keep the subscribed FCM listener mounted even while the bell is closed. */}
+      <FizaWebPushOptIn signedIn={isLoggedIn} headless />
       {/* Sidebar */}
       {(showStudio || sidebarAnimating) && (
         <>

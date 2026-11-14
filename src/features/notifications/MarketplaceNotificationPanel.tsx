@@ -118,9 +118,9 @@ export default function MarketplaceNotificationPanel({
                 <span className="mt-2 block text-[11px] font-semibold text-[#5F3055]">
                   {opening === entry.id
                     ? 'Opening…'
-                    : entry.orderId
-                      ? 'View order →'
-                      : 'View proposal →'}
+                    : entry.approvalId
+                      ? 'View proposal →'
+                      : 'View order →'}
                 </span>
               )}
             </button>

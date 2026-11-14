@@ -5,11 +5,16 @@ import { readFizaCheckoutOwner } from '../commerce/checkout/checkoutOwner';
  * docs/fiza-notification-direct-approval-destination-qa-v1.md
  * Resolve a historical approval from the verified customer's saved approval ID.
  * Never scan public merchants or guess a boutique from its position in a feed.
- * CHECKED_OUT approvals with a persisted order open authenticated My Orders.
+ * CHECKED_OUT approvals still open the original design popup; no automatic order redirect.
  */
-export type NotificationDestination =
-  | { kind: 'order'; orderId: number }
-  | { kind: 'approval'; username: string; name: string; approvalId: number };
+export type NotificationDestination = {
+  kind: 'approval';
+  username: string;
+  name: string;
+  approvalId: number;
+  status: string;
+  completedOrderId: number | null;
+};
 
 export async function resolveNotificationDestination(
   approvalId: number,
@@ -38,9 +43,6 @@ export async function resolveNotificationDestination(
       return null;
     }
     const orderId = Number(entry?.completedOrderId);
-    if (entry?.approvalStatus === 'CHECKED_OUT' && Number.isSafeInteger(orderId) && orderId > 0) {
-      return { kind: 'order', orderId };
-    }
     const username = String(entry?.businessUsername || '');
     if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) return null;
     return {
@@ -48,6 +50,11 @@ export async function resolveNotificationDestination(
       username,
       name: String(entry?.businessName || username).slice(0, 140),
       approvalId,
+      status: String(entry?.approvalStatus || ''),
+      completedOrderId:
+        entry?.approvalStatus === 'CHECKED_OUT' && Number.isSafeInteger(orderId) && orderId > 0
+          ? orderId
+          : null,
     };
   } catch {
     // Wrong-owner approval, deleted merchant or unavailable backend fails closed.

@@ -117,7 +117,15 @@ export default function FizaApprovalUpdates({
       return false;
     }
 
-    if (entry.orderId && Number.isSafeInteger(entry.orderId) && entry.orderId > 0) {
+    // docs/fiza-notification-direct-approval-destination-qa-v1.md:
+    // Design approvals always open the original modal, even if CHECKED_OUT.
+    // Pure order events still navigate to My Orders.
+    if (
+      !entry.approvalId &&
+      entry.orderId &&
+      Number.isSafeInteger(entry.orderId) &&
+      entry.orderId > 0
+    ) {
       // docs/fiza-marketplace-notification-preview-v1.md: reuse authenticated My Orders.
       const destination = new URL(window.location.href);
       destination.searchParams.set('fiza_panel', 'orders');
@@ -133,17 +141,9 @@ export default function FizaApprovalUpdates({
 
     // docs/fiza-notification-direct-approval-destination-qa-v1.md:
     // Resolve directly from this verified customer's historical approval,
-    // not by scanning public merchant profiles. Completed orders open My Orders.
+    // and show the exact request in the existing modal without navigation.
     const destination = await resolveNotificationDestination(entry.approvalId, entry.boutiqueId);
     if (!destination || readFizaCheckoutOwner() !== owner) return false;
-
-    if (destination.kind === 'order') {
-      const target = new URL(window.location.href);
-      target.searchParams.set('fiza_panel', 'orders');
-      target.searchParams.set('focus_order_id', String(destination.orderId));
-      window.location.assign(target.toString());
-      return true;
-    }
 
     setRequestId(destination.approvalId);
     setDetailBusiness({

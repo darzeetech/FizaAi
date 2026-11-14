@@ -20,6 +20,11 @@ import { isTrustedBusiness } from '../../features/fiza-business/trustedBusiness'
 import { isImageReady, markImageReady, warmImages } from '../../features/fiza-data/imagePreload';
 import GlassMediaLoader from '../../features/fiza-media/GlassMediaLoader';
 import { useImageBatchReady } from '../../features/fiza-media/useImageBatchReady';
+import {
+  freshBusinessRatings,
+  missingBusinessRatings,
+  type CachedBusinessRating,
+} from '../../features/fiza-data/incrementalBusinessRatings';
 
 const loadLookbook = () => import('./Lookbook');
 const Lookbook = React.lazy(loadLookbook);
@@ -311,19 +316,30 @@ export default function MarketplaceExplore({
   const [ratingsLoading, setRatingsLoading] = useState(true);
   const [ratingsError, setRatingsError] = useState(false);
   const [ratingsRevision, setRatingsRevision] = useState(0);
+  const ratingCacheRef = useRef<Map<string, CachedBusinessRating<ReviewRating>>>(new Map());
+  const RATING_TTL_MS = 90_000;
+
   useEffect(() => {
-    const onReviewSaved = () => setRatingsRevision((value) => value + 1);
+    const onReviewSaved = () => {
+      // Verified reviews change both rating count and the filter decisions.
+      ratingCacheRef.current.clear();
+      setRatingsByUsername({});
+      setRatingsRevision((revision) => revision + 1);
+    };
     window.addEventListener('fiza:reviews-updated', onReviewSaved);
     return () => window.removeEventListener('fiza:reviews-updated', onReviewSaved);
   }, []);
+
   const allRatingNames = useMemo(
     () => Array.from(new Set(portfolios.map((p) => p.userName).filter(Boolean))).join(','),
     [portfolios]
   );
 
-  // Bounded batch reads; never request a separate rating for every Explore card.
+  // docs/fiza-qa-batched-shop-ratings-explore-v1.md:
+  // Explore's existing business-rating batch API is retained, but newly
+  // paginated business cards must not refetch all earlier business ratings.
   useEffect(() => {
-    let live = true;
+    let active = true;
     const usernames = allRatingNames ? allRatingNames.split(',') : [];
     const apiBase = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
     if (!usernames.length || !apiBase) {
@@ -331,10 +347,18 @@ export default function MarketplaceExplore({
       setRatingsLoading(false);
       return;
     }
+    const cached = freshBusinessRatings(usernames, ratingCacheRef.current, Date.now());
+    setRatingsByUsername(cached);
+    const missing = missingBusinessRatings(usernames, ratingCacheRef.current, Date.now());
+    if (missing.length === 0) {
+      setRatingsLoading(false);
+      setRatingsError(false);
+      return;
+    }
     setRatingsLoading(true);
     setRatingsError(false);
     const chunks: string[][] = [];
-    for (let i = 0; i < usernames.length; i += 50) chunks.push(usernames.slice(i, i + 50));
+    for (let i = 0; i < missing.length; i += 50) chunks.push(missing.slice(i, i + 50));
     void Promise.all(
       chunks.map(async (chunk) => {
         const query = chunk.map(encodeURIComponent).join(',');
@@ -347,19 +371,25 @@ export default function MarketplaceExplore({
       })
     )
       .then((parts) => {
-        if (live) setRatingsByUsername(Object.assign({}, ...parts));
+        if (!active) return;
+        const received = Object.assign({}, ...parts) as Record<string, ReviewRating>;
+        const until = Date.now() + RATING_TTL_MS;
+        for (const name of missing) {
+          const summary = received[name];
+          if (summary && Number.isSafeInteger(summary.count)) {
+            ratingCacheRef.current.set(name, { value: summary, expiresAt: until });
+          }
+        }
+        setRatingsByUsername(freshBusinessRatings(usernames, ratingCacheRef.current, Date.now()));
       })
       .catch(() => {
-        if (live) {
-          setRatingsError(true);
-          setRatingsByUsername({});
-        }
+        if (active) setRatingsError(true);
       })
       .finally(() => {
-        if (live) setRatingsLoading(false);
+        if (active) setRatingsLoading(false);
       });
     return () => {
-      live = false;
+      active = false;
     };
   }, [allRatingNames, ratingsRevision]);
   const exploreListRef = useRef<HTMLDivElement | null>(null);
@@ -1209,9 +1239,9 @@ export default function MarketplaceExplore({
                         <div className="mt-0.5 truncate text-[12px] font-semibold text-[#887C8B]">
                           @{portfolio.userName}
                         </div>
-                        {ratingsLoading ? (
+                        {!ratingsByUsername[portfolio.userName] && ratingsLoading ? (
                           <span className="text-[11px] text-[#877D8B]">Loading rating…</span>
-                        ) : ratingsError ? (
+                        ) : !ratingsByUsername[portfolio.userName] && ratingsError ? (
                           <span className="text-[11px] text-[#877D8B]">Rating unavailable</span>
                         ) : (
                           <PublicCommerceReviews

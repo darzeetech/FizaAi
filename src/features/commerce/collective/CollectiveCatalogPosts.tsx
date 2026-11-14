@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaStore, FaSyncAlt } from 'react-icons/fa';
 import PublicCommerceReviews from '../reviews/PublicCommerceReviews';
+import {
+  catalogRatingKey,
+  invalidateCatalogRatingBatch,
+  loadBatchedCatalogRatings,
+  type CatalogRating,
+} from '../reviews/batchCatalogRatings';
 import CollectivePostFooter, { CollectivePostSocialActions } from './CollectivePostFooter';
 import CollectiveCommentsSheet from './CollectiveCommentsSheet';
 import {
@@ -150,6 +156,9 @@ export default function CollectiveCatalogPosts({
   const [publishedPage, setPublishedPage] = useState(0);
   const [publishedMore, setPublishedMore] = useState(false);
   const [publishedLoading, setPublishedLoading] = useState(false);
+  const [shopRatings, setShopRatings] = useState<Record<string, CatalogRating>>({});
+  const [shopRatingFallback, setShopRatingFallback] = useState<Record<string, boolean>>({});
+  const [shopRatingRevision, setShopRatingRevision] = useState(0);
   // docs/fiza-collective-shop-search-v1.md: search all published Shop records,
   // not only cards currently loaded in the browser.
   const [shopSearchInput, setShopSearchInput] = useState('');
@@ -431,6 +440,60 @@ export default function CollectiveCatalogPosts({
       }));
     return [...publishedRows, ...previewRows];
   }, [posts, published, preview, previewUsername, profiles, browseAll]);
+
+  // docs/fiza-qa-batched-shop-ratings-explore-v1.md:
+  // Only fetch new Shop item ratings when a paginated set becomes available.
+  // Keep cards immediately visible while their bounded batch is in flight.
+  const shopRatingKeys = useMemo(
+    () =>
+      Array.from(
+        new Set(rows.map((row) => catalogRatingKey(row.username, row.type, row.itemId)))
+      ).join(','),
+    [rows]
+  );
+
+  useEffect(() => {
+    if (!browseAll || !shopRatingKeys) return;
+    let active = true;
+    void loadBatchedCatalogRatings(shopRatingKeys.split(',')).then((batch) => {
+      if (!active) return;
+      setShopRatings((current) => ({ ...current, ...batch.ratings }));
+      if (batch.fallbackKeys.length > 0) {
+        setShopRatingFallback((current) => ({
+          ...current,
+          ...Object.fromEntries(batch.fallbackKeys.map((key) => [key, true])),
+        }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [browseAll, shopRatingKeys, shopRatingRevision]);
+
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ username?: string }>).detail;
+      const username = detail?.username;
+      invalidateCatalogRatingBatch(username);
+      setShopRatings((current) =>
+        username
+          ? Object.fromEntries(
+              Object.entries(current).filter(([key]) => !key.startsWith(`${username}:`))
+            )
+          : {}
+      );
+      setShopRatingFallback((current) =>
+        username
+          ? Object.fromEntries(
+              Object.entries(current).filter(([key]) => !key.startsWith(`${username}:`))
+            )
+          : {}
+      );
+      setShopRatingRevision((revision) => revision + 1);
+    };
+    window.addEventListener('fiza:reviews-updated', refresh);
+    return () => window.removeEventListener('fiza:reviews-updated', refresh);
+  }, []);
 
   // docs/fiza-shop-scroll-root-qa-v1.md: scrolling can belong to an outer
   // desktop/mobile container; capture real scroll activity from any ancestor.
@@ -963,14 +1026,23 @@ export default function CollectiveCatalogPosts({
                   >
                     {row.name}
                   </button>
-                  <PublicCommerceReviews
-                    username={row.username}
-                    type={row.type}
-                    itemId={row.itemId}
-                    compact
-                    previewImageUrl={row.photos[0]}
-                    allowLocalSampleToggle={false}
-                  />
+                  {(() => {
+                    const key = catalogRatingKey(row.username, row.type, row.itemId);
+                    const summary = shopRatings[key];
+                    return summary || shopRatingFallback[key] ? (
+                      <PublicCommerceReviews
+                        username={row.username}
+                        type={row.type}
+                        itemId={row.itemId}
+                        compact
+                        ratingSummary={summary}
+                        previewImageUrl={row.photos[0]}
+                        allowLocalSampleToggle={false}
+                      />
+                    ) : (
+                      <p className="text-xs text-[#857A8A]">Loading verified rating…</p>
+                    );
+                  })()}
                   <div className="border-t border-[#F2EDF3] pt-2">{socialActions}</div>
                 </div>
               ) : (

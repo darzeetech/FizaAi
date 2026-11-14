@@ -1,0 +1,53 @@
+name: Fiza customer rewards, order status and Shop filters QA
+
+on:
+  pull_request:
+    branches:
+      - feature/fiza-modern-web-fcm-v1
+      - main
+    paths:
+      - 'src/features/commerce/orders/**'
+      - 'src/features/commerce/catalog/FizaBusinessShop.tsx'
+      - 'src/features/commerce/collective/CollectiveCatalogPosts.tsx'
+      - 'docs/fiza-qa-rewards-orders-shop-v1.md'
+      - '.github/workflows/fiza-rewards-orders-shop-qa-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Scoped Prettier
+        run: >-
+          npx prettier --check
+          src/features/commerce/orders/FizaOrdersPanel.tsx
+          src/features/commerce/orders/FizaOrderDetailsContent.tsx
+          src/features/commerce/orders/FizaOrderReviewSheet.tsx
+          src/features/commerce/orders/orderPresentation.test.ts
+          src/features/commerce/catalog/FizaBusinessShop.tsx
+          src/features/commerce/collective/CollectiveCatalogPosts.tsx
+      - name: TypeScript
+        run: npx tsc --noEmit --pretty false
+      - name: Orders and Shop regressions
+        env:
+          CI: 'true'
+        run: >-
+          npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/commerce/orders/orderFulfillment.test.ts
+          src/features/commerce/orders/orderPresentation.test.ts
+          src/features/fiza-data/collectiveAutoPaging.test.ts
+          src/features/commerce/api/paths.test.ts
+      - name: QA production bundle
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

@@ -1,46 +1,109 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { MdClose, MdPhone, MdArrowForward } from 'react-icons/md';
 import aiimage from '../../assets/images/ai.png';
 import mobilenoti from '../../assets/images/image 360.png';
-import PhoneInput from 'react-phone-number-input';
-import parsePhoneNumberFromString from 'libphonenumber-js';
+import Select from 'react-select';
+import { getCountries, getCountryCallingCode } from 'react-phone-number-input';
+import countryLabelsJson from 'react-phone-number-input/locale/en.json';
 import type { CountryCode } from 'libphonenumber-js';
+import parsePhoneNumberFromString from 'libphonenumber-js';
 
 import { phone } from 'phone';
 import { toasts, Loader } from '../../ui-component';
 import { api } from '../../utils/apiRequest';
-import { getValueFromLocalStorage, setValueInLocalStorage } from '../../utils/common';
+import { setValueInLocalStorage } from '../../utils/common';
 
 type Step = 'signup' | 'verify';
+
+type CountryOption = {
+  value: CountryCode;
+  label: string;
+  dialCode: string;
+  flag: string;
+};
+
+const COUNTRY_LABELS = countryLabelsJson as Record<string, string>;
+
+const COUNTRY_OPTIONS: CountryOption[] = (getCountries() as CountryCode[])
+  .map((country) => ({
+    value: country,
+    label: COUNTRY_LABELS[country] || country,
+    dialCode: `+${getCountryCallingCode(country)}`,
+    flag: country
+      .toUpperCase()
+      .replace(/./g, (char) =>
+        String.fromCodePoint(127397 + char.charCodeAt(0))
+      ),
+  }))
+  .sort((a, b) => a.label.localeCompare(b.label));
+
 
 export default function SignupFlow({
   popup,
   setPopup,
   setCurrentStep1,
   onMobileNumberVerified,
+  initialPhoneNumber,
+  initialDialCode,
+  onAuthenticated,
+  variant = 'default',
+  onBack,
 }: {
   popup: boolean;
   setPopup: (value: boolean) => void;
   setCurrentStep1?: (value: number) => void;
   onMobileNumberVerified?: (mobileNumber: string) => void;
+  initialPhoneNumber?: string;
+  initialDialCode?: string;
+  onAuthenticated?: (verifiedPhone: string, registered: boolean) => void;
+  variant?: 'default' | 'tracking-review';
+  onBack?: () => void;
 }) {
   const [currentStep, setCurrentStep] = useState<Step>('signup');
   const [formData, setFormData] = useState({
-    phoneNumber: '+91 ',
     otp: '',
     country_code: '+91',
     phone_number: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [otpTimer, setOtpTimer] = useState<number>(45);
-  const [defaultCountry, setDefaultCountry] = useState<CountryCode>('IN');
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>('IN');
+  const countryTouchedRef = useRef(false);
 
-  // Existing stored user (if any)
-  const fizaaiUserData = localStorage.getItem('fizaaiuser');
-  const parsedData = fizaaiUserData ? JSON.parse(fizaaiUserData) : null;
-  const phoneNumber1 = parsedData?.user?.phoneNumber || '';
+  const selectedCountryOption =
+    COUNTRY_OPTIONS.find((option) => option.value === selectedCountry) ||
+    COUNTRY_OPTIONS.find((option) => option.value === 'IN') ||
+    null;
+
+  useEffect(() => {
+    if (!initialPhoneNumber) return;
+    const raw = initialPhoneNumber.trim();
+    const digits = raw.replace(/\D/g, '');
+    const international = raw.startsWith('+')
+      ? raw
+      : digits.length > 10 ? '+' + digits : raw;
+    const parsed = parsePhoneNumberFromString(international, 'IN');
+    if (!parsed || !parsed.isValid()) return;
+    countryTouchedRef.current = true;
+    setSelectedCountry((parsed.country || 'IN') as CountryCode);
+    setFormData((prior) => ({
+      ...prior,
+      country_code: '+' + parsed.countryCallingCode,
+      phone_number: parsed.nationalNumber,
+    }));
+  }, [initialPhoneNumber]);
+
+  useEffect(() => {
+    if (initialPhoneNumber || !initialDialCode) return;
+    const country = COUNTRY_OPTIONS.find((item) => item.dialCode === initialDialCode);
+    if (!country) return;
+    countryTouchedRef.current = true;
+    setSelectedCountry(country.value);
+    setFormData((current) => ({ ...current, country_code: country.dialCode }));
+  }, [initialDialCode, initialPhoneNumber]);
 
   // 🔹 1) Detect country & prefill dial code
   useEffect(() => {
@@ -50,11 +113,14 @@ export default function SignupFlow({
       if (savedData) {
         const data = JSON.parse(savedData);
 
-        setDefaultCountry((data.country_code as CountryCode) || 'IN');
+        if (!countryTouchedRef.current) {
+          setSelectedCountry((data.country_code as CountryCode) || 'IN');
+        }
         setFormData((prev) => ({
           ...prev,
-          phoneNumber: data.country_calling_code || '+91',
-          country_code: data.country_calling_code || '+91',
+          country_code: countryTouchedRef.current
+            ? prev.country_code
+            : data.country_calling_code || '+91',
         }));
 
         return;
@@ -66,46 +132,32 @@ export default function SignupFlow({
 
         localStorage.setItem('ipapidata', JSON.stringify(data));
 
-        setDefaultCountry((data.country_code as CountryCode) || 'IN');
+        if (!countryTouchedRef.current) {
+          setSelectedCountry((data.country_code as CountryCode) || 'IN');
+        }
         setFormData((prev) => ({
           ...prev,
-          phoneNumber: data.country_calling_code || '+91',
-          country_code: data.country_calling_code || '+91',
+          country_code: countryTouchedRef.current
+            ? prev.country_code
+            : data.country_calling_code || '+91',
         }));
       } catch {
-        setDefaultCountry('IN');
-        setFormData((prev) => ({
-          ...prev,
-          phoneNumber: '+91',
-          country_code: '+91',
-        }));
+        if (!countryTouchedRef.current) {
+          setSelectedCountry('IN');
+          setFormData((prev) => ({
+            ...prev,
+            country_code: '+91',
+          }));
+        }
       }
     }
 
-    getUserCountry();
-  }, []);
+    if (!initialPhoneNumber && !initialDialCode) getUserCountry();
+  }, [initialPhoneNumber, initialDialCode]);
 
-  // 🔹 2) Auto-flow if already authenticated (token present)
-  useEffect(() => {
-    const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
-
-    if (token) {
-      const fullPhoneNumber = phoneNumber1;
-
-      if (fullPhoneNumber && onMobileNumberVerified) {
-        onMobileNumberVerified(fullPhoneNumber);
-      }
-
-      if (setCurrentStep1) {
-        const hasPreferences = parsedData?.user?.userPreference;
-        setCurrentStep1(hasPreferences ? 2 : 1);
-      }
-
-      setPopup(false);
-    }
-
-    setIsLoading(false);
-  }, [onMobileNumberVerified, setCurrentStep1, setPopup, phoneNumber1]);
+  // Existing authenticated sessions are resolved by the parent shell before this
+  // component is shown. Do not auto-close this popup in response to a newly stored
+  // token; OTP verification must finish resolving the user first.
 
   // 🔹 3) OTP timer
   useEffect(() => {
@@ -213,25 +265,33 @@ export default function SignupFlow({
 
       if (loginResponse.data?.user) {
         localStorage.setItem('fizaaiuser', JSON.stringify(loginResponse.data));
+      } else {
+        // OTP authenticated a new customer; do not retain another account's
+        // cached name or mobile number from an earlier login.
+        localStorage.removeItem('fizaaiuser');
       }
 
+      window.dispatchEvent(new Event('fiza:auth-changed'));
       toasts('success', 'Phone number verified successfully!', 'verify-otp');
 
-      // 5️⃣ Close popup & control main Fiza AI flow
-      setTimeout(() => {
-        setPopup(false);
+      if (onAuthenticated) {
+        // Review owns the next state and keeps its draft mounted.
+        onAuthenticated(fullMobileNumber, Boolean(loginResponse.data?.user));
+        return;
+      }
 
-        if (setCurrentStep1) {
-          if (!loginResponse.data?.user) {
-            // new user
-            setCurrentStep1(1);
-          } else {
-            // existing user with preferences → step 2
-            const hasPreferences = loginResponse.data.user.userPreference;
-            setCurrentStep1(hasPreferences ? 2 : 1);
-          }
-        }
-      }, 100);
+      // 5️⃣ Resolve the destination BEFORE the auth overlay can disappear.
+      // flushSync guarantees the parent commits the correct screen first, so an
+      // existing user never gets one painted frame of onboarding.
+      const nextStep = loginResponse.data?.user?.userPreference ? 2 : 1;
+
+      if (setCurrentStep1) {
+        flushSync(() => {
+          setCurrentStep1(nextStep);
+        });
+      }
+
+      setPopup(false);
     } catch (error: any) {
       // eslint-disable-next-line no-console
       console.error('Error verifying OTP:', error);
@@ -279,30 +339,98 @@ export default function SignupFlow({
     setCurrentStep('signup');
   };
 
-  const handlePhoneChange = (value: string | undefined) => {
-    if (value) {
-      const phoneNumberObj = parsePhoneNumberFromString(value);
+  const handleCountryChange = (option: CountryOption | null) => {
+    if (!option) return;
 
-      if (phoneNumberObj) {
-        const countryCode = `+${phoneNumberObj.countryCallingCode}`;
-        const phoneNumber = phoneNumberObj.nationalNumber;
-
-        setFormData((prev) => ({
-          ...prev,
-          country_code: countryCode,
-          phone_number: phoneNumber?.toString() || '',
-          phoneNumber: value,
-        }));
-      }
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        country_code: '',
-        phone_number: '',
-        phoneNumber: '',
-      }));
-    }
+    countryTouchedRef.current = true;
+    setSelectedCountry(option.value);
+    setFormData((prev) => ({
+      ...prev,
+      country_code: option.dialCode,
+    }));
   };
+
+  const handlePhoneChange = (value: string) => {
+    const digitsOnly = value.replace(/\D/g, '');
+
+    setFormData((prev) => ({
+      ...prev,
+      phone_number: digitsOnly,
+    }));
+  };
+
+  if (variant === 'tracking-review') {
+    return (
+      <div className="mt-4 space-y-4">
+        <div className="rounded-2xl bg-[#F8F5FA] p-4">
+          <div className="text-xs font-extrabold uppercase tracking-widest text-[#75556F]">Fiza AI · Secure sign-in</div>
+          <p className="mt-2 text-sm text-[#665A69]">
+            {currentStep === 'signup'
+              ? 'Verify the mobile number associated with this order. Your review draft will stay here.'
+              : 'Enter the code sent to your verified mobile number.'}
+          </p>
+        </div>
+        {currentStep === 'signup' ? (
+          <>
+            <label className="block text-sm font-bold text-[#3C3040]">Mobile number</label>
+            <div className="flex gap-2">
+              <select aria-label="Country" value={selectedCountry}
+                onChange={(e) => {
+                  const option = COUNTRY_OPTIONS.find((c) => c.value === e.target.value);
+                  handleCountryChange(option || null);
+                }}
+                className="max-w-[118px] rounded-xl border border-[#DED5E2] bg-white p-2 text-sm">
+                {COUNTRY_OPTIONS.map((country) =>
+                  <option key={country.value} value={country.value}>{country.flag} {country.dialCode}</option>
+                )}
+              </select>
+              <input
+                aria-label="Mobile number"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                value={formData.phone_number}
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                placeholder="Mobile number"
+                className="min-w-0 flex-1 rounded-xl border border-[#DED5E2] bg-white px-3 py-3 outline-none focus:border-[#5F3055]"
+              />
+            </div>
+            {initialPhoneNumber && <p className="text-xs text-[#877B89]">Number filled from Darzee when available. You can change it.</p>}
+            <button type="button" disabled={!isPhoneNumberValid() || isLoading} onClick={handleSendOTP}
+              className="w-full rounded-xl bg-[#5F3055] py-3 text-sm font-bold text-white disabled:bg-[#BFB5C2]">
+              {isLoading ? 'Sending OTP…' : 'Send OTP'}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-medium">Verification code sent to {formData.country_code}{formData.phone_number}</p>
+            <input aria-label="Six-digit OTP" inputMode="numeric" autoComplete="one-time-code"
+              maxLength={6} value={formData.otp}
+              onChange={(e) => handleInputChange('otp', e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="Enter 6-digit OTP"
+              className="w-full rounded-xl border border-[#DED5E2] bg-white p-3 text-center text-lg tracking-widest outline-none" />
+            <button type="button" disabled={formData.otp.length !== 6 || isLoading} onClick={handleVerifyOTP}
+              className="w-full rounded-xl bg-[#5F3055] py-3 text-sm font-bold text-white disabled:bg-[#BFB5C2]">
+              {isLoading ? 'Verifying…' : 'Verify and sign in'}
+            </button>
+            <div className="flex justify-between text-xs font-bold text-[#5F3055]">
+              <button type="button" onClick={handleEditPhoneNumber} disabled={isLoading}>Change number</button>
+              <button type="button" onClick={handleResendCode} disabled={otpTimer > 0 || isLoading}>
+                {otpTimer > 0 ? 'Resend in ' + otpTimer + 's' : 'Resend OTP'}
+              </button>
+            </div>
+          </>
+        )}
+        <button type="button" onClick={onBack}
+          className="w-full rounded-xl border border-[#E7E1EA] py-2.5 text-sm font-bold text-[#5F3055]">
+          Back to review
+        </button>
+        <p className="text-center text-xs text-[#85798A]">
+          OTP signs you into Fiza AI. This preview does not publish reviews.
+        </p>
+      </div>
+    );
+  }
 
   if (currentStep === 'signup') {
     return (
@@ -326,24 +454,82 @@ export default function SignupFlow({
                   Enter mobile number
                 </span>
               </div>
-              <div className="flex items-center ">
-                <PhoneInput
-                  defaultCountry={defaultCountry}
-                  value={formData.phoneNumber}
-                  onChange={handlePhoneChange}
-                  international
-                  countryCallingCodeEditable={false}
-                  className="w-full h-12 rounded-md border-1 border-gray-300"
-                  inputStyle={{
-                    width: '100%',
-                    height: '100%',
-                    fontSize: '1.5rem',
-                    border: '1px solid black',
-                    Background: '#3b36360a',
+              <div className="space-y-2">
+                <Select
+                  value={selectedCountryOption}
+                  options={COUNTRY_OPTIONS}
+                  onChange={(option) => handleCountryChange(option)}
+                  isSearchable
+                  menuPortalTarget={
+                    typeof document !== 'undefined' ? document.body : undefined
+                  }
+                  menuPlacement="auto"
+                  placeholder="Search country"
+                  noOptionsMessage={() => 'No country found'}
+                  formatOptionLabel={(option) => (
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="text-lg leading-none">{option.flag}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#302735]">
+                        {option.label}
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-[#817784]">
+                        {option.dialCode}
+                      </span>
+                    </div>
+                  )}
+                  styles={{
+                    control: (base, state) => ({
+                      ...base,
+                      minHeight: 48,
+                      borderRadius: 12,
+                      borderColor: state.isFocused ? '#6E3563' : '#DDD5E0',
+                      boxShadow: state.isFocused
+                        ? '0 0 0 3px rgba(110,53,99,0.10)'
+                        : 'none',
+                      backgroundColor: '#FFFFFF',
+                    }),
+                    menu: (base) => ({
+                      ...base,
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      boxShadow: '0 16px 40px rgba(36,24,39,0.16)',
+                    }),
+                    menuPortal: (base) => ({
+                      ...base,
+                      zIndex: 1200,
+                    }),
+                    menuList: (base) => ({
+                      ...base,
+                      maxHeight: 240,
+                      padding: 6,
+                    }),
+                    option: (base, state) => ({
+                      ...base,
+                      borderRadius: 10,
+                      backgroundColor: state.isSelected
+                        ? '#F0E8F2'
+                        : state.isFocused
+                          ? '#F8F4F9'
+                          : '#FFFFFF',
+                      color: '#302735',
+                    }),
                   }}
-                  buttonStyle={{ background: '#3b36360a', border: '1px solid black' }}
-                  dropdownStyle={{ width: '350px' }}
                 />
+
+                <div className="flex h-12 overflow-hidden rounded-xl border border-[#DDD5E0] bg-white focus-within:border-[#6E3563] focus-within:ring-4 focus-within:ring-[#6E3563]/10">
+                  <div className="flex shrink-0 items-center border-r border-[#E8E1EA] bg-[#F8F5F9] px-3 text-sm font-bold text-[#5F3055]">
+                    {formData.country_code}
+                  </div>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    value={formData.phone_number}
+                    onChange={(event) => handlePhoneChange(event.target.value)}
+                    placeholder="Mobile number"
+                    className="min-w-0 flex-1 bg-transparent px-3 text-base text-[#302735] outline-none placeholder:text-[#A69DA8]"
+                  />
+                </div>
               </div>
             </div>
 

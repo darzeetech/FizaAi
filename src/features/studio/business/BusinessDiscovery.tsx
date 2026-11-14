@@ -8,11 +8,13 @@ import { normalizeCommerceCatalogResponse } from '../../commerce/catalog/normali
 import { catalogPriceLabel } from '../../commerce/pricing/catalogPrice';
 import { catalogItemDescription } from '../../commerce/catalog/itemDescription';
 import { clearStudioDiscoveryCache, loadGroupedStudioServices } from './studioDiscoveryBatch';
+import { loadGlobalStudioServicePage } from './studioGlobalServiceSearch';
 import type { FreeDesignReference } from './collectiveDesignRouting';
 import type { StudioInspirationChoice } from './StudioDiscoveryInspiration';
 import {
   classifyDiscoveryServices,
   discoveryServiceName,
+  discoveryServiceSearchTerms,
   DISCOVERY_CATEGORIES,
   type DiscoveryBusiness,
   type DiscoveryCategory,
@@ -168,6 +170,8 @@ export default function BusinessDiscovery({
   const [showAllOtherBusinesses, setShowAllOtherBusinesses] = useState(false);
   const [catalogPagesChecked, setCatalogPagesChecked] = useState(0);
   const [groupedDiscovery, setGroupedDiscovery] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState(false);
+  const globalIndexUsed = useRef(false);
   const [searchRevision, setSearchRevision] = useState(0);
   const requestId = useRef(0);
 
@@ -179,6 +183,8 @@ export default function BusinessDiscovery({
     // Don't show stale service matches after switching to another idea.
     setSubmitted(null);
     setResults([]);
+    setGlobalSearch(false);
+    globalIndexUsed.current = false;
     setPage(0);
     setLastPage(true);
     setShowAllServices(false);
@@ -200,6 +206,8 @@ export default function BusinessDiscovery({
       maxBudget: null, budgetCurrency: 'INR',
     });
     setResults([]);
+    setGlobalSearch(false);
+    globalIndexUsed.current = false;
     setPage(0);
     setLastPage(true);
     setError('');
@@ -279,6 +287,8 @@ export default function BusinessDiscovery({
     setCatalogErrors(0);
     setCatalogPagesChecked(0);
     setGroupedDiscovery(false);
+    setGlobalSearch(false);
+    globalIndexUsed.current = false;
     setShowAllServices(false);
     setShowAllOtherBusinesses(false);
     setPreview(null);
@@ -297,6 +307,54 @@ export default function BusinessDiscovery({
       setBusySearch(true);
       setError('');
       try {
+        // docs/fiza-studio-global-service-search-v1.md:
+        // Use the public service-name index across ALL eligible merchants,
+        // not the arbitrary first page of business profiles. The old grouped
+        // directory scan below remains a fallback while backend deploys.
+        const terms = discoveryServiceSearchTerms(filters.idea);
+        if (terms.length > 0) {
+          let indexed: Awaited<ReturnType<typeof loadGlobalStudioServicePage>> | null = null;
+          try {
+            indexed = await loadGlobalStudioServicePage(terms, page);
+          } catch {
+            // Retain the grouped public-directory fallback when the index
+            // is not deployed. Never mix directory pages with an active index.
+            if (globalIndexUsed.current) {
+              throw new Error('Unable to continue service search. Please retry.');
+            }
+          }
+          if (indexed) {
+            if (cancelled || requestId.current !== sequence) return;
+            const rows = indexed.hits;
+            const next: DiscoveryResult[] = rows.flatMap(({ business, service }) =>
+              classifyDiscoveryServices(business, [service], filters)
+            );
+            setResults((previous) => page === 0 ? next :
+              Array.from(new Map([...previous, ...next].map((row) =>
+                [`${row.business.userName}:${row.service?.id ?? 'none'}`, row] as const)).values()));
+            const uniqueBusinesses = new Set(rows.map((row) => row.business.userName)).size;
+            setCheckedCount((count) => page === 0 ? uniqueBusinesses : count + uniqueBusinesses);
+            setCatalogErrors(0);
+            setCatalogPagesChecked(0);
+            setGroupedDiscovery(true);
+            setGlobalSearch(true);
+            globalIndexUsed.current = true;
+            const finished = indexed.lastPage;
+            setLastPage(finished);
+            console.debug('FIZA_STUDIO_GLOBAL_SEARCH_PAGE', {
+              page,
+              services: rows.length,
+              relevant: next.length,
+              hasMore: !finished,
+            });
+            if (next.filter((row) => row.level === 'matching').length < 6 &&
+                !finished && page + 1 < SEARCH_SCAN_PAGES) {
+              setPage((current) => current === page ? current + 1 : current);
+            }
+            return;
+          }
+        }
+
         // Public discovery is a bounded snapshot. Item queries are deliberately
         // NOT sent to the business-name endpoint as if it indexed services.
         const baseUrl = `portfolio/fetch-all?pageNo=${page}&pageSize=${BUSINESS_PAGE_SIZE}`;
@@ -347,7 +405,10 @@ export default function BusinessDiscovery({
             grouped = await loadGroupedStudioServices(
               compatible.map((business) => business.userName)
             );
-            if (!cancelled && requestId.current === sequence) setGroupedDiscovery(true);
+            if (!cancelled && requestId.current === sequence) {
+              setGroupedDiscovery(true);
+              setGlobalSearch(false);
+            }
           } catch {
             // Old staging backend: keep the existing public catalog query flow.
             if (!cancelled && requestId.current === sequence) setGroupedDiscovery(false);
@@ -699,12 +760,14 @@ export default function BusinessDiscovery({
         <div className="mt-5 border-t border-[#ECE5ED] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-extrabold">Results from checked public catalogs</h3>
+              <h3 className="text-sm font-extrabold">
+                {globalSearch ? 'Public service search results' : 'Results from checked public catalogs'}
+              </h3>
               <p className="mt-1 text-[11px] text-[#807586]">
                 {busySearch ? 'Searching… ' : ''}{checkedCount} businesses inspected
                 {catalogErrors > 0 ? ` · ${catalogErrors} catalogs unavailable` : ''}
                 {groupedDiscovery ? (
-                  <> · Grouped public service search</>
+                  <> · {globalSearch ? 'Across public businesses' : 'Grouped public service search'}</>
                 ) : (
                   <>
                     {' · '}{catalogPagesChecked} public catalog pages checked
@@ -721,8 +784,9 @@ export default function BusinessDiscovery({
             </select>
           </div>
           <p className="mt-2 text-xs leading-5 text-[#857787]">
-            Search checks real listed services across multiple business pages.
-            A missing result is not proof that no business offers it; use Check more businesses to continue.
+            {globalSearch
+              ? 'Searching public service listings across businesses. Open a result to verify its current price and options.'
+              : 'Search checks listed services across business pages. If needed, search more businesses below.'}
           </p>
           {matching.length > 0 && (
             <div className="mt-5">
@@ -758,6 +822,13 @@ export default function BusinessDiscovery({
               {renderUnverified(unverified)}
             </section>
           )}
+          {!busySearch && globalSearch && matching.length === 0 &&
+            related.length === 0 && (
+              <p className="mt-4 rounded-xl bg-[#F9F6FA] p-3 text-sm text-[#817486]">
+                No relevant services in these results. Try a simpler item name
+                {lastPage ? '.' : ' or load more matches.'}
+              </p>
+            )}
           {!busySearch && checkedCount > 0 && !visible.length && (
             <p className="mt-4 rounded-xl bg-[#F9F6FA] p-3 text-sm text-[#817486]">
               No businesses from the checked sample match your city filter.
@@ -765,12 +836,17 @@ export default function BusinessDiscovery({
             </p>
           )}
           {!busySearch && checkedCount === 0 && !error && (
-            <p className="mt-4 text-sm text-[#837588]">No public businesses in this directory page.</p>
+            <p className="mt-4 text-sm text-[#837588]">
+              {globalSearch
+                ? 'No matching public services found. Try a broader item name or fewer filters.'
+                : 'No public businesses in this directory page.'}
+            </p>
           )}
           {!lastPage && (
             <button type="button" disabled={busySearch} onClick={() => setPage(current => current + 1)}
               className="mt-4 w-full rounded-xl border border-[#D9CDDD] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40">
-              {busySearch ? 'Searching more…' : 'Search more businesses'}
+              {busySearch ? 'Searching more…' :
+                globalSearch ? 'Load more matching services' : 'Search more businesses'}
             </button>
           )}
         </div>

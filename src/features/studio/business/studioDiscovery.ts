@@ -188,6 +188,22 @@ const ITEM_ALIASES: string[][] = [
   ['alteration', 'alterations', 'repair', 'repairs'],
 ];
 
+/**
+ * docs/fiza-studio-search-open-ux-qa-v1.md
+ * Send bounded service nouns and known synonyms to the global public index,
+ * not the full free-text design prompt or unrelated adjectives/measurements.
+ */
+export function discoveryServiceSearchTerms(idea: string): string[] {
+  const words = discoveryIntentWords(idea);
+  for (const word of words) {
+    const aliases = ITEM_ALIASES.find((group) =>
+      group.some((alias) => word.length >= 3 && alias.startsWith(word))
+    );
+    if (aliases) return Array.from(new Set(aliases)).filter((term) => term.length >= 2).slice(0, 8);
+  }
+  return words.filter((word) => /^[a-z0-9]{2,30}$/.test(word)).slice(-3);
+}
+
 function hasItemConceptMatch(words: string[], serviceName: string): boolean {
   return words.some((word) => ITEM_ALIASES.some((aliases) =>
     aliases.some((alias) => alias.startsWith(word) && word.length >= 3) &&

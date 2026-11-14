@@ -4,6 +4,7 @@ import {
   servicePieceCount,
   serviceGender,
   discoveryIntentWords,
+  discoveryServiceSearchTerms,
   discoveryServiceCurrency,
   discoveryServicePrice,
   discoveryWithinBudget,
@@ -120,6 +121,19 @@ describe('Business Studio public catalog discovery', () => {
     expect(results.map(item => item.level)).toEqual(['related', 'related', 'matching']);
     expect(results[0].reason).toContain('Alteration');
     expect(results[1].reason).toContain('Different garment audience');
+  });
+
+  it('generates safe global catalog search terms from item intent', () => {
+    expect(discoveryServiceSearchTerms('an elegant wedding gown')).toEqual([
+      'gown', 'dress', 'dresses', 'frock',
+    ]);
+    expect(discoveryServiceSearchTerms('pan')).toEqual([
+      'trouser', 'trousers', 'pant', 'pants',
+    ]);
+    expect(discoveryServiceSearchTerms('6 seater wooden dining table')).toEqual([
+      'table', 'tables',
+    ]);
+    expect(discoveryServiceSearchTerms('under $500')).toEqual([]);
   });
 
   it('finds partial and synonymous service names without exact wording', () => {

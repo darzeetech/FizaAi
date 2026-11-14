@@ -1,60 +1,57 @@
 import { api } from '../../../utils/apiRequest';
 import {
-  classifyDiscoveryServices,
-  discoverySearchTerms,
   normalizeDiscoveryBusiness,
-  type DiscoveryPreferences,
-  type DiscoveryResult,
+  type DiscoveryBusiness,
   type DiscoveryService,
 } from './studioDiscovery';
 
-export type GlobalStudioServicePage = {
-  results: DiscoveryResult[];
-  totalItems: number;
-  hasMore: boolean;
+export type GlobalStudioServiceHit = {
+  business: DiscoveryBusiness;
+  service: DiscoveryService;
 };
 
 /**
- * docs/fiza-studio-global-service-search-frontend-qa-v2.md
- * Read only eligible published public service-name summaries, never POS data.
+ * docs/fiza-studio-global-service-search-frontend-qa-v1.md
+ * Public, paginated service-name index across all eligible merchants.
+ * Never returns private POS items or guesses business identity.
  */
-export async function searchGlobalStudioServices(
-  filters: DiscoveryPreferences,
+export async function loadGlobalStudioServicePage(
+  terms: string[],
   page: number
-): Promise<GlobalStudioServicePage> {
-  const terms = discoverySearchTerms(filters.idea);
-  if (!terms.length) throw new Error('A service name is needed for global search.');
-  const response = await api.getRequest(
-    'public/commerce/discovery/search?terms=' +
-      encodeURIComponent(terms.join('|')) +
-      '&page=' + page + '&size=24',
-    {},
-    { silent: true }
-  );
-  const data = response?.data;
-  if (!response?.status || !Array.isArray(data?.content)) {
-    throw new Error('Global public service search is unavailable.');
+): Promise<{ hits: GlobalStudioServiceHit[]; lastPage: boolean }> {
+  if (
+    !terms.length ||
+    terms.length > 8 ||
+    terms.some((term) => !/^[a-z0-9]{2,30}$/.test(term)) ||
+    !Number.isSafeInteger(page) ||
+    page < 0 ||
+    page > 200
+  ) {
+    throw new Error('Invalid public Studio service search.');
   }
-  const results: DiscoveryResult[] = data.content.flatMap((hit: any) => {
-    const business = normalizeDiscoveryBusiness(hit?.business);
-    const service = hit?.service as DiscoveryService | undefined;
-    if (!business || !service || service.type !== 'service' ||
-      !Number.isSafeInteger(Number(service.id)) || Number(service.id) <= 0) return [];
-    if (filters.city.trim() &&
-      !(business.city || '').toLowerCase().includes(filters.city.trim().toLowerCase())) {
+  const url = `public/commerce/discovery/search?terms=${encodeURIComponent(
+    terms.join('|')
+  )}&page=${page}&size=24`;
+  const response = await api.getRequest(url, {}, { silent: true });
+  if (!response?.status || !Array.isArray(response?.data?.content)) {
+    throw new Error('Public Studio service search is unavailable.');
+  }
+  const content = response.data.content as unknown[];
+  const hits: GlobalStudioServiceHit[] = content.slice(0, 24).flatMap((entry: any) => {
+    const business = normalizeDiscoveryBusiness(entry?.business);
+    const service = entry?.service;
+    if (
+      !business ||
+      service?.type !== 'service' ||
+      !Number.isSafeInteger(Number(service.id)) ||
+      Number(service.id) < 1
+    ) {
       return [];
     }
-    return classifyDiscoveryServices(business, [service], filters);
+    return [{ business, service: service as DiscoveryService }];
   });
-  const unique = Array.from(new Map(results.map((result) => [
-    result.business.userName + ':' + result.service?.id, result,
-  ] as const)).values());
-  const totalPages = Number(data.totalPages);
-  const hasMore = data.isLastPage === false || data.lastPage === false ||
-    (Number.isFinite(totalPages) && totalPages > 0 && page + 1 < totalPages);
-  return {
-    results: unique,
-    totalItems: Number(data.totalItems || 0),
-    hasMore,
-  };
+  const lastPage = Boolean(
+    response.data.lastPage ?? response.data.isLastPage ?? content.length < 24
+  );
+  return { hits, lastPage };
 }

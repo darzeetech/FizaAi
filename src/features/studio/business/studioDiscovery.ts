@@ -177,7 +177,7 @@ const ITEM_ALIASES: string[][] = [
   ['trouser', 'trousers', 'pant', 'pants'],
   ['sofa', 'couch', 'settee'],
   ['jacket', 'blazer'],
-  ['suit', 'suits', 'suiting'],
+  ['suit', 'suits'],
   ['shirt', 'shirts'],
   ['kurta', 'kurti'],
   ['lehenga', 'lehnga'],
@@ -189,25 +189,19 @@ const ITEM_ALIASES: string[][] = [
 ];
 
 /**
- * docs/fiza-studio-global-service-search-frontend-qa-v2.md
- * Search item nouns and their bounded synonyms first. Broad audience/style
- * adjectives otherwise bury exact items in unrelated paginated results.
+ * docs/fiza-studio-search-open-ux-qa-v1.md
+ * Send bounded service nouns and known synonyms to the global public index,
+ * not the full free-text design prompt or unrelated adjectives/measurements.
  */
-export function discoverySearchTerms(idea: string): string[] {
-  const words = discoveryIntentWords(idea).filter((word) =>
-    /^[a-z0-9]{2,30}$/.test(word)
-  );
-  const aliasGroup = ITEM_ALIASES.find((aliases) =>
-    words.some((word) => aliases.some((alias) =>
-      alias === word || (word.length >= 3 && alias.startsWith(word))
-    ))
-  );
-  const audience = new Set(['men', 'mens', 'women', 'womens', 'ladies', 'male', 'female']);
-  const terms = aliasGroup
-    ? [...aliasGroup, ...words.filter((word) => !audience.has(word))]
-    : words.filter((word) => !audience.has(word));
-  return Array.from(new Set(terms.filter((term) => /^[a-z0-9]{2,30}$/.test(term))))
-    .slice(0, 8);
+export function discoveryServiceSearchTerms(idea: string): string[] {
+  const words = discoveryIntentWords(idea);
+  for (const word of words) {
+    const aliases = ITEM_ALIASES.find((group) =>
+      group.some((alias) => word.length >= 3 && alias.startsWith(word))
+    );
+    if (aliases) return Array.from(new Set(aliases)).filter((term) => term.length >= 2).slice(0, 8);
+  }
+  return words.filter((word) => /^[a-z0-9]{2,30}$/.test(word)).slice(-3);
 }
 
 function hasItemConceptMatch(words: string[], serviceName: string): boolean {

@@ -4,7 +4,7 @@ import {
   servicePieceCount,
   serviceGender,
   discoveryIntentWords,
-  discoverySearchTerms,
+  discoveryServiceSearchTerms,
   discoveryServiceCurrency,
   discoveryServicePrice,
   discoveryWithinBudget,
@@ -123,6 +123,19 @@ describe('Business Studio public catalog discovery', () => {
     expect(results[1].reason).toContain('Different garment audience');
   });
 
+  it('generates safe global catalog search terms from item intent', () => {
+    expect(discoveryServiceSearchTerms('an elegant wedding gown')).toEqual([
+      'gown', 'dress', 'dresses', 'frock',
+    ]);
+    expect(discoveryServiceSearchTerms('pan')).toEqual([
+      'trouser', 'trousers', 'pant', 'pants',
+    ]);
+    expect(discoveryServiceSearchTerms('6 seater wooden dining table')).toEqual([
+      'table', 'tables',
+    ]);
+    expect(discoveryServiceSearchTerms('under $500')).toEqual([]);
+  });
+
   it('finds partial and synonymous service names without exact wording', () => {
     expect(serviceRelevance({
       id: 901, type: 'service', name: 'Elegant evening dress',
@@ -185,22 +198,5 @@ describe('Business Studio public catalog discovery', () => {
       .toBe('matching');
     expect(serviceRelevance(service, {...pref, category: 'Clothing'}).level)
       .toBe('unverified');
-  });
-});
-
-describe('Global public service search term selection', () => {
-  it('uses suit synonyms before broad gender words', () => {
-    expect(discoverySearchTerms('mens suit')).toEqual(['suit', 'suits', 'suiting']);
-    expect(discoverySearchTerms('wedding gown')).toEqual(['gown', 'dress', 'dresses', 'frock', 'wedding']);
-  });
-  it('keeps category and audience checks for suit variants', () => {
-    const results = classifyDiscoveryServices(merchant, [
-      {id: 401, type: 'service', name: 'Made-to-Measure Suit'},
-      {id: 402, type: 'service', name: 'Women Suit'},
-      {id: 403, type: 'service', name: 'Men Shirt'},
-    ] as DiscoveryService[], {...pref, idea: 'mens suit', category: 'Clothing'});
-    expect(results.filter((row) => row.level === 'matching').map((row) => row.service?.id))
-      .toEqual([401]);
-    expect(results.find((row) => row.service?.id === 402)?.level).toBe('related');
   });
 });

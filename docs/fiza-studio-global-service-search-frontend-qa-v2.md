@@ -1,21 +1,19 @@
-# Fiza AI Studio — global public service discovery and results UX (QA v2)
+# Fiza AI Studio — results UX on global public service index (QA v2)
 
 ## Impact analysis
-- Typed service search now uses the existing global public service-name index, with 24 candidates per page across eligible published businesses, rather than first 32 directory profiles.
-- Legacy grouped catalog scan remains a bounded fallback for older staging backends and category-only browsing.
-- Synonym terms are bounded to eight. Category, gender, piece count, alteration, city and starting-price safeguards remain; unrelated products cannot be promoted as services.
-- Search scrolls to results on first response. Inline search and category/city/budget filters have an explicit Update results action.
-- Other businesses collapse when matching services exist. A single partial business suggestion requires explicit selection.
+- Builds on the global public service-name search added by the QA parent branch (not a duplicate endpoint/client).
+- Studio scrolls to the result section after the first search response; inline search/category/city/budget fields let customers refine and explicitly Update results.
+- Global service-name searches may progressively inspect up to eight pages (24 public index hits each) when too few relevant services are returned, with manual Load more for further pages.
+- Other businesses are collapsed when matching/related services exist. Partial merchant-name suggestions always require explicit selection.
+- Existing global index, grouped fallback, category, gender, piece-count, alteration and budget safeguards remain intact.
 
-## Developer function references and logs
-- studioDiscovery.discoverySearchTerms: item noun/synonym query construction.
-- studioGlobalServiceSearch.searchGlobalStudioServices: public-only index, paging, result validation and classification.
-- BusinessDiscovery: global-first, fallback, results scroll, inline filter application; FIZA_STUDIO_GLOBAL_SEARCH_PAGE logs counts/page only.
-- studioBusinessSearch.resolveBusinessChoice: no guessing from partial names.
+## Developer functions and logs
+- BusinessDiscovery uses existing discoveryServiceSearchTerms and loadGlobalStudioServicePage. FIZA_STUDIO_GLOBAL_SEARCH_PAGE logs page and aggregate counts only.
+- studioBusinessSearch.resolveBusinessChoice: explicit choice required for partial matches.
 
 ## Validation
-- Added Jest coverage for synonyms, audience, pagination, public service filtering, city/budget and partial-name selection.
-- Pending TypeScript, Jest, CRA build, mobile QA, endpoint staging availability and search pagination.
+- Added regression test for single partial business match. Existing global-search tests from parent QA branch retained.
+- Pending TypeScript, Jest, CRA build, endpoint staging validation and real-device scrolling/filtering/pagination QA.
 
 ## Database/schema impact
-None. Read-only existing public service endpoint, no migration, new column or backend writes.
+None. No migrations, backend writes or new database columns.

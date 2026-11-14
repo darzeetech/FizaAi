@@ -27,6 +27,8 @@ jobs:
           npx prettier --check
           src/features/studio/business/studioBusinessSearch.ts
           src/features/studio/business/studioBusinessSearch.test.ts
+          src/features/studio/business/studioGlobalServiceSearch.ts
+          src/features/studio/business/studioGlobalServiceSearch.test.ts
       - name: TypeScript compile check
         run: npx tsc --noEmit --pretty false
       - name: Search behavior regression tests
@@ -36,6 +38,7 @@ jobs:
           npm test -- --watch=false --runInBand --runTestsByPath
           src/features/studio/business/studioBusinessSearch.test.ts
           src/features/studio/business/studioDiscovery.test.ts
+          src/features/studio/business/studioGlobalServiceSearch.test.ts
           src/features/studio/business/studioDiscoveryBatch.test.ts
       - name: QA-compatible bundle
         env:

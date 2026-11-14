@@ -1,60 +1,61 @@
 import { api } from '../../../utils/apiRequest';
-import { searchGlobalStudioServices } from './studioGlobalServiceSearch';
-import type { DiscoveryPreferences } from './studioDiscovery';
+import { loadGlobalStudioServicePage } from './studioGlobalServiceSearch';
 
-jest.mock('../../../utils/apiRequest', () => ({
-  api: { getRequest: jest.fn() },
-}));
+jest.mock('../../../utils/apiRequest', () => ({ api: { getRequest: jest.fn() } }));
 const request = api.getRequest as jest.Mock;
-const filters: DiscoveryPreferences = {
-  idea: 'mens suit', category: 'Clothing', city: '',
-  maxBudget: null, budgetCurrency: 'INR',
-};
+
 beforeEach(() => request.mockReset());
 
-test('global search paginates public service names and filters by audience', async () => {
+test('indexes public services across the directory with a single quiet GET', async () => {
   request.mockResolvedValue({
     status: true,
     data: {
       content: [
-        { business: {userName: 'maker', tailorName: 'Maker', city: 'Patiala'},
-          service: {id: 11, type: 'service', name: '3 Piece Men Suit'} },
-        { business: {userName: 'maker', tailorName: 'Maker', city: 'Patiala'},
-          service: {id: 12, type: 'service', name: 'Women Suit'} },
-        { business: {userName: 'maker', tailorName: 'Maker', city: 'Patiala'},
-          service: {id: 13, type: 'product', name: 'Men Suit'} },
+        {
+          business: {
+            userName: 'fashionspecialist1',
+            tailorName: 'Veda',
+            city: 'Agra',
+            country: 'India',
+          },
+          service: { type: 'service', id: 901, name: 'Wedding Dress', price: 4000 },
+        },
       ],
-      totalItems: 64, totalPages: 3, currentPage: 0, isLastPage: false,
+      lastPage: true,
     },
   });
-  const result = await searchGlobalStudioServices(filters, 0);
+  const result = await loadGlobalStudioServicePage(['gown', 'dress'], 0);
+  expect(result.hits).toHaveLength(1);
+  expect(result.hits[0].business.tailorName).toBe('Veda');
+  expect(result.hits[0].service.name).toBe('Wedding Dress');
+  expect(result.lastPage).toBe(true);
   expect(request).toHaveBeenCalledWith(
-    expect.stringContaining('discovery/search?terms=suit%7Csuits%7Csuiting&page=0&size=24'),
-    {}, {silent: true}
+    expect.stringContaining('terms=gown%7Cdress'),
+    {},
+    { silent: true }
   );
-  expect(result.hasMore).toBe(true);
-  expect(result.results.map((row) => row.service?.id)).toEqual([11, 12]);
-  expect(result.results.map((row) => row.level)).toEqual(['matching', 'related']);
 });
 
-test('city and price filters never promote unknown or mismatched records', async () => {
+test('rejects malformed and private-looking records without inventing business IDs', async () => {
   request.mockResolvedValue({
     status: true,
-    data: { content: [
-      {business: {userName: 'maker', city: 'Patiala'},
-        service: {id: 11, type: 'service', name: 'Men Suit', price: 10000, currency: 'INR'}},
-      {business: {userName: 'maker2', city: 'Boston'},
-        service: {id: 12, type: 'service', name: 'Men Suit', price: 10000, currency: 'USD'}},
-    ], isLastPage: true },
+    data: {
+      content: [
+        { business: { userName: '../private' }, service: { type: 'service', id: 1 } },
+        { business: { userName: 'public' }, service: { type: 'product', id: 2 } },
+        { business: { userName: 'real' }, service: { type: 'service', id: 3 } },
+      ],
+      lastPage: true,
+    },
   });
-  const result = await searchGlobalStudioServices({
-    ...filters, city: 'Patiala', maxBudget: 5000,
-  }, 0);
-  expect(result.results).toHaveLength(0);
-  expect(result.hasMore).toBe(false);
+  const result = await loadGlobalStudioServicePage(['suit'], 0);
+  expect(result.hits.map((hit) => hit.business.userName)).toEqual(['real']);
 });
 
-test('invalid public search responses fail for safe directory fallback', async () => {
-  request.mockResolvedValue({status: false});
-  await expect(searchGlobalStudioServices(filters, 0)).rejects.toThrow('unavailable');
+test('invalid terms or unavailable API fail closed for grouped-catalog fallback', async () => {
+  await expect(loadGlobalStudioServicePage(['../admin'], 0)).rejects.toThrow('Invalid');
+  await expect(loadGlobalStudioServicePage(['suit'], 999)).rejects.toThrow('Invalid');
+  expect(request).not.toHaveBeenCalled();
+  request.mockResolvedValue({ status: false });
+  await expect(loadGlobalStudioServicePage(['suit'], 0)).rejects.toThrow('unavailable');
 });

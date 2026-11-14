@@ -1,0 +1,56 @@
+name: Format purchased materials approval files (no deployment)
+on:
+  push:
+    branches:
+      - feature/fiza-approval-purchased-material-lines-v1
+    paths:
+      - '.github/workflows/fiza-purchased-material-scoped-format.yml'
+      - 'src/features/studio/business/BusinessAIStudio.tsx'
+      - 'src/features/commerce/aiApprovals/customerAiApprovalApi.ts'
+      - 'src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx'
+      - 'src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts'
+permissions:
+  contents: write
+jobs:
+  format-purchase-approvals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/fiza-approval-purchased-material-lines-v1
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Format only purchased-material feature files
+        run: |
+          npx prettier --write src/features/studio/business/BusinessAIStudio.tsx src/features/commerce/aiApprovals/customerAiApprovalApi.ts src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
+          npx prettier --check src/features/studio/business/BusinessAIStudio.tsx src/features/commerce/aiApprovals/customerAiApprovalApi.ts src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
+      - name: Commit scoped formatting if needed
+        shell: bash
+        run: |
+          git add -- src/features/studio/business/BusinessAIStudio.tsx src/features/commerce/aiApprovals/customerAiApprovalApi.ts src/features/commerce/aiApprovals/FizaAiApprovalPanel.tsx src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
+          if git diff --cached --quiet; then
+            echo 'No feature-specific formatting changes'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'style(fiza): format purchased-material approval files'
+          git push origin HEAD:refs/heads/feature/fiza-approval-purchased-material-lines-v1
+      - name: Verify TypeScript and approval contract
+        run: |
+          npx tsc --noEmit --pretty false
+          CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/aiApprovals/customerAiApprovalApi.test.ts
+      - name: Stage build without unrelated legacy repository-wide ESLint backlog
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+          GENERATE_SOURCEMAP: 'false'
+          REACT_APP_FIZA_AI_APPROVAL_ENABLED: 'true'
+          REACT_APP_ENVIRONMENT: 'stage'
+          REACT_APP_BASE_API_URL: 'https://backend.stage.darzeeapp.com/'
+        run: npm run build

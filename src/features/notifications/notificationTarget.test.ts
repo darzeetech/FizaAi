@@ -1,57 +1,92 @@
 import { api } from '../../utils/apiRequest';
-import { resolveNotificationTarget } from './notificationTarget';
+import { readFizaCheckoutOwner } from '../commerce/checkout/checkoutOwner';
+import { resolveNotificationDestination } from './notificationTarget';
 
 jest.mock('../../utils/apiRequest', () => ({
   api: { getRequest: jest.fn() },
 }));
+jest.mock('../commerce/checkout/checkoutOwner', () => ({
+  readFizaCheckoutOwner: jest.fn(),
+}));
 const get = api.getRequest as jest.Mock;
+const owner = readFizaCheckoutOwner as jest.Mock;
 
 beforeEach(() => {
   get.mockReset();
+  owner.mockReset();
+  owner.mockReturnValue('verified:owner-1');
 });
 
-test('verifies boutique identity before resolving proposal destination', async () => {
-  get.mockImplementation(async (path: string) => {
-    if (path.includes('fetch-all')) {
-      return {
-        status: true,
-        data: {
-          content: [
-            { userName: 'other', tailorName: 'Other' },
-            { userName: 'right', tailorName: 'Right Business' },
-          ],
-          lastPage: true,
-        },
-      };
-    }
+test('checked-out historical approval opens completed My Orders even without merchant profile', async () => {
+  get.mockResolvedValue({
+    status: true,
+    data: {
+      approvalId: 21,
+      boutiqueId: 7,
+      businessUsername: null,
+      approvalStatus: 'CHECKED_OUT',
+      completedOrderId: 390,
+    },
+  });
 
+  await expect(resolveNotificationDestination(21, 7)).resolves.toEqual({
+    kind: 'order',
+    orderId: 390,
+  });
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(get).toHaveBeenCalledWith('customer/marketplace-design-history/21');
+});
+
+test('active approval opens its verified merchant panel without portfolio scanning', async () => {
+  get.mockResolvedValue({
+    status: true,
+    data: {
+      approvalId: 20,
+      boutiqueId: 8,
+      businessUsername: 'right-business',
+      businessName: 'Right Business',
+      approvalStatus: 'APPROVED',
+      completedOrderId: null,
+    },
+  });
+  await expect(resolveNotificationDestination(20, 8)).resolves.toEqual({
+    kind: 'approval',
+    approvalId: 20,
+    username: 'right-business',
+    name: 'Right Business',
+  });
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test('fails closed on wrong boutique and invalid/missing owner', async () => {
+  get.mockResolvedValue({
+    status: true,
+    data: {
+      approvalId: 20,
+      boutiqueId: 999,
+      businessUsername: 'unrelated',
+      approvalStatus: 'APPROVED',
+    },
+  });
+  await expect(resolveNotificationDestination(20, 8)).resolves.toBeNull();
+  get.mockClear();
+  owner.mockReturnValue(null);
+  await expect(resolveNotificationDestination(20, 8)).resolves.toBeNull();
+  expect(get).not.toHaveBeenCalled();
+});
+
+test('does not navigate from a response belonging to the previous signed-in owner', async () => {
+  get.mockImplementation(async () => {
+    owner.mockReturnValue('verified:owner-2');
     return {
       status: true,
       data: {
-        commerce: {
-          boutique_id: path.includes('right') ? 99001 : 100,
-          enabled: true,
-          customer_safe: true,
-        },
-        base_info: { user_name: path.includes('right') ? 'right' : 'other' },
+        approvalId: 21,
+        boutiqueId: 7,
+        approvalStatus: 'CHECKED_OUT',
+        completedOrderId: 390,
       },
     };
   });
-
-  await expect(resolveNotificationTarget(99001)).resolves.toEqual({
-    username: 'right',
-    name: 'Right Business',
-  });
-});
-
-test('fails closed when none of the portfolios match', async () => {
-  get.mockImplementation(async (path: string) => {
-    if (path.includes('fetch-all')) {
-      return { status: true, data: { content: [{ userName: 'unrelated' }], lastPage: true } };
-    }
-
-    return { status: true, data: { commerce: { boutique_id: 99999 } } };
-  });
-
-  await expect(resolveNotificationTarget(99002)).resolves.toBeNull();
+  await expect(resolveNotificationDestination(21, 7)).resolves.toBeNull();
 });

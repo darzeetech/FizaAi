@@ -26,17 +26,14 @@ export default function MarketplaceNotificationPanel({
     setOpening(entry.id);
 
     try {
-      // Persist read acknowledgement before reloading into My Orders.
-      if (entry.orderId && !entry.readAt) {
-        await markRead(entry.id);
-      }
+      // docs/fiza-notification-direct-approval-destination-qa-v1.md:
+      // Both explicit orders and CHECKED_OUT approval notifications can navigate
+      // immediately. Acknowledge the click before leaving this browser page.
+      if (!entry.readAt) await markRead(entry.id);
 
       const opened = await onOpen(entry);
-
-      if (opened && !entry.readAt && !entry.orderId) {
-        void markRead(entry.id);
-      } else if (!opened) {
-        setOpenError('Could not open this update. Find your order in Fiza AI My Orders.');
+      if (!opened) {
+        setOpenError('Could not open this update. Try Design history or Fiza AI My Orders.');
       }
     } catch {
       setOpenError('Could not open this notification. Please try again.');

@@ -1,83 +1,56 @@
 import { api } from '../../utils/apiRequest';
-import { resolveCommerceBusiness } from '../commerce/business/resolveCommerceBusiness';
+import { readFizaCheckoutOwner } from '../commerce/checkout/checkoutOwner';
 
-type Candidate = { userName: string; tailorName?: string };
-export type NotificationTarget = { username: string; name: string };
-const cache = new Map<number, NotificationTarget>();
-
-/** docs/fiza-marketplace-notification-preview-v1.md
- * A notification only carries boutiqueId. Discover published portfolio usernames
- * and VERIFY the boutique ID using the existing public commerce-detail endpoint.
- * Never guess a merchant by list index or use a different merchant's approval.
- * Unpublished businesses need an eventual authenticated backend destination API.
+/**
+ * docs/fiza-notification-direct-approval-destination-qa-v1.md
+ * Resolve a historical approval from the verified customer's saved approval ID.
+ * Never scan public merchants or guess a boutique from its position in a feed.
+ * CHECKED_OUT approvals with a persisted order open authenticated My Orders.
  */
-export async function resolveNotificationTarget(
-  boutiqueId: number,
-  known: Candidate[] = []
-): Promise<NotificationTarget | null> {
-  if (!Number.isSafeInteger(boutiqueId) || boutiqueId <= 0) {
+export type NotificationDestination =
+  | { kind: 'order'; orderId: number }
+  | { kind: 'approval'; username: string; name: string; approvalId: number };
+
+export async function resolveNotificationDestination(
+  approvalId: number,
+  expectedBoutiqueId: number
+): Promise<NotificationDestination | null> {
+  if (
+    !Number.isSafeInteger(approvalId) ||
+    approvalId < 1 ||
+    !Number.isSafeInteger(expectedBoutiqueId) ||
+    expectedBoutiqueId < 1
+  ) {
     return null;
   }
+  const owner = readFizaCheckoutOwner();
+  if (!owner?.startsWith('verified:')) return null;
 
-  const cached = cache.get(boutiqueId);
-  if (cached) {
-    return cached;
+  try {
+    const response = await api.getRequest(`customer/marketplace-design-history/${approvalId}`);
+    if (readFizaCheckoutOwner() !== owner || !response?.status) return null;
+    const entry = response.data;
+    // Defend the UI from stale, mismatched or unexpected server records.
+    if (
+      Number(entry?.approvalId) !== approvalId ||
+      Number(entry?.boutiqueId) !== expectedBoutiqueId
+    ) {
+      return null;
+    }
+    const orderId = Number(entry?.completedOrderId);
+    if (entry?.approvalStatus === 'CHECKED_OUT' && Number.isSafeInteger(orderId) && orderId > 0) {
+      return { kind: 'order', orderId };
+    }
+    const username = String(entry?.businessUsername || '');
+    if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) return null;
+    return {
+      kind: 'approval',
+      username,
+      name: String(entry?.businessName || username).slice(0, 140),
+      approvalId,
+    };
+  } catch {
+    // Wrong-owner approval, deleted merchant or unavailable backend fails closed.
+    return null;
   }
-
-  const candidates = new Map<string, Candidate>();
-  known.forEach((item) => {
-    if (item.userName) {
-      candidates.set(item.userName, item);
-    }
-  });
-
-  // Browsable merchant directory; bounded pages for safety and load control.
-  for (let page = 0; page < 5 && candidates.size < 150; page += 1) {
-    const response = await api.getRequest(`portfolio/fetch-all?pageNo=${page}&pageSize=40`);
-    const content = response?.data?.content;
-    if (!response?.status || !Array.isArray(content)) {
-      break;
-    }
-
-    content.forEach((item: Candidate) => {
-      if (item.userName && candidates.size < 150) {
-        candidates.set(item.userName, item);
-      }
-    });
-    if (response.data.lastPage || response.data.isLastPage || content.length === 0) {
-      break;
-    }
-  }
-
-  const all = Array.from(candidates.values());
-  // Limit concurrent detail lookups; fail closed rather than open a wrong proposal.
-  for (let index = 0; index < all.length; index += 5) {
-    const matches = await Promise.all(
-      all.slice(index, index + 5).map(async (item) => {
-        try {
-          const response = await api.getRequest(
-            `portfolio/fetch-by-username?username=${encodeURIComponent(item.userName)}`
-          );
-          if (!response?.status) {
-            return null;
-          }
-
-          const business = resolveCommerceBusiness(response.data, item.userName);
-          return business.boutiqueId === boutiqueId
-            ? { username: item.userName, name: item.tailorName || item.userName }
-            : null;
-        } catch {
-          return null;
-        }
-      })
-    );
-
-    const found = matches.find((item) => item !== null);
-    if (found) {
-      cache.set(boutiqueId, found);
-      return found;
-    }
-  }
-
-  return null;
 }

@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import MarketplaceNotificationPanel from '../../notifications/MarketplaceNotificationPanel';
 import { useMarketplaceInbox } from '../../notifications/MarketplaceInboxContext';
 import type { MarketplaceInboxEntry } from '../../notifications/MarketplaceInboxContext';
-import { resolveNotificationTarget } from '../../notifications/notificationTarget';
+import { resolveNotificationDestination } from '../../notifications/notificationTarget';
 import { isMarketplaceNotificationsPreviewEnabled } from '../../notifications/previewFlag';
 import FizaGlobalDesignHistory from '../../notifications/FizaGlobalDesignHistory';
 import type { GlobalDesignHistoryEntry } from '../../notifications/FizaGlobalDesignHistory';
@@ -131,17 +131,27 @@ export default function FizaApprovalUpdates({
       return false;
     }
 
-    const target = await resolveNotificationTarget(entry.boutiqueId);
+    // docs/fiza-notification-direct-approval-destination-qa-v1.md:
+    // Resolve directly from this verified customer's historical approval,
+    // not by scanning public merchant profiles. Completed orders open My Orders.
+    const destination = await resolveNotificationDestination(entry.approvalId, entry.boutiqueId);
+    if (!destination || readFizaCheckoutOwner() !== owner) return false;
 
-    if (!target || readFizaCheckoutOwner() !== owner) {
-      return false;
+    if (destination.kind === 'order') {
+      const target = new URL(window.location.href);
+      target.searchParams.set('fiza_panel', 'orders');
+      target.searchParams.set('focus_order_id', String(destination.orderId));
+      window.location.assign(target.toString());
+      return true;
     }
 
-    setRequestId(entry.approvalId);
-    setDetailBusiness(target);
+    setRequestId(destination.approvalId);
+    setDetailBusiness({
+      username: destination.username,
+      name: destination.name,
+    });
     setExpanded(false);
     setDetailOpen(true);
-
     return true;
   };
 
@@ -161,7 +171,11 @@ export default function FizaApprovalUpdates({
       {/* docs/fiza-qa-notification-test-popup-cleanup-v1.md: push consent inside bell; no QA send popup. */}
       <FizaWebPushOptIn signedIn={Boolean(owner?.startsWith('verified:'))} controlsOnly />
       {isMarketplaceNotificationsPreviewEnabled() && owner && (
-        <div role="tablist" aria-label="Notification categories" className="mx-3 mt-3 flex shrink-0 rounded-lg bg-[#F5EFF6] p-1">
+        <div
+          role="tablist"
+          aria-label="Notification categories"
+          className="mx-3 mt-3 flex shrink-0 rounded-lg bg-[#F5EFF6] p-1"
+        >
           <button
             type="button"
             role="tab"
@@ -198,7 +212,10 @@ export default function FizaApprovalUpdates({
 
   return (
     <>
-      <div className="relative flex h-10 items-center justify-center self-center" style={{ top: 0, transform: 'none' }}>
+      <div
+        className="relative flex h-10 items-center justify-center self-center"
+        style={{ top: 0, transform: 'none' }}
+      >
         <button
           type="button"
           aria-label="Fiza AI notifications"
@@ -226,25 +243,27 @@ export default function FizaApprovalUpdates({
           </div>
         )}
       </div>
-      {expanded && !desktop && createPortal(
-        <div className="fixed inset-0 z-[800]" data-fiza-notification-drawer>
-          <button
-            type="button"
-            onClick={() => setExpanded(false)}
-            aria-label="Close notification drawer"
-            className="absolute inset-0 h-full w-full bg-black/40"
-          />
-          <section
-            role="dialog"
-            aria-label="Fiza AI notifications"
-            aria-modal="true"
-            className="absolute inset-y-0 right-0 flex w-[min(420px,100vw)] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
-          >
-            {panelContent}
-          </section>
-        </div>,
-        document.body
-      )}
+      {expanded &&
+        !desktop &&
+        createPortal(
+          <div className="fixed inset-0 z-[800]" data-fiza-notification-drawer>
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              aria-label="Close notification drawer"
+              className="absolute inset-0 h-full w-full bg-black/40"
+            />
+            <section
+              role="dialog"
+              aria-label="Fiza AI notifications"
+              aria-modal="true"
+              className="absolute inset-y-0 right-0 flex w-[min(420px,100vw)] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
+            >
+              {panelContent}
+            </section>
+          </div>,
+          document.body
+        )}
       {detailOpen && owner && detailBusiness && (
         <FizaAiApprovalPanel
           username={detailBusiness.username}

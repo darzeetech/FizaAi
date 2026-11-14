@@ -47,3 +47,8 @@ test('short input avoids network and backend errors remain inline', async () => 
   request.mockResolvedValue({ status: false });
   await expect(findPublicStudioBusinesses('abc')).rejects.toThrow('Unable to search');
 });
+
+test('single partial business match still requires explicit selection', () => {
+  expect(resolveBusinessChoice('kaj', [{ userName: 'kajal', tailorName: 'Kajal' }]))
+    .toBeNull();
+});

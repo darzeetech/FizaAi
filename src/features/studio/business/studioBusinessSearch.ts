@@ -45,5 +45,6 @@ export function resolveBusinessChoice(
   if (exact) return exact;
   const sameName = businesses.filter((item) => item.tailorName.toLowerCase() === query);
   if (sameName.length === 1) return sameName[0];
-  return businesses.length === 1 ? businesses[0] : null;
+  // Partial suggestions always require an explicit user choice.
+  return null;
 }

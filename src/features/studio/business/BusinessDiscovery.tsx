@@ -8,6 +8,7 @@ import { normalizeCommerceCatalogResponse } from '../../commerce/catalog/normali
 import { catalogPriceLabel } from '../../commerce/pricing/catalogPrice';
 import { catalogItemDescription } from '../../commerce/catalog/itemDescription';
 import { clearStudioDiscoveryCache, loadGroupedStudioServices } from './studioDiscoveryBatch';
+import { searchGlobalStudioServices } from './studioGlobalServiceSearch';
 import type { FreeDesignReference } from './collectiveDesignRouting';
 import type { StudioInspirationChoice } from './StudioDiscoveryInspiration';
 import {
@@ -40,8 +41,8 @@ const MAX_CATALOG_PAGES = 3;
 const SERVICES_VISIBLE_PER_SECTION = 8;
 const OTHER_BUSINESSES_VISIBLE = 4;
 const MAX_CONCURRENT_READS = 3;
-// A typed service search checks up to four directory pages before asking to expand.
-const SEARCH_SCAN_PAGES = 4;
+// Legacy fallback remains bounded; the global public index is preferred.
+const SEARCH_SCAN_PAGES = 12;
 const formatCity = (business: DiscoveryBusiness) =>
   [business.city, business.country].filter(Boolean).join(', ') || 'Location not listed';
 
@@ -170,6 +171,11 @@ export default function BusinessDiscovery({
   const [groupedDiscovery, setGroupedDiscovery] = useState(false);
   const [searchRevision, setSearchRevision] = useState(0);
   const requestId = useRef(0);
+  const resultsAnchorRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollRef = useRef(false);
+  const globalModeRef = useRef(false);
+  const [globalDiscovery, setGlobalDiscovery] = useState(false);
+  const [globalTotal, setGlobalTotal] = useState(0);
 
   // Inspiration cards are genuine preset filters, never unrelated catalog links.
   useEffect(() => {
@@ -264,6 +270,10 @@ export default function BusinessDiscovery({
   };
 
   const doSearch = () => {
+    pendingScrollRef.current = true;
+    globalModeRef.current = false;
+    setGlobalDiscovery(false);
+    setGlobalTotal(0);
     // Refresh public service summaries after an explicit new search.
     clearStudioDiscoveryCache();
     const maxBudget = Number(budget);
@@ -289,6 +299,15 @@ export default function BusinessDiscovery({
   };
 
   useEffect(() => {
+    if (!submitted || !pendingScrollRef.current) return;
+    if (!checkedCount && busySearch && !error) return;
+    pendingScrollRef.current = false;
+    window.requestAnimationFrame(() => {
+      resultsAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [submitted, checkedCount, busySearch, error]);
+
+  useEffect(() => {
     if (!submitted) return;
     const filters: DiscoveryPreferences = submitted;
     let cancelled = false;
@@ -297,6 +316,33 @@ export default function BusinessDiscovery({
       setBusySearch(true);
       setError('');
       try {
+        // docs/fiza-studio-global-service-search-frontend-qa-v2.md
+        // Global indexed public service names are preferred over directory order.
+        if (filters.idea.trim()) {
+          try {
+            const globalPage = await searchGlobalStudioServices(filters, page);
+            if (cancelled || requestId.current !== sequence) return;
+            globalModeRef.current = true;
+            setGlobalDiscovery(true);
+            setGlobalTotal(globalPage.totalItems);
+            setResults(current => page === 0 ? globalPage.results :
+              Array.from(new Map([...current, ...globalPage.results].map(row =>
+                [`${row.business.userName}:${row.service?.id ?? 'none'}`, row] as const)).values()));
+            setCheckedCount(count => page === 0 ? globalPage.results.length :
+              count + globalPage.results.length);
+            setLastPage(!globalPage.hasMore);
+            console.debug('FIZA_STUDIO_GLOBAL_SEARCH_PAGE', {
+              page, visibleHits: globalPage.results.length, hasMore: globalPage.hasMore,
+            });
+            return;
+          } catch {
+            if (page > 0 && globalModeRef.current) {
+              throw new Error('Unable to load more public service results. Please retry.');
+            }
+            // Older staging backends may not expose the global public index.
+            setGlobalDiscovery(false);
+          }
+        }
         // Public discovery is a bounded snapshot. Item queries are deliberately
         // NOT sent to the business-name endpoint as if it indexed services.
         const baseUrl = `portfolio/fetch-all?pageNo=${page}&pageSize=${BUSINESS_PAGE_SIZE}`;
@@ -470,6 +516,13 @@ export default function BusinessDiscovery({
     // Coordinate changes require the user to explicitly search again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [submitted, page, searchRevision]);
+
+  const filtersDirty = Boolean(submitted && (
+    submitted.idea !== idea.trim() || submitted.category !== category ||
+    submitted.city !== city.trim() ||
+    submitted.maxBudget !== (Number(budget) > 0 ? Number(budget) : null) ||
+    submitted.budgetCurrency !== budgetCurrency
+  ));
 
   const cityCompatible = (row: DiscoveryResult) =>
     !submitted?.city || (row.business.city || '').toLowerCase()
@@ -696,14 +749,18 @@ export default function BusinessDiscovery({
         {error}
       </p>}
       {submitted && (
-        <div className="mt-5 border-t border-[#ECE5ED] pt-4">
+        <div ref={resultsAnchorRef} className="mt-5 scroll-mt-24 border-t border-[#ECE5ED] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold">Results from checked public catalogs</h3>
               <p className="mt-1 text-[11px] text-[#807586]">
-                {busySearch ? 'Searching… ' : ''}{checkedCount} businesses inspected
-                {catalogErrors > 0 ? ` · ${catalogErrors} catalogs unavailable` : ''}
-                {groupedDiscovery ? (
+                {globalDiscovery ?
+                  `${globalTotal} indexed service-name candidates · ${checkedCount} filtered results loaded` :
+                  `${busySearch ? 'Searching… ' : ''}${checkedCount} businesses inspected`}
+                {!globalDiscovery && catalogErrors > 0 ? ` · ${catalogErrors} catalogs unavailable` : ''}
+                {globalDiscovery ? (
+                  <> · Global public search</>
+                ) : groupedDiscovery ? (
                   <> · Grouped public service search</>
                 ) : (
                   <>
@@ -720,9 +777,47 @@ export default function BusinessDiscovery({
               <option value="price">Listed price (same currency)</option>
             </select>
           </div>
+          <form onSubmit={event => { event.preventDefault(); doSearch(); }}
+            className="mt-3 space-y-2 rounded-xl border border-[#E8DFE9] bg-[#FBF9FC] p-3">
+            <label htmlFor="studio-results-search" className="block text-xs font-bold text-[#554456]">
+              Refine your service search
+            </label>
+            <input id="studio-results-search" type="search" value={idea}
+              onChange={event => setIdea(event.target.value)}
+              placeholder="e.g. 3 piece men's suit"
+              className="w-full rounded-xl border border-[#DED5E0] bg-white px-3 py-2.5 text-sm"/>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <select aria-label="Filter service category" value={category}
+                onChange={event => setCategory(event.target.value as DiscoveryCategory)}
+                className="min-w-0 rounded-xl border border-[#DED5E0] bg-white px-2 py-2 text-xs">
+                {DISCOVERY_CATEGORIES.map(value =>
+                  <option key={value} value={value}>{value === 'all' ? 'All categories' : value}</option>)}
+              </select>
+              <input aria-label="Filter business city" value={city}
+                onChange={event => setCity(event.target.value)} placeholder="City (optional)"
+                className="min-w-0 rounded-xl border border-[#DED5E0] bg-white px-2 py-2 text-xs"/>
+              <input aria-label="Maximum starting price" type="number" min="0" value={budget}
+                onChange={event => setBudget(event.target.value)} placeholder="Max price"
+                className="min-w-0 rounded-xl border border-[#DED5E0] bg-white px-2 py-2 text-xs"/>
+              <select aria-label="Filter price currency" value={budgetCurrency}
+                onChange={event => setBudgetCurrency(event.target.value)}
+                className="min-w-0 rounded-xl border border-[#DED5E0] bg-white px-2 py-2 text-xs">
+                {['INR', 'USD', 'AED', 'EUR', 'GBP'].map(value =>
+                  <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <button type="submit" disabled={busySearch || busy}
+              className="w-full rounded-xl bg-[#5F3055] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-40">
+              {filtersDirty ? 'Update results with these filters' : 'Search again'}
+            </button>
+            {filtersDirty && <p className="text-xs text-[#806F83]">
+              Filters changed. Update results to search public listings again.
+            </p>}
+          </form>
           <p className="mt-2 text-xs leading-5 text-[#857787]">
-            Search checks real listed services across multiple business pages.
-            A missing result is not proof that no business offers it; use Check more businesses to continue.
+            {globalDiscovery ?
+              'Search uses published service names across eligible businesses. Exact price and availability are confirmed in service details.' :
+              'Search checks public business catalogs in pages. More matches may exist; load more businesses to continue.'}
           </p>
           {matching.length > 0 && (
             <div className="mt-5">
@@ -747,16 +842,17 @@ export default function BusinessDiscovery({
             </div>
           )}
           {unverified.length > 0 && (
-            <section className="mt-5 rounded-xl border border-[#ECE3EC] p-3">
-              <h3 className="text-sm font-extrabold text-[#412C43]">
+            <details open={matching.length === 0 && related.length === 0}
+              className="mt-5 rounded-xl border border-[#ECE3EC] p-3">
+              <summary className="cursor-pointer text-sm font-extrabold text-[#412C43]">
                 Other businesses to explore ({unverified.length})
-              </h3>
+              </summary>
               <p className="mt-2 text-xs text-[#877A89]">
                 No matching listed service found for these businesses yet.
                 You can open a business to see all its current services.
               </p>
               {renderUnverified(unverified)}
-            </section>
+            </details>
           )}
           {!busySearch && checkedCount > 0 && !visible.length && (
             <p className="mt-4 rounded-xl bg-[#F9F6FA] p-3 text-sm text-[#817486]">
@@ -770,7 +866,7 @@ export default function BusinessDiscovery({
           {!lastPage && (
             <button type="button" disabled={busySearch} onClick={() => setPage(current => current + 1)}
               className="mt-4 w-full rounded-xl border border-[#D9CDDD] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40">
-              {busySearch ? 'Searching more…' : 'Search more businesses'}
+              {busySearch ? 'Searching more…' : globalDiscovery ? 'Load more services' : 'Search more businesses'}
             </button>
           )}
         </div>

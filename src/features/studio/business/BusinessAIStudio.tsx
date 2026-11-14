@@ -26,7 +26,8 @@ import BusinessDiscovery from './BusinessDiscovery';
 import StudioDiscoveryInspiration, {
   type StudioInspirationChoice,
 } from './StudioDiscoveryInspiration';
-import type { DiscoveryService } from './studioDiscovery';
+import type { DiscoveryBusiness, DiscoveryService } from './studioDiscovery';
+import { findPublicStudioBusinesses, resolveBusinessChoice } from './studioBusinessSearch';
 import type { FreeDesignReference } from './collectiveDesignRouting';
 import { buildBusinessStudioImageRequest } from './buildBusinessStudioImageRequest';
 import {
@@ -250,6 +251,10 @@ export default function BusinessAIStudio({
 }: Props) {
   const { items: cartItems } = useFizaCart();
   const [usernameInput, setUsernameInput] = useState('');
+  const [businessMatches, setBusinessMatches] = useState<DiscoveryBusiness[]>([]);
+  const [businessSearchPending, setBusinessSearchPending] = useState(false);
+  const [businessSearchMessage, setBusinessSearchMessage] = useState('');
+  const [businessHasMoreMatches, setBusinessHasMoreMatches] = useState(false);
   const [username, setUsername] = useState('');
   const [business, setBusiness] = useState<CommerceBusinessResolution | null>(null);
   const [businessName, setBusinessName] = useState('');
@@ -324,6 +329,48 @@ export default function BusinessAIStudio({
   const [focusedProductId, setFocusedProductId] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState('');
   const [productCategory, setProductCategory] = useState('all');
+
+  // docs/fiza-studio-search-open-ux-qa-v1.md:
+  // Find eligible public businesses by partial name/username, with no API toast.
+  useEffect(() => {
+    const query = usernameInput.trim();
+    if (query.length < 2) {
+      setBusinessMatches([]);
+      setBusinessHasMoreMatches(false);
+      setBusinessSearchPending(false);
+      setBusinessSearchMessage('');
+      return;
+    }
+    let cancelled = false;
+    setBusinessSearchPending(true);
+    setBusinessSearchMessage('');
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await findPublicStudioBusinesses(query);
+        if (cancelled) return;
+        setBusinessMatches(found.businesses);
+        setBusinessHasMoreMatches(found.hasMore);
+        console.debug('FIZA_STUDIO_BUSINESS_MATCHES', {
+          matches: found.businesses.length,
+          hasMore: found.hasMore,
+        });
+        setBusinessSearchMessage(
+          found.businesses.length === 0 ? 'No public businesses match this search.' : ''
+        );
+      } catch {
+        if (!cancelled) {
+          setBusinessMatches([]);
+          setBusinessSearchMessage('Business search is unavailable. Try again.');
+        }
+      } finally {
+        if (!cancelled) setBusinessSearchPending(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [usernameInput]);
   // STUDIO_RESULT_MULTIVIEW_QA.md: recover authenticated Fiza child image versions
   // without altering the design, cart, or coin balance. Session entries are fallback.
   useEffect(() => {
@@ -616,7 +663,9 @@ export default function BusinessAIStudio({
     setBusy('business');
     try {
       const response = await api.getRequest(
-        `portfolio/fetch-by-username?username=${encodeURIComponent(handle)}`
+        `portfolio/fetch-by-username?username=${encodeURIComponent(handle)}`,
+        {},
+        { silent: true }
       );
       if (!response?.status) throw new Error(response?.message || 'Business not found');
       const profile = response.data || response;
@@ -665,6 +714,36 @@ export default function BusinessAIStudio({
       setError(reason?.message || 'Could not open that business');
     } finally {
       setBusy('');
+    }
+  };
+
+  /** docs/fiza-studio-search-open-ux-qa-v1.md: partial searches never guess a merchant. */
+  const searchManualBusiness = async () => {
+    const query = usernameInput.trim();
+    if (query.length < 2) {
+      setBusinessSearchMessage('Enter at least two letters of the business name or username.');
+      return;
+    }
+    setBusinessSearchPending(true);
+    try {
+      const result = await findPublicStudioBusinesses(query);
+      setBusinessMatches(result.businesses);
+      setBusinessHasMoreMatches(result.hasMore);
+      const chosen = resolveBusinessChoice(query, result.businesses);
+      if (chosen) {
+        setBusinessSearchMessage('');
+        await findBusiness(chosen.userName);
+      } else {
+        setBusinessSearchMessage(
+          result.businesses.length > 0
+            ? 'Choose the business from the matches below.'
+            : 'No public businesses match this search.'
+        );
+      }
+    } catch {
+      setBusinessSearchMessage('Business search is unavailable. Try again.');
+    } finally {
+      setBusinessSearchPending(false);
     }
   };
 
@@ -1991,42 +2070,81 @@ export default function BusinessAIStudio({
                 void findBusiness(handle, undefined, service, idea);
               }}
             />
-            <details className="mt-4 rounded-[22px] border border-[#EBE2EB] bg-white p-4">
-              <summary className="cursor-pointer text-sm font-bold text-[#5F3055]">
-                Already know a business? Enter its Darzee Store username
-              </summary>
+            <section
+              className="mt-4 rounded-[22px] border border-[#EBE2EB] bg-white p-4"
+              aria-label="Find a business directly"
+            >
+              <h3 className="text-sm font-bold text-[#5F3055]">
+                Already know a business? Search by name or Darzee Store username
+              </h3>
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void findBusiness(usernameInput);
+                  void searchManualBusiness();
                 }}
                 className="mt-3 flex gap-2"
               >
                 <input
                   value={usernameInput}
                   onChange={(event) => setUsernameInput(event.target.value)}
-                  placeholder="Store username"
-                  aria-label="Darzee business username"
+                  placeholder="Business name or @username"
+                  aria-label="Search business name or username"
                   autoComplete="off"
                   className="min-w-0 flex-1 rounded-xl border border-[#E4DDE5] px-3 py-3 text-sm"
                 />
                 <button
                   type="submit"
-                  disabled={Boolean(busy)}
+                  disabled={Boolean(busy) || businessSearchPending}
                   className="rounded-xl bg-[#5F3055] px-4 py-3 text-xs font-bold text-white disabled:opacity-40"
                 >
-                  <FaSearch className="mr-1 inline" /> Open
+                  <FaSearch className="mr-1 inline" /> Search
                 </button>
               </form>
               <p className="mt-2 text-[11px] text-[#887D8D]">
-                Opens that merchant&apos;s public service catalog. No guessing business IDs.
+                Partial names work. Choose the correct public business below; we never guess its ID.
               </p>
-              {business && (
-                <p className="mt-2 text-xs font-semibold text-[#6C526B]">
-                  Selected: {businessName} · @{username}
-                </p>
-              )}
-            </details>
+              <div aria-live="polite" className="mt-2">
+                {businessSearchPending && (
+                  <p className="text-xs text-[#857589]">Searching businesses…</p>
+                )}
+                {businessSearchMessage && !businessSearchPending && (
+                  <p className="text-xs text-[#766A7B]">{businessSearchMessage}</p>
+                )}
+                {businessMatches.length > 0 && (
+                  <div className="max-h-72 space-y-2 overflow-y-auto" aria-label="Matching businesses">
+                    {businessMatches.map((candidate) => (
+                      <button
+                        type="button"
+                        key={candidate.userName}
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setUsernameInput(candidate.userName);
+                          setBusinessSearchMessage('');
+                          void findBusiness(candidate.userName);
+                        }}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E7DDEA] bg-[#FCFAFC] px-3 py-2.5 text-left text-xs hover:border-[#AA89A8] disabled:opacity-50"
+                      >
+                        <span className="min-w-0">
+                          <strong className="block truncate text-[#37273B]">
+                            {candidate.tailorName}
+                          </strong>
+                          <span className="block truncate text-[#817487]">
+                            @{candidate.userName}
+                            {candidate.city ? ` · ${candidate.city}` : ''}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-bold text-[#5F3055]">Open services</span>
+                      </button>
+                    ))}
+                    {businessHasMoreMatches && (
+                      <p className="text-[11px] text-[#857589]">
+                        Showing the first 12 results. Enter more letters to narrow your search.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
           </div>
         )}
 
@@ -2631,10 +2749,10 @@ export default function BusinessAIStudio({
                     </p>
                   )}
                 </div>
-                <details className="mt-3 rounded-2xl border border-[#E7DDE8] bg-white p-3">
-                  <summary className="cursor-pointer text-sm font-extrabold text-[#3F3044]">
+                <section className="mt-3 rounded-2xl border border-[#E7DDE8] bg-white p-3">
+                  <h3 className="text-sm font-extrabold text-[#3F3044]">
                     Optional dimensions from this business
-                  </summary>
+                  </h3>
                   <p className="mt-2 text-xs leading-5 text-[#766B7B]">
                     Only fields configured for this service&apos;s pieces are shown. Dimensions are
                     for visual proportions, never labels on the generated image.
@@ -2689,7 +2807,7 @@ export default function BusinessAIStudio({
                     Include these dimensions in the AI generation request. They may be retained in
                     image history; don&apos;t share sensitive measurements.
                   </label>
-                </details>
+                </section>
                 <label className="mt-3 block text-xs font-bold text-[#6E5E70]">
                   Anything else you want to create?
                 </label>
@@ -3198,10 +3316,10 @@ export default function BusinessAIStudio({
                 </div>
               )}
               {collectiveReference && (
-                <details className="mt-3 rounded-2xl border border-[#E9E0EA] bg-[#FAF7FA] p-3">
-                  <summary className="cursor-pointer text-sm font-bold text-[#5F3055]">
+                <section className="mt-3 rounded-2xl border border-[#E9E0EA] bg-[#FAF7FA] p-3">
+                  <h3 className="text-sm font-bold text-[#5F3055]">
                     View service options, materials and design recipe
-                  </summary>
+                  </h3>
                   <div className="mt-3 space-y-2 text-xs">
                     <p className="font-bold text-[#5F3055]">
                       {collectiveReference.serviceName} · @{collectiveReference.username}
@@ -3225,7 +3343,7 @@ export default function BusinessAIStudio({
                       private instructions are not part of this public recipe.
                     </p>
                   </div>
-                </details>
+                </section>
               )}
               {error && (
                 <p

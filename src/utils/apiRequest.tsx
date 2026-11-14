@@ -46,9 +46,12 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     const token = getAuthToken();
     const boutique_id = getValueFromLocalStorage('boutique_id');
 
+    // docs/fiza-studio-search-open-ux-qa-v1.md: suppress routine public lookup
+    // notifications without changing 401/session-expired handling.
+    const { silent = false, ...requestConfig } = config || {};
     // Build headers
     const updatedConfig: any = {
-      ...config,
+      ...requestConfig,
       headers: {
         ...(config?.headers || {}),
       },
@@ -159,10 +162,10 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
 
     // Status Handling
     if (status >= 200 && status < 300) {
-      if (data?.message) {
+      if (data?.message && !silent) {
         toasts('success', data.message, 'success');
       }
-    } else if (status >= 400) {
+    } else if (status >= 400 && !silent) {
       toasts('error', data?.message || statusText, 'api-error');
     }
 
@@ -176,7 +179,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     };
   } catch (error: any) {
     if (error instanceof Error) {
-      toasts('error', error.message, 'api-error');
+      if (!config?.silent) toasts('error', error.message, 'api-error');
     }
 
     return {
@@ -190,10 +193,15 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
   }
 };
 
-const getRequest = (url: string, headers: Record<string, any> = {}) => {
+const getRequest = (
+  url: string,
+  headers: Record<string, any> = {},
+  options: { silent?: boolean } = {}
+) => {
   const config = {
     method: 'GET',
     headers,
+    silent: options.silent === true,
   };
 
   return makeApiRequest(url, config);

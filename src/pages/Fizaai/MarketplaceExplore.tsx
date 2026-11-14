@@ -12,6 +12,7 @@ import {
 } from 'react-icons/fa';
 
 import type { Portfolio } from './Lookbook';
+import { matchesExploreLocation } from './exploreLocationFilter';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
 import PublicCommerceReviews, {
   type ReviewRating,
@@ -433,7 +434,7 @@ export default function MarketplaceExplore({
         new Set(
           portfolios
             .filter(
-              (portfolio) => !selectedCountry || portfolio.country?.trim() === selectedCountry
+              (portfolio) => matchesExploreLocation(portfolio.country, selectedCountry)
             )
             .map((portfolio) => portfolio.city?.trim())
             .filter((city): city is string => Boolean(city))
@@ -450,11 +451,11 @@ export default function MarketplaceExplore({
         return false;
       }
 
-      if (selectedCountry && portfolio.country?.trim() !== selectedCountry) {
+      if (!matchesExploreLocation(portfolio.country, selectedCountry)) {
         return false;
       }
 
-      if (selectedCity && portfolio.city?.trim() !== selectedCity) {
+      if (!matchesExploreLocation(portfolio.city, selectedCity)) {
         return false;
       }
       if (reviewFilter !== 'any') {
@@ -543,6 +544,33 @@ export default function MarketplaceExplore({
     setSelectedCity('');
     setReviewFilter('any');
   };
+
+  // docs/fiza-explore-shop-filters-qa-v2.md: bounded progressive lookup
+  // for filtered directory pages. Does not imply global server-side filtering.
+  const filterPageRequestedRef = useRef(-1);
+  useEffect(() => {
+    filterPageRequestedRef.current = -1;
+  }, [activeFilter, selectedCountry, selectedCity, reviewFilter, searchTerm]);
+  useEffect(() => {
+    const currentPage = pageInfo?.currentPage ?? 0;
+    if (!hasActiveFilters || (reviewFilter !== 'any' && ratingsLoading) ||
+      visiblePortfolios.length >= 8 || loading || loadingMore ||
+      !onLoadMore || !pageInfo || pageInfo.lastPage || currentPage >= 7 ||
+      currentPage + 1 >= (pageInfo.totalPages ?? 1) ||
+      filterPageRequestedRef.current === currentPage) return;
+    const timeout = window.setTimeout(() => {
+      filterPageRequestedRef.current = currentPage;
+      console.debug('FIZA_EXPLORE_FILTER_PAGE', {
+        page: currentPage, loaded: portfolios.length, visible: visiblePortfolios.length,
+      });
+      onLoadMore();
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [
+    hasActiveFilters, reviewFilter, ratingsLoading, visiblePortfolios.length,
+    loading, loadingMore, onLoadMore, pageInfo?.currentPage,
+    pageInfo?.totalPages, pageInfo?.lastPage, portfolios.length,
+  ]);
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
@@ -737,37 +765,31 @@ export default function MarketplaceExplore({
 
         <div className="mt-5">
           <div className="text-xs font-extrabold text-[#4B414E]">Country</div>
-          <select
+          <input type="search" list="fiza-explore-country-options"
             value={selectedCountry}
             onChange={(event) => {
               setSelectedCountry(event.target.value);
               setSelectedCity('');
             }}
+            placeholder="All countries · type to filter"
             className="mt-2 w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm text-[#2B232D] outline-none focus:border-[#A58AA0] focus:ring-2 focus:ring-[#5F3055]/10"
-          >
-            <option value="">All countries</option>
-            {countryOptions.map((country) => (
-              <option key={country} value={country}>
-                {country}
-              </option>
-            ))}
-          </select>
+          />
+          <datalist id="fiza-explore-country-options">
+            {countryOptions.map((country) => <option key={country} value={country}/>)}
+          </datalist>
         </div>
 
         <div className="mt-4">
           <div className="text-xs font-extrabold text-[#4B414E]">City</div>
-          <select
+          <input type="search" list="fiza-explore-city-options"
             value={selectedCity}
             onChange={(event) => setSelectedCity(event.target.value)}
+            placeholder="All cities · type to filter"
             className="mt-2 w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm text-[#2B232D] outline-none focus:border-[#A58AA0] focus:ring-2 focus:ring-[#5F3055]/10"
-          >
-            <option value="">All cities</option>
-            {cityOptions.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
+          />
+          <datalist id="fiza-explore-city-options">
+            {cityOptions.map((city) => <option key={city} value={city}/>)}
+          </datalist>
         </div>
 
         <div className="mt-4">
@@ -818,7 +840,7 @@ export default function MarketplaceExplore({
             onClick={() => setShowFilters(false)}
             className="flex-1 rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(95,48,85,0.18)]"
           >
-            Show {visiblePortfolios.length}
+            Show {visiblePortfolios.length} of {portfolios.length} loaded
           </button>
         </div>
       </div>
@@ -1024,7 +1046,7 @@ export default function MarketplaceExplore({
             <div className="hidden md:flex items-center gap-2 text-xs font-bold text-[#746A77]">
               <FaStore />
               {hasActiveFilters || searchTerm.trim()
-                ? `${visiblePortfolios.length} shown`
+                ? `${visiblePortfolios.length} of ${portfolios.length} loaded`
                 : `${pageInfo?.totalItems ?? portfolios.length} businesses`}
             </div>
           </div>
@@ -1090,11 +1112,11 @@ export default function MarketplaceExplore({
           <div className="mt-3 flex items-center justify-between text-[11px] font-bold text-[#8B808E] md:hidden">
             <span>
               {hasActiveFilters || searchTerm.trim()
-                ? `${visiblePortfolios.length} shown`
+                ? `${visiblePortfolios.length} of ${portfolios.length} loaded`
                 : `${pageInfo?.totalItems ?? portfolios.length} businesses`}
             </span>
             {(hasActiveFilters || searchTerm.trim()) && (
-              <span className="text-[#5F3055]">Filtered results</span>
+              <span className="text-[#5F3055]">Filtering loaded businesses</span>
             )}
           </div>
 

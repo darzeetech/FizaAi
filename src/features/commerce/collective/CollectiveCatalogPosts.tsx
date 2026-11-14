@@ -27,6 +27,7 @@ import { catalogPriceLabel } from '../pricing/catalogPrice';
 const CommerceItemSheet = React.lazy(() => import('../item/FizaCommerceItemSheet'));
 import type { CollectiveFeedSort } from '../../fiza-data/collectiveFeedUtils';
 import { canAutoPageCollective } from '../../fiza-data/collectiveAutoPaging';
+import { publishedHasMorePages } from './publishedCatalogPaging';
 type Kind = 'product' | 'service';
 type CatalogItem = Record<string, any> & { type: Kind };
 
@@ -282,7 +283,17 @@ export default function CollectiveCatalogPosts({
           return Array.from(map.values());
         });
         setPublishedPage(nextPage);
-        setPublishedMore(!Boolean(body?.isLastPage ?? body?.data?.isLastPage ?? true));
+        // docs/fiza-shop-pagination-inbox-poll-qa-v1.md: staging returns
+        // `lastPage`, while older endpoints returned `isLastPage`.
+        const hasMore = publishedHasMorePages(body, nextPage);
+        setPublishedMore(hasMore);
+        if (window.location.hostname === 'qa.fizaai.com') {
+          console.info('FIZA_SHOP_PAGE_LOADED', {
+            page: nextPage,
+            received: items.length,
+            hasMore,
+          });
+        }
       } catch (error: any) {
         if (browseAll && requestId === publishedRequestRef.current) {
           setError(error?.message || 'Could not load Collective Shop.');

@@ -1,0 +1,24 @@
+name: Fiza interrupted checkout recovery
+on:
+  pull_request:
+    paths:
+      - 'src/features/commerce/cart/FizaCartSurface.tsx'
+      - 'src/features/commerce/checkout/**'
+      - '.github/workflows/fiza-interrupted-checkout-recovery.yml'
+  push:
+    branches: [feature/fiza-razorpay-interrupted-checkout-recovery-v1]
+permissions:
+  contents: read
+jobs:
+  frontend-interrupted-payment-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit --pretty false
+      - run: CI=true npm test -- --watch=false --runInBand --testPathPattern='checkoutRecoveryOffer|checkoutRecovery|FizaCartContext|customerCheckoutApi'

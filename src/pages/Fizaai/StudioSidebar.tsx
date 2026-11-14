@@ -1,11 +1,7 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { format, isToday } from 'date-fns';
-import sidebar from '../../assets/images/view_sidebar.png';
-import search from '../../assets/images/Frame 1000010377.png';
-import design from '../../assets/images/design.png';
-import coins from '../../assets/images/coins.png';
 import explore from '../../assets/images/Frame 1000010742.png';
 import collective from '../../assets/images/collective.png';
 // import clothes from '../../assets/images/clothes.png';
@@ -14,25 +10,24 @@ import star from '../../assets/images/star.png';
 // import tree from '../../assets/images/tree.png';
 // import pending from '../../assets/images/pending.png';
 import './sidebar.css';
-import UserProfile from './userProfile';
-import { FaChevronDown, FaSearch } from 'react-icons/fa';
-import { IoClose } from 'react-icons/io5';
-import femalelogo from '../../assets/icons/ai-stylist-female.png';
-import malelogo from '../../assets/icons/ai-stylist-male.png';
+import { FaChevronDown } from 'react-icons/fa';
+import { FiPlus, FiSearch, FiSidebar, FiX } from 'react-icons/fi';
+import {readStudioExtraViews, saveStudioExtraView} from '../../features/studio/business/studioGeneratedViews';
+import {splitStudioHistoryChildren} from '../../features/studio/business/studioHistoryGroups';
+import type {StudioViewVersion} from '../../features/studio/business/studioViewVersionModel';
 
 interface StudioSidebarProps {
   setShowStudio: (val: boolean) => void;
   generatedImageUrl: string | null;
-  onVersionSelect: (entry: VersionData) => void;
-  showProfile: boolean;
-  setShowProfile: (val: boolean) => void;
+  onVersionSelect: (
+    entry: VersionData, focus?: {viewKey: string; imageId: string}
+  ) => void;
   items: VersionData[];
   onNewOutfit: () => void;
-  currentStep: number;
-  setCurrentStep: (step: number) => void;
   selectedTab: 'studio' | 'lookbook';
   selectlookbook: string;
   setSelectlookbook: (value: string) => void;
+  loadingVersions?: boolean;
 }
 
 interface VersionData {
@@ -50,130 +45,113 @@ interface VersionData {
   prof_pic: string | null;
 }
 
+function groupVersionsByDateAndParent(data: VersionData[]) {
+  const parentMap: Record<number, VersionData[]> = {};
+  const roots = data.filter((entry) => entry.parentId === null);
+  const children = data.filter((entry) => entry.parentId !== null);
+
+  roots.forEach((parent) => {
+    parentMap[parent.id] = [parent];
+  });
+
+  children.forEach((child) => {
+    if (child.parentId && parentMap[child.parentId]) {
+      parentMap[child.parentId].push(child);
+    }
+  });
+
+  const groupedByDate: Record<string, VersionData[][]> = {};
+
+  roots.forEach((parent) => {
+    const group = parentMap[parent.id];
+    group.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+    const createdAt = new Date(group[0].createdAt);
+    const label = isToday(createdAt) ? 'Today' : format(createdAt, 'dd MMM, yyyy');
+
+    if (!groupedByDate[label]) {
+      groupedByDate[label] = [];
+    }
+
+    groupedByDate[label].push(group);
+  });
+
+  return groupedByDate;
+}
+
+let studioHistoryScrollTop = 0;
+
+function formatOutfit(outfit: string): string {
+  if (!outfit) return '';
+
+  return outfit
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 const StudioSidebar: React.FC<StudioSidebarProps> = ({
   setShowStudio,
   generatedImageUrl,
   onVersionSelect,
-  showProfile,
-  setShowProfile,
   items,
   onNewOutfit,
-  currentStep,
-  setCurrentStep,
   selectedTab,
   selectlookbook,
   setSelectlookbook,
+  loadingVersions = false,
 }) => {
   const [searchMode, setSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const selectedVersionRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [expandedHistory, setExpandedHistory] = useState<Record<string, boolean>>({});
+  const historyScrollRef = useRef<HTMLDivElement>(null);
 
-  const groupByDateAndParent = (data: VersionData[]) => {
-    const parentMap: Record<number, VersionData[]> = {};
-    const roots = data.filter((d) => d.parentId === null);
-    const children = data.filter((d) => d.parentId !== null);
+  const groupedItems = useMemo(() => groupVersionsByDateAndParent(items), [items]);
 
-    for (const parent of roots) {
-      parentMap[parent.id] = [parent];
-    }
-
-    for (const child of children) {
-      if (child.parentId && parentMap[child.parentId]) {
-        parentMap[child.parentId].push(child);
-      }
-    }
-
-    const groupedByDate: Record<string, VersionData[][]> = {};
-
-    for (const parent of roots) {
-      const group = parentMap[parent.id];
-      group.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-
-      const label = isToday(new Date(group[0].createdAt))
-        ? 'Today'
-        : format(new Date(group[0].createdAt), 'dd MMM, yyyy');
-
-      if (!groupedByDate[label]) {
-        groupedByDate[label] = [];
-      }
-
-      groupedByDate[label].push(group);
-    }
-
-    return groupedByDate;
+  const openMainVersion = (parent: VersionData) => {
+    onVersionSelect(parent);
+    if (window.innerWidth < 768) setShowStudio(false);
+  };
+  const openSubversion = (parent: VersionData, version: StudioViewVersion) => {
+    // Keep view image under its real root; never grant ownership from public data.
+    saveStudioExtraView(parent.id, {
+      id: version.id, viewKey: version.viewKey, label: version.label,
+      imageUrl: version.imageUrl, backendVersion: version.backendVersion,
+    });
+    onVersionSelect(parent, {viewKey: version.viewKey, imageId: version.id});
+    if (window.innerWidth < 768) setShowStudio(false);
   };
 
-  const groupedItems = groupByDateAndParent(items);
+  const filteredGroupedItems = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  // user info
-  const storedData = localStorage.getItem('fizaaiuser');
-  let fullName = '';
+    return Object.entries(groupedItems).reduce(
+      (acc, [dateLabel, groups]) => {
+        const filteredGroups = groups.filter((group) => {
+          const parent = group[0];
+          let selectedOutfit = '';
 
-  let profileUrl = '';
-  let gender = '';
+          try {
+            selectedOutfit = JSON.parse(parent.data)?.selectedOutfit || '';
+          } catch {
+            selectedOutfit = '';
+          }
 
-  if (storedData) {
-    try {
-      const userData = JSON.parse(storedData);
-      profileUrl = userData?.user?.userPreference?.profilePicture || ''; // Change if your user object has a different field
-      gender = (userData?.user?.userPreference?.gender || '').toLowerCase(); // Adjust path as needed
-      const firstName = userData?.user?.first_name || '';
-      const lastName = userData?.user?.last_name || '';
-      fullName = `${firstName} ${lastName}`.trim() || fullName;
-    } catch {
-      // eslint-disable-next-line no-console
-      console.error('Invalid user data in localStorage');
-    }
-  }
+          const outfit = formatOutfit(selectedOutfit);
 
-  // Helper function to get correct image
-  const getProfileImg = () => {
-    if (profileUrl && profileUrl.trim() !== '') {
-      return profileUrl;
-    }
+          return !normalizedQuery || outfit.toLowerCase().includes(normalizedQuery);
+        });
 
-    if (gender === 'female') {
-      return femalelogo;
-    }
+        if (filteredGroups.length > 0) {
+          acc[dateLabel] = filteredGroups;
+        }
 
-    if (gender === 'male') {
-      return malelogo;
-    }
-
-    return malelogo; // fallback
-  };
-
-  const username = fullName;
-  // const userInitial = username.charAt(0).toUpperCase();
-
-  function formatOutfit(outfit: string): string {
-    if (!outfit) {
-      return '';
-    }
-
-    return outfit
-      .split('_')
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
-  }
-
-  const filteredGroupedItems = Object.entries(groupedItems).reduce(
-    (acc, [dateLabel, groups]) => {
-      const filteredGroups = groups.filter((group) => {
-        const parent = group[0];
-        const outfit = formatOutfit(JSON.parse(parent.data)?.selectedOutfit || '');
-
-        return outfit.toLowerCase().includes(searchQuery.toLowerCase());
-      });
-
-      if (filteredGroups.length > 0) {
-        acc[dateLabel] = filteredGroups;
-      }
-
-      return acc;
-    },
-    {} as Record<string, VersionData[][]>
-  );
+        return acc;
+      },
+      {} as Record<string, VersionData[][]>
+    );
+  }, [groupedItems, searchQuery]);
 
   const handleLookbookTabChange = (tab: string) => {
     if (window.innerWidth < 768) {
@@ -184,140 +162,282 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
   };
 
   useEffect(() => {
-    if (showProfile) {
-      setSearchMode(false);
-      setSearchQuery('');
-    }
-  }, [showProfile]);
+    if (selectedTab !== 'studio') return;
 
-  useEffect(() => {
-    if (selectedVersionRef.current) {
-      selectedVersionRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-        inline: 'nearest',
-      });
-    }
-  }, [generatedImageUrl]);
+    const frame = window.requestAnimationFrame(() => {
+      if (historyScrollRef.current) {
+        historyScrollRef.current.scrollTop = studioHistoryScrollTop;
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedTab]);
 
   return (
-    <div className="w-[300px] min-w-[260px] h-[100dvh] bg-[#F9F6F1] border-r shadow-md fixed left-0 top-0 z-40 flex flex-col">
-      {/* Header (Hidden when user profile is open) */}
-      {!showProfile && (
-        <div className="sticky top-0 z-10 bg-[#F9F6F1] px-4 pt-4 pb-2">
-          <div className="flex items-center justify-between">
-            {/* Sidebar icon hidden in search mode */}
-            {!searchMode && (
-              <img
-                src={sidebar}
-                alt="Sidebar"
-                className="h-6 md:h-10 cursor-pointer"
-                onClick={() => setShowStudio(false)}
-              />
-            )}
-
-            {/* Right side icons */}
-            <div className="flex items-center gap-3 ml-auto">
-              {searchMode ? (
-                // 🔍 Search bar with search + input + cross, all INSIDE pill
-                <div className="flex items-center bg-[#E6D7C3] px-3 py-[6px] rounded-full w-[250px]">
-                  <FaSearch className="text-[#4F2945] text-sm mr-2" />
-                  <input
-                    type="text"
-                    placeholder="Search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-transparent outline-none text-sm text-[#4F2945] placeholder-[#4F2945] flex-1"
-                  />
-                  <IoClose
-                    className="text-[#A34D88] text-lg cursor-pointer ml-1"
-                    onClick={() => {
+    <div className="w-full min-w-0 h-[100dvh] bg-white/95 backdrop-blur-xl border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] fixed left-0 top-0 z-40 flex flex-col">
+      {/* FIZA_PDP_CONTEXT_AI_FINAL_QA.md: shared, icon-based history header. */}
+      {(
+        <div className="sticky top-0 z-10 border-b border-[#ECE5EE] bg-white/95 px-3 py-3 backdrop-blur-xl">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {searchMode ? (
+              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#DCD2DF] bg-[#FAF8FB] px-2.5 py-2 focus-within:ring-2 focus-within:ring-[#DEC6DD]">
+                <FiSearch aria-hidden="true" className="h-4 w-4 shrink-0 text-[#6A586C]" />
+                <input
+                  ref={searchInputRef}
+                  autoFocus
+                  type="search"
+                  aria-label="Search saved designs"
+                  placeholder="Search designs"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
                       setSearchMode(false);
                       setSearchQuery('');
-                    }}
-                  />
-                </div>
-              ) : (
-                <img
-                  src={search}
-                  alt="Search"
-                  className="h-6 md:h-10 cursor-pointer"
-                  onClick={() => setSearchMode(true)}
+                    }
+                  }}
+                  className="w-full min-w-0 flex-1 bg-transparent text-sm text-[#33283C] outline-none placeholder:text-[#988D9B]"
                 />
-              )}
-              {/* Always visible Design icon */}
-              <img
-                src={design}
-                alt="Design"
-                className={`h-6 md:h-10 cursor-pointer ${searchMode ? 'mr-2' : ''}`}
-                onClick={() => {
-                  onNewOutfit();
-                  setShowStudio(false);
-                }}
-              />
-            </div>
+                <button
+                  type="button"
+                  aria-label="Close search"
+                  onClick={() => {
+                    setSearchMode(false);
+                    setSearchQuery('');
+                  }}
+                  className="rounded-md p-1 text-[#716176] hover:bg-[#EEE7EF]"
+                >
+                  <FiX aria-hidden="true" size={16} />
+                </button>
+              </div>
+            ) : (
+              <h2 className="min-w-0 flex-1 truncate px-1 text-sm font-extrabold text-[#33263D]">
+                Design history
+              </h2>
+            )}
+            {!searchMode && (
+              <button
+                type="button"
+                aria-label="Search saved designs"
+                title="Search saved designs"
+                onClick={() => setSearchMode(true)}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#6D5871] transition hover:bg-[#F1EBF3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5F3055]"
+              >
+                <FiSearch aria-hidden="true" size={19} />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Start new design"
+              title="Start new design"
+              onClick={() => {
+                onNewOutfit();
+                setShowStudio(false);
+              }}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#6D5871] transition hover:bg-[#F1EBF3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5F3055]"
+            >
+              <FiPlus aria-hidden="true" size={20} />
+            </button>
+            <button
+              type="button"
+              aria-label="Close design panel"
+              title="Close panel"
+              onClick={() => setShowStudio(false)}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#6D5871] transition hover:bg-[#F1EBF3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5F3055]"
+            >
+              <FiSidebar aria-hidden="true" size={20} />
+            </button>
           </div>
         </div>
       )}
 
       {/* Body */}
 
-      {showProfile ? (
-        <UserProfile
-          showProfile={showProfile}
-          setShowProfile={setShowProfile}
-          currentStep={currentStep}
-          setCurrentStep={setCurrentStep}
-          setShowStudio={setShowStudio}
-        />
-      ) : selectedTab === 'studio' ? (
-        <div className="flex-1 overflow-y-auto px-4 custom-scrollbar py-[1rem] pb-[2rem] hidde">
-          <div className="space-y-6">
-            {Object.entries(filteredGroupedItems).map(([dateLabel, versionGroups]) => (
+      {selectedTab === 'studio' ? (
+        <div
+          ref={historyScrollRef}
+          onScroll={(event) => {
+            studioHistoryScrollTop = event.currentTarget.scrollTop;
+          }}
+          className="flex-1 overflow-y-auto px-5 custom-scrollbar py-5 pb-8"
+        >
+          <div className="md:hidden mb-4">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#8B7F8E]">
+              Studio
+            </p>
+            <h2 className="text-[22px] leading-7 font-extrabold text-[#18111C]">Version history</h2>
+          </div>
+          <div className="space-y-4">
+            {loadingVersions && items.length === 0 && (
+              <div className="space-y-2.5" aria-live="polite">
+                {[0, 1, 2].map((index) => (
+                  <div
+                    key={index}
+                    className="flex h-[82px] items-center gap-3 rounded-[18px] border border-[#EEEAF7] bg-white px-3.5"
+                  >
+                    <div className="h-12 w-11 shrink-0 rounded-xl bg-[#F2EEF4] animate-pulse" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-2/3 rounded-full bg-[#F0ECF2] animate-pulse" />
+                      <div className="h-2.5 w-1/3 rounded-full bg-[#F5F2F6] animate-pulse" />
+                    </div>
+                  </div>
+                ))}
+                <p className="pt-1 text-center text-[11px] font-semibold text-[#8B7F8E]">
+                  Opening your history…
+                </p>
+              </div>
+            )}
+
+            {!loadingVersions && items.length === 0 && (
+              <div className="rounded-[24px] border border-[#EEEAF7] bg-[#FBF9FC] px-5 py-8 text-center">
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#F1EAF3] text-xl">
+                  ✦
+                </div>
+                <h3 className="mt-3 text-base font-extrabold text-[#251D27]">No designs yet</h3>
+                <p className="mt-1 text-xs leading-5 text-[#837886]">
+                  Create your first look and its versions will appear here.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNewOutfit();
+                    setShowStudio(false);
+                  }}
+                  className="mt-4 rounded-2xl bg-[#5F3055] px-4 py-2.5 text-xs font-extrabold text-white"
+                >
+                  Create a design
+                </button>
+              </div>
+            )}
+
+            {!loadingVersions && items.length > 0 && Object.keys(filteredGroupedItems).length === 0 && (
+              <div className="rounded-[20px] border border-[#EEEAF7] bg-[#FBF9FC] p-5 text-center text-xs font-semibold text-[#837886]">
+                No designs match “{searchQuery}”.
+              </div>
+            )}
+
+            {items.length > 0 && Object.entries(filteredGroupedItems).map(([dateLabel, versionGroups]) => (
               <div key={dateLabel}>
                 {versionGroups.map((group) => {
                   const parent = group[0];
-                  const parentData = JSON.parse(parent.data);
-                  const outfit = parentData?.selectedOutfit || 'Outfit';
+                  let parentData: Record<string, any> = {};
+                  try {
+                    parentData = JSON.parse(parent.data || '{}') || {};
+                  } catch {
+                    // Older invalid data must still allow opening the root image.
+                  }
+                  const outfit = parentData?.businessStudio?.serviceName ||
+                    parentData?.selectedOutfit || 'Saved design';
+                  const {viewGroups, legacyChildren} = splitStudioHistoryChildren(
+                    parent.id, group.slice(1)
+                  );
+                  const selectedImages = readStudioExtraViews(parent.id);
 
                   return (
-                    <div key={parent.id} className="mb-4">
-                      <div className="flex justify-between items-start text-sm text-[#000000] font-semibold mb-1">
-                        <p className="text-[#000000]">{formatOutfit(outfit)}</p>
-                        <p className="flex items-center gap-1 text-xs font-medium">
-                          <img src={coins} className="w-4" alt="coin" />
-                          Total Used <span className="ml-1 font-bold text-sm">{group.length}</span>
-                        </p>
+                    <div
+                      key={parent.id}
+                      className="mb-3 rounded-[20px] border border-[#EEEAF7] bg-white p-3.5 shadow-[0_8px_24px_rgba(31,24,61,0.05)]"
+                    >
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F3EFF5]">
+                          {parent.imageUrl ? (
+                            <img loading="lazy" decoding="async"
+                              src={parent.imageUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              onError={(event) => {
+                                event.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          ) : null}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-extrabold text-[#25223A]">
+                            {formatOutfit(outfit)}
+                          </p>
+                          <p className="mt-1 text-[11px] font-semibold text-[#8B7F8E]">
+                            {dateLabel}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[11px] font-extrabold text-[#5F3055]">
+                            {group.length} {group.length === 1 ? 'image' : 'images'}
+                          </p>
+                          <p className="mt-1 text-[10px] font-semibold text-[#918694]">
+                            {viewGroups.length} {viewGroups.length === 1 ? 'view' : 'views'}
+                          </p>
+                        </div>
                       </div>
 
-                      {group.map((entry) => {
-                        const createdAt = new Date(entry.createdAt);
-                        const timeLabel = isToday(createdAt)
-                          ? `Today, ${format(createdAt, 'p')}`
-                          : `${format(createdAt, 'dd MMM, yyyy')}, ${format(createdAt, 'p')}`;
-                        const isSelected = generatedImageUrl === entry.imageUrl;
-
+                      <button type="button" onClick={() => openMainVersion(parent)}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          generatedImageUrl === parent.imageUrl
+                            ? 'bg-[#F1E8F1] text-[#5F3055]'
+                            : 'bg-[#FAF8FB] text-[#514256]'
+                        }`}>
+                        <span>Main design · V{parent.version || 1}</span>
+                        <span className="text-[10px] font-medium text-[#8B7E8B]">
+                          Original image
+                        </span>
+                      </button>
+                      {viewGroups.map(viewGroup => {
+                        const expandKey = parent.id + ':' + viewGroup.key;
+                        const expanded = expandedHistory[expandKey] ?? true;
                         return (
-                          <div
-                            key={entry.id}
-                            ref={isSelected ? selectedVersionRef : null}
-                            onClick={() => {
-                              onVersionSelect(entry);
-
-                              if (window.innerWidth < 768) {
-                                setShowStudio(false);
-                              }
-                            }}
-                            className={`pl-3 pr-2 py-1 mb-[2px] rounded-md cursor-pointer text-[12px] transition-all duration-150 ${
-                              isSelected
-                                ? 'bg-[#F3EDE6] text-black font-semibold'
-                                : 'text-[#000000] opacity-80 hover:text-[#A34D88]'
-                            }`}
-                          >
-                            Version {entry.version} &nbsp;&nbsp; {timeLabel}
+                          <div key={viewGroup.key}
+                            className="mt-2 rounded-xl border border-[#EEE6EF] p-2">
+                            <button type="button" aria-expanded={expanded}
+                              onClick={() => setExpandedHistory(current => ({
+                                ...current, [expandKey]: !expanded,
+                              }))}
+                              className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs font-bold text-[#604C63]">
+                              <span>{viewGroup.label}</span>
+                              <span className="flex items-center gap-2 text-[10px] text-[#897B8B]">
+                                {viewGroup.versions.length} versions
+                                <FaChevronDown className={expanded ? 'rotate-180' : ''}/>
+                              </span>
+                            </button>
+                            {expanded && (
+                              <div role="group" aria-label={viewGroup.label + ' subversions'}
+                                className="mt-2 grid grid-cols-2 gap-2">
+                                {viewGroup.versions.map(version => {
+                                  const selected = selectedImages.some(image =>
+                                    image.id === version.id &&
+                                    image.viewKey === viewGroup.key);
+                                  return (
+                                    <button type="button" key={version.id}
+                                      aria-pressed={selected}
+                                      onClick={() => openSubversion(parent, version)}
+                                      className={`flex min-w-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left text-[11px] font-bold ${
+                                        selected
+                                          ? 'border-[#785174] bg-[#F1E8F1] text-[#5F3055]'
+                                          : 'border-[#EAE2EB] bg-white text-[#66586A]'
+                                      }`}>
+                                      <img src={version.imageUrl} alt="" loading="lazy" decoding="async"
+                                        className="h-10 w-8 shrink-0 rounded-md object-contain"/>
+                                      <span className="truncate">V{version.ordinal}{selected ? ' ✓' : ''}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
+                      {legacyChildren.length > 0 && (
+                        <details className="mt-2 rounded-xl border border-[#EEE6EF] p-2">
+                          <summary className="cursor-pointer text-xs font-bold text-[#604C63]">
+                            Earlier edits · {legacyChildren.length}
+                          </summary>
+                          {legacyChildren.map((entry, index) => (
+                            <button key={entry.id} type="button"
+                              onClick={() => onVersionSelect(entry)}
+                              className="mt-2 block w-full rounded-lg px-3 py-2 text-left text-xs text-[#64546A] hover:bg-[#F8F3F8]">
+                              Previous image {index + 1}
+                            </button>
+                          ))}
+                        </details>
+                      )}
                     </div>
                   );
                 })}
@@ -337,8 +457,10 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
                   setShowStudio(false);
                 }
               }}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'Explore Designers' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'Explore Designers'
+                  ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm'
+                  : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img src={explore} alt="Address" className="w-[4rem] rounded-xl h-8 ml-2" />
@@ -347,8 +469,8 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             {/* Outfits */}
             {/* <div
               onClick={() => handleLookbookTabChange('Outfits')}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'Outfits' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'Outfits' ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm' : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img
@@ -362,8 +484,10 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             {/* Collective */}
             <div
               onClick={() => handleLookbookTabChange('Collective')}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'Collective' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'Collective'
+                  ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm'
+                  : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img
@@ -377,8 +501,8 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             {/* My Designs */}
             {/* <div
               onClick={() => handleLookbookTabChange('My Designs')}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'My Designs' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'My Designs' ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm' : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img src={art} alt="Address" className="w-[1.2rem] aspect-auto rounded-xl  ml-6" />
@@ -388,8 +512,10 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             {/* Favorites */}
             <div
               onClick={() => handleLookbookTabChange('Favorites')}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'Favorites' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'Favorites'
+                  ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm'
+                  : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img src={star} alt="Address" className="w-[1.2rem] aspect-auto rounded-xl  ml-6" />
@@ -399,8 +525,8 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             {/* Brought to life */}
             {/* <div
               onClick={() => handleLookbookTabChange('Brought to life')}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'Brought to life' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'Brought to life' ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm' : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img src={tree} alt="Address" className="w-[1.2rem] aspect-auto rounded-xl  ml-6" />
@@ -410,8 +536,8 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             {/* Awaiting Artisan */}
             {/* <div
               onClick={() => setSelectlookbook('Awaiting Artisan')}
-              className={`w-full py-3 px-6 cursor-pointer flex items-center gap-3 ${
-                selectlookbook === 'Awaiting Artisan' ? 'bg-[#EFE1D5]' : 'hover:bg-[#F5EDE6]'
+              className={`mx-3 my-1 w-auto py-3 px-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all duration-200 ${
+                selectlookbook === 'Awaiting Artisan' ? 'bg-[#F0EEFF] text-[#4E46B4] shadow-sm' : 'hover:bg-[#F8F7FC]'
               }`}
             >
               <img
@@ -425,28 +551,7 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
         </div>
       ) : null}
 
-      {/* Footer */}
-      {!showProfile && (
-        <div className="sticky bottom-0 bg-[#F9F6F1] py-3 border-t border-[#E0D6CF] z-50 px-0">
-          <div className="flex items-center justify-start gap-2 pl-4">
-            <img
-              src={getProfileImg()}
-              alt="Profile"
-              className="w-8 h-8 rounded-full object-cover border border-[#E0D6CF]"
-            />
 
-            <div
-              className="flex items-center gap-1 cursor-pointer"
-              onClick={() => setShowProfile(true)}
-            >
-              <span className="text-sm font-medium text-black">{username}</span>
-              <span className="text-black  hover:underline">
-                <FaChevronDown size={14} />
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

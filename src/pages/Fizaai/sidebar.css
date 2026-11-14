@@ -26,3 +26,52 @@
   display: none; /* Chrome, Safari, Opera */
 }
 
+
+
+/* Compact Fiza Studio upload controls. Keep the upload logic unchanged while reducing vertical space. */
+.studio-compact-upload .input-label,
+.studio-compact-upload .images {
+  width: 76px !important;
+  height: 76px !important;
+  border-radius: 14px !important;
+}
+
+.studio-compact-upload .imgaes-container {
+  gap: 10px !important;
+}
+
+.studio-compact-upload .cross-icon-container {
+  width: 20px !important;
+  height: 20px !important;
+  right: -5px !important;
+  top: -5px !important;
+}
+
+.studio-compact-upload > div:first-child {
+  margin-bottom: 2px;
+}
+
+/* FIZA_RESPONSIVE_UX_PASS2_QA.md: subtle, still discoverable horizontal option scrollbar. */
+.fiza-option-strip {
+  scrollbar-width: thin;
+  scrollbar-color: #bca4bf transparent;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 4px;
+}
+
+.fiza-option-strip::-webkit-scrollbar {
+  height: 5px;
+}
+
+.fiza-option-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fiza-option-strip::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c5b0c8;
+}
+
+.fiza-option-strip::-webkit-scrollbar-thumb:hover {
+  background: #a27da8;
+}

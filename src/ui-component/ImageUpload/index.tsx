@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent, useState } from 'react';
+import { useId, useRef, type ChangeEvent, useState } from 'react';
 import _isEmpty from 'lodash/isEmpty';
 import _isArray from 'lodash/isArray';
 import _isNil from 'lodash/isNil';
@@ -50,6 +50,7 @@ const ImageUpload = (props: ImageUploadProps) => {
   } = props;
 
   const imgRef = useRef<ModalMethods>(null);
+  const inputId = useId();
   const [imgUrlForModal, setImgUrlForModal] = useState<string>();
 
   const hasError = !_isEmpty(errorMessage);
@@ -85,7 +86,7 @@ const ImageUpload = (props: ImageUploadProps) => {
         {showAddImage && (
           <div>
             <input
-              id="file"
+              id={inputId}
               disabled={disabled}
               type={type}
               multiple={multiple}
@@ -94,7 +95,7 @@ const ImageUpload = (props: ImageUploadProps) => {
               onInput={onUpload}
               className="input-file"
             />
-            <label htmlFor="file" className="input-label">
+            <label htmlFor={inputId} className="input-label">
               <ImageUploadIcon />
             </label>
           </div>

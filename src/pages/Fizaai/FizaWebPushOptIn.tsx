@@ -103,7 +103,11 @@ interface Props {
   controlsOnly?: boolean;
 }
 
-export default function FizaWebPushOptIn({ signedIn, headless = false, controlsOnly = false }: Props) {
+export default function FizaWebPushOptIn({
+  signedIn,
+  headless = false,
+  controlsOnly = false,
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [subscribed, setSubscribed] = useState(
@@ -231,6 +235,9 @@ export default function FizaWebPushOptIn({ signedIn, headless = false, controlsO
           return;
         }
 
+        // docs/fiza-shop-pagination-inbox-poll-qa-v1.md: notify the shared inbox
+        // to refresh immediately rather than adding another periodic poller.
+        window.dispatchEvent(new Event('fiza:marketplace-notification-received'));
         toast.info(payload.notification?.title || 'New Fiza AI notification', {
           containerId: 'toastContainer',
         });
@@ -361,7 +368,11 @@ export default function FizaWebPushOptIn({ signedIn, headless = false, controlsO
         onClick={() => void (subscribed ? disable() : enable())}
         className="w-full rounded-lg border border-[#D8C7D5] bg-white px-3 py-2 text-sm font-medium text-[#4F2945] disabled:opacity-50"
       >
-        {busy ? 'Updating…' : subscribed ? 'Disable push notifications' : 'Enable push notifications'}
+        {busy
+          ? 'Updating…'
+          : subscribed
+            ? 'Disable push notifications'
+            : 'Enable push notifications'}
       </button>
       {message && (
         <p role="status" className="mt-2 text-xs text-gray-700">

@@ -69,7 +69,7 @@ export default function MarketplaceNotificationPanel({
           <button
             type="button"
             aria-label="Refresh all notifications"
-            onClick={() => void refresh()}
+            onClick={() => void refresh(true)}
             disabled={loading}
             className="rounded-lg p-2 text-[#5F3055] disabled:opacity-50"
           >

@@ -29,7 +29,7 @@ type InboxContextValue = {
   muted: boolean;
   setMuted: (muted: boolean) => void;
   unlockAudio: () => void;
-  refresh: () => Promise<void>;
+  refresh: (force?: boolean) => Promise<void>;
   markRead: (id: number) => Promise<boolean>;
 };
 const disabled: InboxContextValue = {
@@ -53,7 +53,12 @@ export function hasNewUnreadNotification(
 }
 
 const MUTE_KEY = 'fiza:notification-sound-muted';
-const POLL_MS = 30000;
+const POLL_MS = 60000;
+
+/** docs/fiza-shop-pagination-inbox-poll-qa-v1.md: coalesce focus/visibility/timer refreshes. */
+export function shouldPollMarketplaceInbox(now: number, lastRequestedAt: number): boolean {
+  return lastRequestedAt === 0 || now - lastRequestedAt >= POLL_MS;
+}
 
 export function MarketplaceInboxProvider({
   owner,
@@ -77,6 +82,7 @@ export function MarketplaceInboxProvider({
   const seen = useRef<Set<number> | null>(null);
   const generation = useRef(0);
   const pending = useRef(false);
+  const lastRequestedAt = useRef(0);
   mutedRef.current = muted;
 
   const setMuted = useCallback((value: boolean) => {
@@ -132,17 +138,23 @@ export function MarketplaceInboxProvider({
     }
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = false) => {
+    const now = Date.now();
     if (
       !isMarketplaceNotificationsPreviewEnabled() ||
       !owner.startsWith('verified:') ||
       readFizaCheckoutOwner() !== owner ||
-      pending.current
+      pending.current ||
+      (!force && !shouldPollMarketplaceInbox(now, lastRequestedAt.current))
     ) {
       return;
     }
     const request = generation.current;
     pending.current = true;
+    lastRequestedAt.current = now;
+    if (window.location.hostname === 'qa.fizaai.com') {
+      console.info('FIZA_INBOX_FETCH', { reason: force ? 'manual-or-push' : 'scheduled' });
+    }
     setLoading(true);
 
     try {
@@ -182,6 +194,7 @@ export function MarketplaceInboxProvider({
     generation.current += 1;
     seen.current = null;
     pending.current = false;
+    lastRequestedAt.current = 0;
     setEntries([]);
     setError('');
     setLoading(false);
@@ -202,12 +215,21 @@ export function MarketplaceInboxProvider({
       }
     }, POLL_MS);
 
+    // Foreground FCM messages request an immediate inbox refresh, avoiding
+    // extra background polling solely to keep the badge fresh.
+    const onPush = () => {
+      if (!document.hidden) {
+        void refresh(true);
+      }
+    };
+    window.addEventListener('fiza:marketplace-notification-received', onPush);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
       generation.current += 1;
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('fiza:marketplace-notification-received', onPush);
       document.removeEventListener('visibilitychange', onFocus);
     };
   }, [owner, refresh]);

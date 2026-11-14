@@ -2896,13 +2896,10 @@ export default function FizaAI() {
             It collapses when the independently-scrolling feed moves down. */}
         <header
           className={
-            (selectedTab === 'studio' &&
-              ((studioMode === 'business' && businessResultVisible) ||
-                (studioMode === 'free' && freeHistoryOpen))) ||
-            (selectedTab === 'lookbook' && businessDetailOpen)
+            selectedTab === 'lookbook' && businessDetailOpen
               ? 'hidden md:block w-full border-b border-[#E6DEE9] bg-white px-3 py-2 relative z-20 md:px-6 md:py-3'
               : `relative z-50 w-full border-b border-[#E6DEE9] bg-white px-3 transition-[max-height,opacity,padding] duration-200 md:sticky md:top-0 md:max-h-none md:overflow-visible md:bg-white/95 md:px-6 md:py-3 md:opacity-100 md:backdrop-blur-xl ${
-                  mobileHeaderHidden
+                  mobileHeaderHidden && selectedTab !== 'studio'
                     ? 'max-h-0 overflow-hidden border-b-0 py-0 opacity-0 pointer-events-none'
                     : 'max-h-[84px] py-2 opacity-100'
                 }`
@@ -4092,10 +4089,10 @@ export default function FizaAI() {
                                 Only use this with your consent.
                               </p>
                             )}
-                            <details className="mt-3 rounded-xl border border-[#E9E0E9] p-3">
-                              <summary className="cursor-pointer text-xs font-bold">
+                            <section className="mt-3 rounded-xl border border-[#E9E0E9] p-3">
+                              <h3 className="text-xs font-bold">
                                 Optional measurements & dimensions
-                              </summary>
+                              </h3>
                               <p className="mt-2 text-xs text-[#807282]">
                                 Visual proportions only. Enter dimensions in cm.
                               </p>
@@ -4120,7 +4117,7 @@ export default function FizaAI() {
                                 Use these dimensions for generation. They may remain in image history;
                                 do not enter private details you would not want shared.
                               </label>
-                            </details>
+                            </section>
                           </section>
 
                           <div className="mb-3 rounded-2xl border border-[#EEE4C6] bg-[#FFF9E8] px-4 py-3 text-[11px] font-bold text-[#76631C]">

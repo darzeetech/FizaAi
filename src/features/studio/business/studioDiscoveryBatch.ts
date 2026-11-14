@@ -33,7 +33,9 @@ export async function loadGroupedStudioServices(
 
   const load = async () => {
     const response = await api.getRequest(
-      `public/commerce/discovery/services?usernames=${names.map(encodeURIComponent).join(',')}`
+      `public/commerce/discovery/services?usernames=${names.map(encodeURIComponent).join(',')}`,
+      {},
+      { silent: true }
     );
     const payload = response?.data;
     if (!response?.status || !payload || typeof payload !== 'object' || Array.isArray(payload)) {

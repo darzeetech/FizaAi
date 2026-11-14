@@ -40,6 +40,8 @@ const MAX_CATALOG_PAGES = 3;
 const SERVICES_VISIBLE_PER_SECTION = 8;
 const OTHER_BUSINESSES_VISIBLE = 4;
 const MAX_CONCURRENT_READS = 3;
+// A typed service search checks up to four directory pages before asking to expand.
+const SEARCH_SCAN_PAGES = 4;
 const formatCity = (business: DiscoveryBusiness) =>
   [business.city, business.country].filter(Boolean).join(', ') || 'Location not listed';
 
@@ -304,23 +306,23 @@ export default function BusinessDiscovery({
             `&lat=${encodeURIComponent(String(coordinates.lat))}&lon=${
               encodeURIComponent(String(coordinates.lon))}`;
           try {
-            portfolio = await api.getRequest(coordinateUrl);
+            portfolio = await api.getRequest(coordinateUrl, {}, { silent: true });
           } catch {
             // Nearby ordering is not yet a stable customer-safe contract.
             // Fallback to the regular directory without claiming proximity.
-            portfolio = await api.getRequest(baseUrl);
+            portfolio = await api.getRequest(baseUrl, {}, { silent: true });
             if (!cancelled && requestId.current === sequence) {
               setLocationStatus('Nearby discovery was unavailable. Showing the general business directory.');
             }
           }
         } else {
-          portfolio = await api.getRequest(baseUrl);
+          portfolio = await api.getRequest(baseUrl, {}, { silent: true });
         }
         if (coordinates &&
           (!portfolio?.status || !Array.isArray(portfolio.data?.content))) {
           // Some legacy API versions return a nonthrowing status:false for
           // unsupported lat/lon instead of a transport error.
-          portfolio = await api.getRequest(baseUrl);
+          portfolio = await api.getRequest(baseUrl, {}, { silent: true });
           if (!cancelled && requestId.current === sequence) {
             setLocationStatus('Nearby discovery was unavailable. Showing the general business directory.');
           }
@@ -433,6 +435,28 @@ export default function BusinessDiscovery({
             page + 1 >= Number(portfolio.data.totalPages)) ||
           businesses.length < BUSINESS_PAGE_SIZE;
         setLastPage(isLast);
+        console.debug('FIZA_STUDIO_SEARCH_PAGE', {
+          page,
+          businessesChecked: businesses.length,
+          serviceMatches: next.filter((result) => result.level === 'matching').length,
+          hasMore: !isLast,
+        });
+        // docs/fiza-studio-search-open-ux-qa-v1.md:
+        // A relevance search must not stop after the first eight arbitrary
+        // businesses. Continue progressively up to 32 businesses when the
+        // current page has too few verified matches. Explicit Load More remains.
+        const seekingServices = Boolean(filters.idea.trim()) || filters.category !== 'all';
+        const currentMatches = next.filter((result) => result.level === 'matching').length;
+        if (
+          seekingServices &&
+          currentMatches < 6 &&
+          !isLast &&
+          page + 1 < SEARCH_SCAN_PAGES &&
+          !cancelled &&
+          requestId.current === sequence
+        ) {
+          setPage((current) => (current === page ? current + 1 : current));
+        }
       } catch (reason: any) {
         if (!cancelled && requestId.current === sequence) {
           setError(reason?.message || 'Unable to check public business catalogs.');
@@ -632,10 +656,10 @@ export default function BusinessDiscovery({
             </div>
           </div>
         </div>
-        <details className="min-w-0 rounded-xl border border-[#EBE3EC] bg-[#FBF9FB] p-3">
-          <summary className="cursor-pointer text-xs font-bold text-[#5F3055]">
+        <section className="min-w-0 rounded-xl border border-[#EBE3EC] bg-[#FBF9FB] p-3">
+          <h3 className="text-xs font-bold text-[#5F3055]">
             More filters · Location permission and price details
-          </summary>
+          </h3>
           <div className="mt-3 space-y-3">
             <div className="flex items-center gap-2">
               <button type="button" onClick={requestLocation}
@@ -662,7 +686,7 @@ export default function BusinessDiscovery({
               Options, materials, tax and delivery can cost extra.
             </p>
           </div>
-        </details>
+        </section>
         <button type="submit" disabled={busySearch || busy}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#5F3055] px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#713F68] disabled:opacity-50">
           <FaSearch/> {busySearch ? 'Checking listed services…' : 'Explore services'}
@@ -677,7 +701,7 @@ export default function BusinessDiscovery({
             <div>
               <h3 className="text-sm font-extrabold">Results from checked public catalogs</h3>
               <p className="mt-1 text-[11px] text-[#807586]">
-                {busySearch ? 'Checking… ' : ''}{checkedCount} businesses inspected
+                {busySearch ? 'Searching… ' : ''}{checkedCount} businesses inspected
                 {catalogErrors > 0 ? ` · ${catalogErrors} catalogs unavailable` : ''}
                 {groupedDiscovery ? (
                   <> · Grouped public service search</>
@@ -697,8 +721,8 @@ export default function BusinessDiscovery({
             </select>
           </div>
           <p className="mt-2 text-xs leading-5 text-[#857787]">
-            Showing individual listed services from a limited sample of businesses.
-            Some catalog pages may remain unchecked; no match does not mean a maker cannot help.
+            Search checks real listed services across multiple business pages.
+            A missing result is not proof that no business offers it; use Check more businesses to continue.
           </p>
           {matching.length > 0 && (
             <div className="mt-5">
@@ -723,16 +747,16 @@ export default function BusinessDiscovery({
             </div>
           )}
           {unverified.length > 0 && (
-            <details className="mt-5 rounded-xl border border-[#ECE3EC] p-3">
-              <summary className="cursor-pointer text-sm font-extrabold text-[#412C43]">
+            <section className="mt-5 rounded-xl border border-[#ECE3EC] p-3">
+              <h3 className="text-sm font-extrabold text-[#412C43]">
                 Other businesses to explore ({unverified.length})
-              </summary>
+              </h3>
               <p className="mt-2 text-xs text-[#877A89]">
-                No relevant public service verified in the checked catalog pages.
+                No matching listed service found for these businesses yet.
                 You can open a business to see all its current services.
               </p>
               {renderUnverified(unverified)}
-            </details>
+            </section>
           )}
           {!busySearch && checkedCount > 0 && !visible.length && (
             <p className="mt-4 rounded-xl bg-[#F9F6FA] p-3 text-sm text-[#817486]">
@@ -746,7 +770,7 @@ export default function BusinessDiscovery({
           {!lastPage && (
             <button type="button" disabled={busySearch} onClick={() => setPage(current => current + 1)}
               className="mt-4 w-full rounded-xl border border-[#D9CDDD] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40">
-              {busySearch ? 'Checking more…' : 'Check more businesses'}
+              {busySearch ? 'Searching more…' : 'Search more businesses'}
             </button>
           )}
         </div>

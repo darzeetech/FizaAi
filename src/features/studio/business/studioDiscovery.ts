@@ -166,13 +166,42 @@ export function discoveryIntentWords(idea: string): string[] {
   )).slice(0, 8);
 }
 
+/** docs/fiza-studio-search-open-ux-qa-v1.md: limited, explicit catalog-item synonyms.
+ * A sofa may match couch, but a chair never becomes a verified table listing.
+ */
+const ITEM_ALIASES: string[][] = [
+  ['gown', 'dress', 'dresses', 'frock'],
+  ['table', 'tables'],
+  ['chair', 'chairs'],
+  ['bed', 'beds'],
+  ['trouser', 'trousers', 'pant', 'pants'],
+  ['sofa', 'couch', 'settee'],
+  ['jacket', 'blazer'],
+  ['suit', 'suits'],
+  ['shirt', 'shirts'],
+  ['kurta', 'kurti'],
+  ['lehenga', 'lehnga'],
+  ['saree', 'sari'],
+  ['jewelry', 'jewellery'],
+  ['purse', 'handbag', 'bag'],
+  ['cushion', 'pillow'],
+  ['alteration', 'alterations', 'repair', 'repairs'],
+];
+
+function hasItemConceptMatch(words: string[], serviceName: string): boolean {
+  return words.some((word) => ITEM_ALIASES.some((aliases) =>
+    aliases.some((alias) => alias.startsWith(word) && word.length >= 3) &&
+    aliases.some((alias) => includesWord(serviceName, alias))
+  ));
+}
+
 function includesWord(haystack: string, word: string): boolean {
   const words = haystack.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const stem = (text: string) => text === 'mens' ? 'men' :
     text === 'womens' ? 'women' : text;
   return words.some(candidate => stem(candidate) === stem(word) ||
-    (candidate.length > 4 && word.length > 4 &&
-      (candidate.startsWith(word) || word.startsWith(candidate))));
+    (word.length >= 3 && candidate.startsWith(word)) ||
+    (candidate.length >= 4 && word.startsWith(candidate)));
 }
 
 export function serviceRelevance(service: DiscoveryService, pref: DiscoveryPreferences):
@@ -183,8 +212,16 @@ export function serviceRelevance(service: DiscoveryService, pref: DiscoveryPrefe
   const words = discoveryIntentWords(pref.idea);
   const itemName = discoveryServiceName(service);
   const matches = words.filter(word => includesWord(itemName, word)).length;
-  const closeMatch = words.length > 0 && matches > 0 &&
-    (matches / words.length >= 0.5 || matches >= 2);
+  const itemConceptMatches = hasItemConceptMatch(words, itemName);
+  const requestsNamedItem = words.some((word) =>
+    ITEM_ALIASES.some((aliases) =>
+      aliases.some((alias) => word.length >= 3 && alias.startsWith(word))
+    )
+  );
+  // A shared adjective (such as "dining") must not turn Chair into Table.
+  const closeMatch = itemConceptMatches ||
+    (!requestsNamedItem && words.length > 0 && matches > 0 &&
+      (matches / words.length >= 0.5 || matches >= 2));
   const categoryMatch = pref.category !== 'all' && category === pref.category;
   if (!words.length && pref.category === 'all') {
     return {level: 'matching', reason: 'Publicly listed service', category};

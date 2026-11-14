@@ -122,6 +122,26 @@ describe('Business Studio public catalog discovery', () => {
     expect(results[1].reason).toContain('Different garment audience');
   });
 
+  it('finds partial and synonymous service names without exact wording', () => {
+    expect(serviceRelevance({
+      id: 901, type: 'service', name: 'Elegant evening dress',
+    }, { ...pref, idea: 'a beautiful wedding gown', category: 'Clothing' }).level)
+      .toBe('matching');
+    expect(serviceRelevance({
+      id: 902, type: 'service', name: 'Tailored trousers',
+    }, { ...pref, idea: 'pan', category: 'Clothing' }).level)
+      .toBe('matching');
+    expect(serviceRelevance({
+      id: 903, type: 'service', name: 'Custom couch',
+    }, { ...pref, idea: 'modern sofa', category: 'Furniture' }).level)
+      .toBe('matching');
+    // A chair should never be relabeled as the requested table.
+    expect(serviceRelevance(chair, pref).level).toBe('related');
+    expect(serviceRelevance(chair, {
+      ...pref, idea: 'walnut dining table',
+    }).level).toBe('related');
+  });
+
   it('prefers declared service category over ambiguous display names', () => {
     expect(inferDiscoveryCategory({
       name: 'Custom Table', category_name: 'Apparel',

@@ -1,9 +1,18 @@
 import _isEmpty from 'lodash/isEmpty';
+import { resolveDevelopmentAuthApiUrl } from './apiUrl';
 
 import { toasts } from '../ui-component';
 import { getValueFromLocalStorage, setValueInLocalStorage } from './common';
 
 const baseUrl = process.env.REACT_APP_BASE_API_URL || '';
+// docs/fiza-modern-marketplace-pwa-integration-v1.md: explicitly opt-in on local CRA dev server.
+const resolveRequestUrl = (endpoint: string) =>
+  resolveDevelopmentAuthApiUrl(
+    baseUrl,
+    endpoint,
+    process.env.NODE_ENV === 'development' &&
+      process.env.REACT_APP_FIZA_LOCAL_API_PROXY_ENABLED === 'true'
+  );
 
 const getAuthToken = () =>
   getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token') || '';
@@ -58,7 +67,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     }
 
     // Support both relative and absolute URLs
-    const fullUrl = url.startsWith('http') ? url : baseUrl + url;
+    const fullUrl = resolveRequestUrl(url);
 
     const response = await fetch(fullUrl, updatedConfig);
     const { status, statusText } = response;
@@ -75,7 +84,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
 
       if (!_isEmpty(refreshToken)) {
         try {
-          const refreshResponse = await fetch(baseUrl + 'api/v1/auth/user/refresh_token', {
+          const refreshResponse = await fetch(resolveRequestUrl('api/v1/auth/user/refresh_token'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

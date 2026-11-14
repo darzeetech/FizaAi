@@ -1,0 +1,29 @@
+name: Fiza service image regression checks
+on:
+  push:
+    branches: [feature/fiza-service-checkout-image-attachments-v1]
+  pull_request:
+    paths:
+      - 'src/features/studio/business/**'
+      - 'src/features/commerce/item/**'
+      - 'src/features/commerce/cart/**'
+      - 'src/features/commerce/checkout/**'
+      - 'src/features/commerce/orders/**'
+      - '.github/workflows/fiza-service-image-regressions.yml'
+permissions:
+  contents: read
+jobs:
+  service-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript compile
+        run: npx tsc --noEmit --pretty false
+      - name: Saved designs, bundled cart, recovery, finalized gallery, order viewer
+        run: CI=true npm test -- --watch=false --runInBand --testPathPattern='studioViewEligibility|studioPublicGallery|customerCheckoutApi|FizaOrderImageViewer|studioCartMaterials|studioBundleSelection|FizaCartContext|checkoutRecovery'

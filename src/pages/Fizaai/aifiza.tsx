@@ -76,6 +76,7 @@ import { FaSyncAlt } from 'react-icons/fa';
 import Ai_refresh from '../../assets/icons/Ai_Loader.gif';
 import Ai_refresh1 from '../../assets/icons/AI_Refresh.gif';
 import { api } from '../../utils/apiRequest';
+import { loadStudioChildHistory } from '../../features/studio/versionHistory/studioVersionChildrenBatch';
 import {
   FIZA_CACHE_TTL,
   FIZA_PAGE_SIZE,
@@ -427,6 +428,9 @@ export default function FizaAI() {
   );
   const [items, setItems] = useState<VersionData[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(false);
+  const [historyParentPage, setHistoryParentPage] = useState(0);
+  const [historyLastPage, setHistoryLastPage] = useState(true);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const [selectlookbook, setSelectlookbook] = useState<string>(
     typeof window !== 'undefined'
       ? localStorage.getItem('selectlookbook') || 'Explore Designers'
@@ -1477,6 +1481,37 @@ export default function FizaAI() {
   // Version history is expensive because the current backend returns parents and
   // children separately. Load it only when the drawer is opened, then keep it until
   // a real generation/edit changes Studio data.
+  /** docs/fiza-studio-version-history-batch-qa-v1.md: owner-safe grouped reads. */
+  const loadVersionChildren = async (parents: VersionData[], zone: string) =>
+    loadStudioChildHistory<VersionData>(
+      parents,
+      async (parentIds) => {
+        const selected = parents.filter((p) => parentIds.includes(p.id));
+        const cacheKey = `user:version-children-batch:${selected
+          .map((p) => `${p.userId}:${p.id}:${p.children}`).join(',')}:${zone}`;
+        const response = await requestWithCache(
+          cacheKey,
+          () => api.getRequest(
+            `fiza/image/fetch_by_parents?parentIds=${parentIds.join(',')}`,
+            { Accept: '*/*', 'time-zone': zone }
+          ),
+          { ttlMs: FIZA_CACHE_TTL.versionChildren }
+        );
+        return response?.data;
+      },
+      async (parent) => {
+        const childVersions = await requestWithCache(
+          `user:version-children:${parent.userId}:${parent.id}:${parent.children}:${zone}`,
+          () => api.getRequest(
+            `fiza/image/fetch_by_parent?pageNo=0&pageSize=100&sortBy=id&sortDir=ASC&parentId=${parent.id}`,
+            { Accept: '*/*', 'time-zone': zone }
+          ).then((res) => res?.data?.content || []),
+          { ttlMs: FIZA_CACHE_TTL.versionChildren }
+        );
+        return Array.isArray(childVersions) ? childVersions : [];
+      }
+    );
+
   useEffect(() => {
     if (!isLoggedIn) {
       versionHistoryRevisionRef.current = -1;
@@ -1502,7 +1537,7 @@ export default function FizaAI() {
           `user:versions:parents:${zone}`,
           () =>
             api.getRequest(
-              'fiza/image/versions?pageNo=0&pageSize=100&sortBy=id&sortDir=DESC',
+              'fiza/image/versions?pageNo=0&pageSize=24&sortBy=id&sortDir=DESC',
               {
                 Accept: '*/*',
                 'time-zone': zone,
@@ -1511,6 +1546,11 @@ export default function FizaAI() {
         );
 
         const parents: VersionData[] = parentRes?.data?.content || [];
+        if (!cancelled) {
+          setHistoryParentPage(0);
+          setHistoryLastPage(Boolean(parentRes?.data?.isLastPage ?? parentRes?.data?.lastPage ??
+            parents.length < 24));
+        }
 
         // First-open responsiveness: render parent cards as soon as possible,
         // then fill child versions progressively instead of waiting for the N+1 fan-out.
@@ -1519,42 +1559,8 @@ export default function FizaAI() {
           setLoadingVersions(false);
         }
 
-        const childrenRequests = parents
-          .filter((p) => p.children && p.children > 0)
-          .map(async (parent) => {
-            try {
-              const childVersions: VersionData[] = await requestWithCache(
-                `user:version-children:${parent.userId}:${parent.id}:${parent.children}:${zone}`,
-                () =>
-                  api
-                    .getRequest(
-                      `fiza/image/fetch_by_parent?pageNo=0&pageSize=100&sortBy=id&sortDir=ASC&parentId=${parent.id}`,
-                      {
-                        Accept: '*/*',
-                        'time-zone': zone,
-                      }
-                    )
-                    .then((res) => res?.data?.content || []),
-                { ttlMs: FIZA_CACHE_TTL.versionChildren }
-              );
-
-              if (!cancelled && items.length === 0 && childVersions.length > 0) {
-                setItems((current) => {
-                  const merged = new Map(current.map((version) => [version.id, version]));
-                  childVersions.forEach((version) => merged.set(version.id, version));
-                  return Array.from(merged.values());
-                });
-              }
-
-              return childVersions;
-            } catch (childError) {
-              console.error('Failed to fetch version children:', childError);
-              return [];
-            }
-          });
-
-        const allChildren = await Promise.all(childrenRequests);
-        const children: VersionData[] = allChildren.flat();
+        // One bounded child batch per 25 parents; retain the old endpoint fallback.
+        const children: VersionData[] = await loadVersionChildren(parents, zone);
 
         if (!cancelled) {
           setItems([...parents, ...children]);
@@ -1579,6 +1585,50 @@ export default function FizaAI() {
       cancelled = true;
     };
   }, [isLoggedIn, showStudio, studioDataRevision]);
+
+  /** docs/fiza-studio-version-history-batch-qa-v1.md: load older parent pages. */
+  const loadOlderHistoryVersions = async () => {
+    if (!isLoggedIn || historyLoadingMore || historyLastPage) return;
+    setHistoryLoadingMore(true);
+    const zone = getBrowserTimeZone();
+    const nextPage = historyParentPage + 1;
+    try {
+      const response = await requestWithCache(
+        `user:versions:parents:${zone}:page:${nextPage}`,
+        () => api.getRequest(
+          `fiza/image/versions?pageNo=${nextPage}&pageSize=24&sortBy=id&sortDir=DESC`,
+          { Accept: '*/*', 'time-zone': zone }
+        )
+      );
+      const parents: VersionData[] = response?.data?.content || [];
+      if (!parents.length) {
+        setHistoryLastPage(true);
+        return;
+      }
+      setItems((current) => {
+        const map = new Map(current.map((version) => [version.id, version]));
+        parents.forEach((version) => map.set(version.id, version));
+        return Array.from(map.values());
+      });
+      setHistoryParentPage(nextPage);
+      setHistoryLastPage(Boolean(response?.data?.isLastPage ?? response?.data?.lastPage ??
+        parents.length < 24));
+      const children = await loadVersionChildren(parents, zone);
+      setItems((current) => {
+        const map = new Map(current.map((version) => [version.id, version]));
+        children.forEach((version) => map.set(version.id, version));
+        return Array.from(map.values());
+      });
+    } catch (error) {
+      console.error('FIZA_STUDIO_HISTORY_MORE_FAILED', {
+        reason: error instanceof Error ? error.name : 'unknown',
+      });
+    } finally {
+      setHistoryLoadingMore(false);
+    }
+  };
+
+
 
 
 
@@ -2805,6 +2855,9 @@ export default function FizaAI() {
 
             // This now expects the entire entry object
             loadingVersions={loadingVersions}
+            hasOlderVersions={!historyLastPage}
+            loadingOlderVersions={historyLoadingMore}
+            onLoadOlderVersions={() => void loadOlderHistoryVersions()}
             />
           </Suspense>
         </div>

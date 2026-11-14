@@ -28,6 +28,9 @@ interface StudioSidebarProps {
   selectlookbook: string;
   setSelectlookbook: (value: string) => void;
   loadingVersions?: boolean;
+  hasOlderVersions?: boolean;
+  loadingOlderVersions?: boolean;
+  onLoadOlderVersions?: () => void;
 }
 
 interface VersionData {
@@ -100,6 +103,9 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
   selectlookbook,
   setSelectlookbook,
   loadingVersions = false,
+  hasOlderVersions = false,
+  loadingOlderVersions = false,
+  onLoadOlderVersions,
 }) => {
   const [searchMode, setSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -443,6 +449,16 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
                 })}
               </div>
             ))}
+            {hasOlderVersions && onLoadOlderVersions && (
+              <button
+                type="button"
+                disabled={loadingOlderVersions}
+                onClick={onLoadOlderVersions}
+                className="mt-3 w-full rounded-xl border border-[#E6D8E6] bg-white px-3 py-2 text-xs font-bold text-[#5F3055] disabled:opacity-50"
+              >
+                {loadingOlderVersions ? 'Loading older designs…' : 'Load older designs'}
+              </button>
+            )}
           </div>
         </div>
       ) : selectedTab === 'lookbook' ? (

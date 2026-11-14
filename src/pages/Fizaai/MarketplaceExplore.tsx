@@ -13,6 +13,7 @@ import {
 
 import type { Portfolio } from './Lookbook';
 import { matchesExploreLocation } from './exploreLocationFilter';
+import { shouldPrefetchExploreDirectoryPage } from './exploreDirectoryPaging';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
 import PublicCommerceReviews, {
   type ReviewRating,
@@ -545,31 +546,56 @@ export default function MarketplaceExplore({
     setReviewFilter('any');
   };
 
-  // docs/fiza-explore-shop-filters-qa-v2.md: bounded progressive lookup
-  // for filtered directory pages. Does not imply global server-side filtering.
+  // docs/fiza-explore-shop-filters-qa-v2.md: bounded directory paging
+  // for search text OR selected filters; never load every business eagerly.
   const filterPageRequestedRef = useRef(-1);
+
   useEffect(() => {
     filterPageRequestedRef.current = -1;
   }, [activeFilter, selectedCountry, selectedCity, reviewFilter, searchTerm]);
+
   useEffect(() => {
     const currentPage = pageInfo?.currentPage ?? 0;
-    if (!hasActiveFilters || (reviewFilter !== 'any' && ratingsLoading) ||
-      visiblePortfolios.length >= 8 || loading || loadingMore ||
-      !onLoadMore || !pageInfo || pageInfo.lastPage || currentPage >= 7 ||
-      currentPage + 1 >= (pageInfo.totalPages ?? 1) ||
-      filterPageRequestedRef.current === currentPage) return;
+    const shouldLoad = shouldPrefetchExploreDirectoryPage({
+      searchText: searchTerm,
+      activeFilters: hasActiveFilters,
+      ratingsPending: reviewFilter !== 'any' && ratingsLoading,
+      displayedCount: visiblePortfolios.length,
+      loading,
+      loadingMore,
+      canLoadMore: Boolean(onLoadMore && pageInfo && !pageInfo.lastPage),
+      currentPage,
+      totalPages: pageInfo?.totalPages ?? 1,
+      lastRequestedPage: filterPageRequestedRef.current,
+    });
+
+    if (!shouldLoad || !onLoadMore) return;
+
     const timeout = window.setTimeout(() => {
       filterPageRequestedRef.current = currentPage;
       console.debug('FIZA_EXPLORE_FILTER_PAGE', {
-        page: currentPage, loaded: portfolios.length, visible: visiblePortfolios.length,
+        page: currentPage,
+        loaded: portfolios.length,
+        visible: visiblePortfolios.length,
+        textSearch: Boolean(searchTerm.trim()),
       });
       onLoadMore();
     }, 300);
+
     return () => window.clearTimeout(timeout);
   }, [
-    hasActiveFilters, reviewFilter, ratingsLoading, visiblePortfolios.length,
-    loading, loadingMore, onLoadMore, pageInfo?.currentPage,
-    pageInfo?.totalPages, pageInfo?.lastPage, portfolios.length,
+    searchTerm,
+    hasActiveFilters,
+    reviewFilter,
+    ratingsLoading,
+    visiblePortfolios.length,
+    loading,
+    loadingMore,
+    onLoadMore,
+    pageInfo?.currentPage,
+    pageInfo?.totalPages,
+    pageInfo?.lastPage,
+    portfolios.length,
   ]);
 
   useEffect(() => {

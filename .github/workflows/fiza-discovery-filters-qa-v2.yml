@@ -10,6 +10,7 @@ on:
       - 'src/features/studio/business/**'
       - 'src/pages/Fizaai/MarketplaceExplore.tsx'
       - 'src/pages/Fizaai/exploreLocationFilter*'
+      - 'src/pages/Fizaai/exploreDirectoryPaging*'
       - 'src/features/commerce/catalog/FizaBusinessShop.tsx'
       - 'src/features/commerce/catalog/shopPriceFilter*'
       - '.github/workflows/fiza-discovery-filters-qa-v2.yml'
@@ -37,6 +38,7 @@ jobs:
           src/features/studio/business/studioDiscovery.test.ts
           src/features/studio/business/studioGlobalServiceSearch.test.ts
           src/pages/Fizaai/exploreLocationFilter.test.ts
+          src/pages/Fizaai/exploreDirectoryPaging.test.ts
           src/features/commerce/catalog/shopPriceFilter.test.ts
       - name: Production-equivalent QA bundle
         env:

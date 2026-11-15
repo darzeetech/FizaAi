@@ -2863,6 +2863,49 @@ export default function FizaAI() {
     selectlookbook === 'Explore Designers' &&
     Boolean(openBusinessUsername);
 
+  /**
+   * docs/fiza-studio-cart-mobile-qa-v1.md: detect mobile clipping after Studio
+   * navigation. Log geometry only, never cart contents or customer identifiers.
+   */
+  useEffect(() => {
+    if (!authHydrated || selectedTab !== 'studio' || typeof window === 'undefined') {
+      return;
+    }
+
+    const inspectCart = () => {
+      if (window.innerWidth >= 768) {
+        return;
+      }
+
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-fiza-header-cart="mobile"]'
+      );
+
+      if (!button) {
+        console.warn('FIZA_STUDIO_CART_BUTTON_MISSING');
+        return;
+      }
+
+      const bounds = button.getBoundingClientRect();
+
+      if (bounds.width < 30 || bounds.left < 0 || bounds.right > window.innerWidth + 1) {
+        console.warn('FIZA_STUDIO_CART_BUTTON_CLIPPED', {
+          viewport: window.innerWidth,
+          left: Math.round(bounds.left),
+          right: Math.round(bounds.right),
+        });
+      }
+    };
+
+    const frame = window.requestAnimationFrame(inspectCart);
+    window.addEventListener('resize', inspectCart);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', inspectCart);
+    };
+  }, [authHydrated, selectedTab]);
+
   if (!authHydrated) {
     return (
       <div className="grid min-h-[100dvh] w-full place-items-center bg-[#F8F9FB]">
@@ -3006,8 +3049,12 @@ export default function FizaAI() {
                     : selectlookbook === 'Favorites' ? 'Saved' : selectlookbook}
               </span>
             </button>
-            <div className="ml-auto flex shrink-0 items-center gap-1">
+            <div
+              className="ml-auto flex max-w-full shrink-0 items-center gap-1"
+              data-fiza-mobile-header-actions
+            >
               <FizaApprovalUpdates business={approvalBusiness} />
+              {/* docs/fiza-studio-cart-mobile-qa-v1.md: never hide the bag in Studio. */}
               <FizaHeaderCartButton compact />
               <FizaCoinHeaderPromo
                 minimal

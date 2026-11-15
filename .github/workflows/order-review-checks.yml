@@ -1,0 +1,23 @@
+name: Fiza Order Review Frontend Checks
+on:
+  push:
+    branches: [feature/fiza-order-review-media-coins-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  typecheck-and-scoped-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit --pretty false
+      - name: Scoped order review lint
+        if: always()
+        run: npx eslint src/features/commerce/orders/FizaOrderReviewSheet.tsx src/features/commerce/orders/customerReviewsApi.ts src/features/commerce/orders/FizaOrdersPanel.tsx

@@ -1,0 +1,23 @@
+name: Fiza existing balance manual methods (no deploy)
+on:
+  push:
+    branches: [feature/fiza-existing-order-manual-methods-v1]
+  pull_request:
+    paths:
+      - 'src/features/commerce/orders/**'
+      - '.github/workflows/fiza-existing-balance-manual-methods-v1.yml'
+permissions:
+  contents: read
+jobs:
+  my-orders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/orders/orderPresentation.test.ts src/features/commerce/orders/paymentPresentation.test.ts

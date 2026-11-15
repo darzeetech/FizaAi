@@ -1,0 +1,25 @@
+name: Fiza checkout completion Pass 2 validation
+on:
+  push:
+    branches: [feature/fiza-checkout-completion-pass2-v1]
+  pull_request:
+    branches: [feature/fiza-review-sort-v1]
+permissions:
+  contents: read
+jobs:
+  checkout-stage-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit --pretty false
+      - run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/utils/apiUrl.test.ts src/features/commerce/checkout/checkoutCompletionPass2.test.ts src/features/commerce/checkout/customerCheckoutApi.test.ts
+      - name: Compile smoke (historical lint tracked separately)
+        env:
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: CI=false npm run build

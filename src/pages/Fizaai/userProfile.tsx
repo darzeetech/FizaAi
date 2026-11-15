@@ -1,9 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
-import { FaArrowLeft, FaYoutube, FaSignOutAlt, FaTimes } from 'react-icons/fa';
+import React, { useEffect, useState } from 'react';
+import {
+  FaArrowLeft,
+  FaYoutube,
+  FaSignOutAlt,
+  FaTimes,
+  FaBox,
+  FaMapMarkerAlt,
+  FaHeart,
+} from 'react-icons/fa';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firbase';
+import { revokeFizaWebPushOnSignOut } from './FizaWebPushOptIn';
 //import discord from '../../assets/icons/Discord.gif';
 import fizzai from '../../assets/icons/share_aistylist.gif';
 import vision from '../../assets/icons/Vision_Fiza_AI.gif';
@@ -13,21 +22,19 @@ import vision from '../../assets/icons/Vision_Fiza_AI.gif';
 import femalelogo from '../../assets/icons/ai-stylist-female.png';
 import malelogo from '../../assets/icons/ai-stylist-male.png';
 import whatsapp from '../../assets/images/whatsapp3.png';
+import BulkImageUploadFieldp from '../../components/FormComponents/BulkImageUploadFieldp';
+import { api } from '../../utils/apiRequest';
+import FizaOrdersPanel from '../../features/commerce/orders/FizaOrdersPanel';
+import FizaAddressesPanel from '../../features/commerce/addresses/FizaAddressesPanel';
 
 interface UserProfileProps {
   showProfile: boolean;
   setShowProfile: (val: boolean) => void;
-  currentStep: number;
-  setCurrentStep: (step: number) => void;
-  setShowStudio: (val: boolean) => void;
 }
 
 const UserProfile: React.FC<UserProfileProps> = ({
   showProfile,
   setShowProfile,
-  currentStep,
-  setCurrentStep,
-  setShowStudio,
 }) => {
   const storedData = localStorage.getItem('fizaaiuser');
   let fullName = 'Fiza User 1';
@@ -69,43 +76,304 @@ const UserProfile: React.FC<UserProfileProps> = ({
   // const userInitial = username.charAt(0).toUpperCase();
   //const [selectedMenu, setSelectedMenu] = useState<'orders' | 'address' | 'payment'>('orders');
   const [showYouTubeModal, setShowYouTubeModal] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileSaveError, setProfileSaveError] = useState('');
+  const [showOrders, setShowOrders] = useState(
+    () => typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('fiza_panel') === 'orders'
+  );
+  const [showAddresses, setShowAddresses] = useState(false);
+
+  // Header's review promotion may be clicked while Profile is already open.
+  useEffect(() => {
+    const showReviewOrder = () => setShowOrders(true);
+    window.addEventListener('fiza:focus-order', showReviewOrder);
+    return () => window.removeEventListener('fiza:focus-order', showReviewOrder);
+  }, []);
+
+  const parsedStoredUser = (() => {
+    try {
+      return storedData ? JSON.parse(storedData) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const storedUser = parsedStoredUser?.user || {};
+  const storedPreference = storedUser?.userPreference || {};
+  const [profileDraft, setProfileDraft] = useState(() => ({
+    first_name: storedUser?.first_name || '',
+    last_name: storedUser?.last_name || '',
+    gender: storedPreference?.gender || '',
+    age: storedPreference?.age?.toString?.() || '',
+    profilePicture: storedPreference?.profilePicture
+      ? [{ short_lived_url: storedPreference.profilePicture }]
+      : undefined,
+  }));
+
+  const openProfileEditor = () => {
+    setProfileDraft({
+      first_name: storedUser?.first_name || '',
+      last_name: storedUser?.last_name || '',
+      gender: storedPreference?.gender || '',
+      age: storedPreference?.age?.toString?.() || '',
+      profilePicture: storedPreference?.profilePicture
+        ? [{ short_lived_url: storedPreference.profilePicture }]
+        : undefined,
+    });
+    setProfileSaveError('');
+    setEditingProfile(true);
+  };
+
+  const saveProfile = async () => {
+    const phoneNumber = storedUser?.phoneNumber || '';
+
+    if (!phoneNumber || !profileDraft.first_name.trim() || !profileDraft.last_name.trim()) {
+      setProfileSaveError('Name or mobile number is missing.');
+      return;
+    }
+
+    setSavingProfile(true);
+    setProfileSaveError('');
+
+    const nextPreference = {
+      ...storedPreference,
+      gender: profileDraft.gender || storedPreference?.gender || '',
+      age: profileDraft.age,
+      profilePicture:
+        profileDraft.profilePicture?.[0]?.short_lived_url ||
+        storedPreference?.profilePicture ||
+        '',
+    };
+
+    const requestBody = {
+      mobileNumber: phoneNumber,
+      first_name: profileDraft.first_name.trim(),
+      last_name: profileDraft.last_name.trim(),
+      userPreference: nextPreference,
+    };
+
+    try {
+      const response = await api.postRequest('auth/user/register', requestBody);
+
+      if (!response?.status) {
+        throw new Error(response?.message || 'Could not save profile');
+      }
+
+      localStorage.setItem(
+        'fizaaiuser',
+        JSON.stringify({
+          ...parsedStoredUser,
+          user: {
+            ...storedUser,
+            first_name: requestBody.first_name,
+            last_name: requestBody.last_name,
+            phoneNumber,
+            userPreference: nextPreference,
+          },
+        })
+      );
+      setEditingProfile(false);
+    } catch (error: any) {
+      setProfileSaveError(error?.message || 'Could not save profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   if (!showProfile) {
     return null;
   }
 
-  // eslint-disable-next-line no-console
-  console.log(currentStep);
-
   return (
-    <div className="flex flex-col h-full justify-between w-full">
-      <div className="bg-[#F9F6F1] w-full ml-1">
+    <div className="flex h-full w-full flex-col justify-between bg-white md:h-auto md:justify-start md:rounded-[26px]">
+      <div className="bg-white w-full">
         {/* Top Header Row */}
-        <div className="flex items-center gap-2 ml-3 px-3 py-4 cursor-pointer">
-          <button onClick={() => setShowProfile(false)} className="text-black">
-            <FaArrowLeft size={20} />
-          </button>
-          <div
-            className="flex items-center "
-            onClick={() => {
-              setCurrentStep(1);
-
-              if (window.innerWidth < 768) {
-                setShowStudio(false);
-              }
-            }}
+        <div className="flex items-center gap-3 px-5 py-5 border-b border-[#ECE9F8]">
+          <button
+            type="button"
+            onClick={() => setShowProfile(false)}
+            aria-label="Close profile"
+            className="text-[#5F5B6F] w-9 h-9 rounded-xl border border-[#ECE9F8] flex items-center justify-center hover:bg-[#F8F7FC] transition"
           >
+            <FaArrowLeft size={20} className="md:hidden" aria-hidden="true" />
+            <FaTimes size={18} className="hidden md:block" aria-hidden="true" />
+          </button>
+          <div className="flex min-w-0 flex-1 items-center select-none">
             <img
               src={getProfileImg()}
               alt="Profile"
-              className="w-8 h-8 rounded-full object-cover border border-[#E0D6CF]"
+              className="w-11 h-11 rounded-2xl object-cover border-2 border-[#E7E3FF] shadow-sm"
             />
+            <span className="min-w-0 truncate text-base ml-3 font-semibold text-[#25223A]">
+              {username}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={openProfileEditor}
+            className="shrink-0 rounded-xl border border-[#E5DDE7] bg-[#FBF9FC] px-3 py-2 text-xs font-extrabold text-[#5F3055]"
+          >
+            Edit profile
+          </button>
+        </div>
+        {editingProfile && (
+          <div className="fixed inset-0 z-[140] flex flex-col bg-[#F8F9FB]">
+            <div className="flex items-center gap-3 border-b border-[#ECE9F8] bg-white px-4 py-4">
+              <button
+                type="button"
+                onClick={() => setEditingProfile(false)}
+                className="grid h-10 w-10 place-items-center rounded-xl border border-[#ECE9F8] text-[#5F5B6F]"
+                aria-label="Back to profile"
+              >
+                <FaArrowLeft size={18} />
+              </button>
+              <div>
+                <div className="text-[17px] font-extrabold text-[#18111C]">Edit profile</div>
+                <div className="text-[11px] font-semibold text-[#8B7F8E]">
+                  Update your Fiza identity
+                </div>
+              </div>
+            </div>
 
-            <span className="text-base ml-3 font-medium text-black">{username}</span>
+            <div className="flex-1 overflow-y-auto px-4 py-5 pb-28">
+              <div className="mx-auto max-w-md space-y-5">
+                <div>
+                  <label className="mb-2 block text-sm font-bold text-[#3A303C]">Profile picture</label>
+                  <BulkImageUploadFieldp
+                    label="Upload Profile Picture"
+                    placeholder="Upload Profile Picture"
+                    type="file"
+                    required={false}
+                    multiple={true}
+                    maxUpload={1}
+                    fileTypeRequired={false}
+                    value={profileDraft.profilePicture}
+                    onChange={(value: any) =>
+                      setProfileDraft((current) => ({ ...current, profilePicture: value }))
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-bold text-[#3A303C]">First name</span>
+                    <input
+                      value={profileDraft.first_name}
+                      onChange={(event) =>
+                        setProfileDraft((current) => ({
+                          ...current,
+                          first_name: event.target.value,
+                        }))
+                      }
+                      className="w-full rounded-2xl border border-[#DED6E1] bg-white px-4 py-3 text-sm outline-none focus:border-[#8D6A86]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-bold text-[#3A303C]">Last name</span>
+                    <input
+                      value={profileDraft.last_name}
+                      onChange={(event) =>
+                        setProfileDraft((current) => ({
+                          ...current,
+                          last_name: event.target.value,
+                        }))
+                      }
+                      className="w-full rounded-2xl border border-[#DED6E1] bg-white px-4 py-3 text-sm outline-none focus:border-[#8D6A86]"
+                    />
+                  </label>
+                </div>
+
+                <div>
+                  <span className="mb-2 block text-sm font-bold text-[#3A303C]">Gender</span>
+                  <div className="grid grid-cols-2 gap-3">
+                    {['male', 'female'].map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() =>
+                          setProfileDraft((current) => ({ ...current, gender: option }))
+                        }
+                        className={`rounded-2xl border px-4 py-3 text-sm font-extrabold capitalize ${
+                          profileDraft.gender === option
+                            ? 'border-[#5F3055] bg-[#5F3055] text-white'
+                            : 'border-[#DED6E1] bg-white text-[#5F3055]'
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-bold text-[#3A303C]">Age</span>
+                  <input
+                    inputMode="numeric"
+                    value={profileDraft.age}
+                    onChange={(event) =>
+                      setProfileDraft((current) => ({ ...current, age: event.target.value }))
+                    }
+                    className="w-full rounded-2xl border border-[#DED6E1] bg-white px-4 py-3 text-sm outline-none focus:border-[#8D6A86]"
+                  />
+                </label>
+
+                {profileSaveError && (
+                  <div className="rounded-2xl bg-[#FFF3F5] px-4 py-3 text-xs font-semibold text-[#9A4353]">
+                    {profileSaveError}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="border-t border-[#ECE9F8] bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                disabled={savingProfile}
+                onClick={() => void saveProfile()}
+                className="w-full rounded-2xl bg-[#5F3055] py-3.5 text-sm font-extrabold text-white disabled:opacity-60"
+              >
+                {savingProfile ? 'Saving…' : 'Save profile'}
+              </button>
+            </div>
+          </div>
+        )}
+
+                {/* Account shortcuts: visual placeholders only until commerce APIs are connected. */}
+        <div className="px-5 pt-5 pb-2">
+          <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9B97A8] mb-3">
+            Your Fiza
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setShowOrders(true)}
+              className="rounded-2xl border border-[#ECE9F8] bg-[#FBFAFE] p-3 text-center transition hover:bg-[#F6F4FD]"
+            >
+              <FaBox className="mx-auto text-[#5B5FEC] mb-2" />
+              <div className="text-xs font-semibold text-[#353146]">Orders</div>
+              <div className="text-[10px] text-[#9B97A8] mt-1">Across businesses</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddresses(true)}
+              className="rounded-2xl border border-[#ECE9F8] bg-[#FBFAFE] p-3 text-center transition hover:bg-[#F6F4FD]"
+            >
+              <FaMapMarkerAlt className="mx-auto text-[#5B5FEC] mb-2" />
+              <div className="text-xs font-semibold text-[#353146]">Addresses</div>
+              <div className="text-[10px] text-[#9B97A8] mt-1">Across businesses</div>
+            </button>
+            <div className="rounded-2xl border border-[#ECE9F8] bg-[#FBFAFE] p-3 text-center">
+              <FaHeart className="mx-auto text-[#5B5FEC] mb-2" />
+              <div className="text-xs font-semibold text-[#353146]">Favorites</div>
+              <div className="text-[10px] text-[#9B97A8] mt-1">Saved items</div>
+            </div>
           </div>
         </div>
+
         {/* Menu Options Row-by-Row */}
-        <div className="flex  flex-col w-full text-base text-black font-medium">
+        <div className="flex flex-col w-full text-base text-[#25223A] font-medium">
           {/* Orders */}
           {/* <div
             onClick={() => setSelectedMenu('orders')}
@@ -142,7 +410,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="sticky bottom-0 flex flex-col gap-4 text-base text-black mt-auto pb-6 pt-6">
+      <div className="sticky bottom-0 mt-auto flex flex-col gap-2 border-t border-[#ECE9F8] bg-white p-4 pt-5 text-sm text-[#4C485A] md:static md:mt-2 md:rounded-b-[26px]">
         <div
           onClick={() => {
             const message = `Just designed my dream outfit with Fiza AI 👗✨ You can too — no sketching, no stress. Just describe and watch it come to life.
@@ -151,7 +419,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
             const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
             window.open(whatsappUrl, '_blank');
           }}
-          className="flex items-center gap-3 cursor-pointer px-4 whitespace-nowrap overflow-hidden text-ellipsis"
+          className="flex items-center gap-3 cursor-pointer px-4 py-3 rounded-2xl whitespace-nowrap overflow-hidden text-ellipsis hover:bg-[#F8F7FC] transition"
         >
           <img src={fizzai} alt="Share Fiza AI" className="w-5 h-5 shrink-0" />
           <span className="truncate">Share Fiza AI and kill fast fashion</span>
@@ -159,7 +427,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
         <div
           onClick={() => setShowYouTubeModal(true)}
-          className="flex items-center gap-3 cursor-pointer px-4 whitespace-nowrap overflow-hidden text-ellipsis"
+          className="flex items-center gap-3 cursor-pointer px-4 py-3 rounded-2xl whitespace-nowrap overflow-hidden text-ellipsis hover:bg-[#F8F7FC] transition"
         >
           <img src={vision} alt="Mission" className="w-5 h-5 shrink-0" />
           <span className="truncate">Our Mission - Ethical Fashion</span>
@@ -170,7 +438,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
           href="https://chat.whatsapp.com/LC7uH7BYVxTIAoAd2UekoP?mode=wwc"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-3 cursor-pointer px-4 whitespace-nowrap overflow-hidden text-ellipsis"
+          className="flex items-center gap-3 cursor-pointer px-4 py-3 rounded-2xl whitespace-nowrap overflow-hidden text-ellipsis hover:bg-[#F8F7FC] transition"
         >
           <img src={whatsapp} alt="Discord" className="w-5 h-5 shrink-0" />
           <span className="truncate">Join Fiza AI Community</span>
@@ -179,6 +447,8 @@ const UserProfile: React.FC<UserProfileProps> = ({
         <div
           onClick={async () => {
             try {
+              // docs/fiza-web-fcm-v1.md: revoke before clearing customer auth.
+              await revokeFizaWebPushOnSignOut();
               // Sign out from Firebase Auth
               await signOut(auth);
 
@@ -196,17 +466,20 @@ const UserProfile: React.FC<UserProfileProps> = ({
               window.location.reload();
             }
           }}
-          className="flex items-center gap-3 text-[#D94147] cursor-pointer px-4 whitespace-nowrap overflow-hidden text-ellipsis"
+          className="flex items-center gap-3 text-[#D94147] cursor-pointer px-4 py-3 rounded-2xl whitespace-nowrap overflow-hidden text-ellipsis hover:bg-[#FFF5F5] transition"
         >
           <FaSignOutAlt size={16} className="shrink-0" />
           <span className="truncate">Sign Out</span>
         </div>
       </div>
 
-      {/* YouTube Modal */}
+      <FizaOrdersPanel open={showOrders} onClose={() => setShowOrders(false)} />
+      <FizaAddressesPanel open={showAddresses} onClose={() => setShowAddresses(false)} />
+
+            {/* YouTube Modal */}
       {showYouTubeModal && (
         <div className="fixed w-screen h-[100vh] inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-hidden relative">
+          <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden relative shadow-2xl">
             <button
               onClick={() => setShowYouTubeModal(false)}
               className="absolute top-4 right-4 text-gray-600 hover:text-black z-10 bg-white rounded-full p-2 shadow-lg"
@@ -230,4 +503,4 @@ const UserProfile: React.FC<UserProfileProps> = ({
   );
 };
 
-export default UserProfile;
+export default React.memo(UserProfile);

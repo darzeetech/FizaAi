@@ -1,0 +1,41 @@
+name: Fiza Collective public Shop search checks
+on:
+  pull_request:
+    branches:
+      - feature/fiza-modern-web-fcm-v1
+      - main
+    paths:
+      - 'src/features/commerce/api/paths.ts'
+      - 'src/features/commerce/api/paths.test.ts'
+      - 'src/features/commerce/catalog/FizaBusinessShop.tsx'
+      - 'src/features/commerce/collective/**'
+      - 'src/features/commerce/item/FizaCommerceItemSheet.tsx'
+      - 'src/pages/Fizaai/Lookbook.tsx'
+      - 'docs/fiza-collective-shop-search-v1.md'
+      - '.github/workflows/fiza-collective-public-shop-search-ci.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Shared route formatting
+        run: npx prettier --check src/features/commerce/api/paths.ts src/features/commerce/api/paths.test.ts
+      - name: TypeScript
+        run: npx tsc --noEmit --pretty false
+      - name: Public channel routing regressions
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/api/paths.test.ts src/features/commerce/business/resolveCommerceBusiness.test.ts src/features/commerce/collective/collectiveVerifiedReviews.test.ts
+      - name: QA bundle
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

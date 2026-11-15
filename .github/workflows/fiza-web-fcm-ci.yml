@@ -1,0 +1,36 @@
+name: Fiza Web FCM integration validation (no deploy)
+on:
+  push:
+    branches:
+      - feature/fiza-modern-web-fcm-v1
+  pull_request:
+    paths:
+      - src/pages/Fizaai/FizaWebPushOptIn.tsx
+      - src/pages/Fizaai/aifiza.tsx
+      - public/firebase-messaging-sw.js
+      - docs/fiza-web-fcm-v1.md
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - name: TypeScript no emit
+        run: npx tsc --noEmit --pretty false
+      - name: Scoped Prettier
+        run: npx prettier --check src/pages/Fizaai/FizaWebPushOptIn.tsx
+      - name: Build, feature disabled
+        env:
+          CI: "false"
+          # Existing marketplace has unrelated project-wide ESLint violations.
+          # TypeScript and scoped formatting above still gate this FCM change.
+          DISABLE_ESLINT_PLUGIN: "true"
+          REACT_APP_FIZA_WEB_FCM_ENABLED: "false"
+        run: npm run build

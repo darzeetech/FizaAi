@@ -1,0 +1,56 @@
+name: Fiza Collective engagement and notification destination QA (no deploy)
+on:
+  pull_request:
+    branches:
+      - feature/fiza-qa-shop-pagination-inbox-throttle-v1
+      - main
+    paths:
+      - 'src/features/commerce/collective/reviewEngagementBatch.ts'
+      - 'src/features/commerce/collective/reviewEngagementBatch.test.ts'
+      - 'src/features/commerce/collective/VerifiedReviewEngagementActions.tsx'
+      - 'src/features/notifications/notificationTarget.ts'
+      - 'src/features/notifications/notificationTarget.test.ts'
+      - 'src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx'
+      - 'src/features/notifications/MarketplaceNotificationPanel.tsx'
+      - 'docs/fiza-collective-engagement-batch-qa-v1.md'
+      - 'docs/fiza-notification-direct-approval-destination-qa-v1.md'
+      - '.github/workflows/fiza-phase2-qa-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Phase 2 scoped Prettier
+        run: >-
+          npx prettier --check
+          src/features/commerce/collective/reviewEngagementBatch.ts
+          src/features/commerce/collective/reviewEngagementBatch.test.ts
+          src/features/commerce/collective/VerifiedReviewEngagementActions.tsx
+          src/features/notifications/notificationTarget.ts
+          src/features/notifications/notificationTarget.test.ts
+          src/features/commerce/aiApprovals/FizaApprovalUpdates.tsx
+          src/features/notifications/MarketplaceNotificationPanel.tsx
+      - name: TypeScript
+        run: npx tsc --noEmit --pretty false
+      - name: Collective, review and notification regression tests
+        env:
+          CI: 'true'
+        run: >-
+          npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/commerce/collective/reviewEngagementBatch.test.ts
+          src/features/commerce/collective/VerifiedReviewEngagementActions.test.tsx
+          src/features/notifications/notificationTarget.test.ts
+          src/features/commerce/collective/collectiveVerifiedReviews.test.ts
+      - name: QA production-compatible bundle
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

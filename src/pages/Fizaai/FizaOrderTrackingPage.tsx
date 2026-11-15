@@ -8,6 +8,8 @@ import {
   FaTimes,
 } from 'react-icons/fa';
 import QRCode from 'react-qr-code';
+import FizaTrackingReviewDemo from './FizaTrackingReviewDemo';
+import { isReviewItemDelivered } from './trackingReviewRules';
 import { useParams, useSearchParams } from 'react-router-dom';
 
 type AnyRecord = Record<string, any>;
@@ -295,11 +297,7 @@ const getItemTotal = (item: AnyRecord) => {
   return getPriceRows(item).length > 0 ? buckets.estimatedTotal : null;
 };
 
-const isDelivered = (item: AnyRecord) =>
-  Number(item?.status_ordinal) === 5 ||
-  String(item?.status || '')
-    .trim()
-    .toLowerCase() === 'delivered';
+const isDelivered = isReviewItemDelivered;
 
 const statusClasses = (status: any) => {
   const normalized = String(status || '').toLowerCase();
@@ -342,6 +340,10 @@ const FizaOrderTrackingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const invoiceOnly = searchParams.get('is_invoice') === 'true';
   const selectedItemParam = searchParams.get('item') || '';
+  // QA-only: allow reviewing real tracking-page layouts before an item is delivered.
+  // Deliberately unavailable in production builds. Never affects review writes.
+  const reviewDemoMode =
+    process.env.NODE_ENV === 'development' && searchParams.get('review_demo') === '1';
 
   const [data, setData] = useState<AnyRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -354,6 +356,30 @@ const FizaOrderTrackingPage: React.FC = () => {
   const [zoomImage, setZoomImage] = useState('');
   const [zoomLabel, setZoomLabel] = useState('');
   const [zoomed, setZoomed] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<{ id?: string | number; name: string } | null>(null);
+  const [itemReviewEligibility, setItemReviewEligibility] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    setItemReviewEligibility({});
+    if (!trackingId) return;
+    void publicTrackingRequest(
+      `tracking/track/${encodeURIComponent(trackingId)}/review-eligibility`
+    ).then((response) => {
+      if (cancelled || !response?.status) return;
+      const items = response.data?.items;
+      if (!Array.isArray(items)) return;
+      const mapping: Record<string, boolean> = {};
+      items.forEach((item: AnyRecord) => {
+        if (item?.item_id != null) mapping[String(item.item_id)] = item.can_review === true;
+      });
+      setItemReviewEligibility(mapping);
+    }).catch(() => {
+      // Older staging servers lack this endpoint. The order rating stays visible,
+      // and invoice-only item review remains disabled until eligibility is known.
+    });
+    return () => { cancelled = true; };
+  }, [trackingId]);
 
   useEffect(() => {
     if (!invoiceOnly) {
@@ -457,6 +483,11 @@ const FizaOrderTrackingPage: React.FC = () => {
   const items = Array.isArray(rawItems) ? rawItems : [];
   const rawSummaryItems = summary?.order_item_summary_list;
   const summaryItems = Array.isArray(rawSummaryItems) ? rawSummaryItems : [];
+
+  // Invoice-only review preview uses the invoice-safe item list. A future
+  // authenticated eligibility endpoint will provide authoritative statuses.
+  // Do not request the full tracking/job-sheet payload for review eligibility.
+  const reviewableItems = invoiceOnly ? summaryItems : items;
 
   const total = firstNumber(summary?.total_amount_after_taxes, summary?.total_order_amount);
   const paid = firstNumber(summary?.order_advance_recieved);
@@ -834,6 +865,29 @@ const FizaOrderTrackingPage: React.FC = () => {
           </div>
         </section>
 
+        <section className="rounded-3xl border border-[#E7E1EB] bg-white p-4 shadow-[0_8px_24px_rgba(47,36,53,0.04)]">
+          <h2 className="text-lg font-extrabold text-[#241F2A]">Share your experience</h2>
+          <p className="mt-1 text-xs text-[#827A89]">
+            Review your experience with {invoiceOnly ? 'this business' : 'this order'} on Fiza AI · Preview
+          </p>
+          {reviewDemoMode && (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" role="status">
+              Local design preview only. Actual delivery statuses are unchanged and no reviews
+              or rewards are saved.
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setReviewTarget({ name: 'Overall order experience' })}
+            className="mt-3 w-full rounded-xl bg-[#5F3055] px-3 py-3 text-sm font-extrabold text-white"
+          >
+            ★ Rate this order
+          </button>
+          <p className="mt-2 text-xs text-[#827A89]">
+            Item reviews appear beside individual items once they are Delivered.
+          </p>
+        </section>
+
         {balance > 0 ? (
           <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5 shadow-[0_8px_24px_rgba(47,36,53,0.04)]">
             <div className="flex items-start justify-between gap-3">
@@ -912,11 +966,16 @@ const FizaOrderTrackingPage: React.FC = () => {
                   (detail: AnyRecord) => String(detail?.id) === String(item?.id)
                 );
                 const image = item?.outfit_type_image_link || detailedItem?.outfit_type_image_link;
+                const reviewStatusItem = reviewableItems.find(
+                  (candidate: AnyRecord) => String(candidate?.id) === String(item?.id)
+                );
+                const allowItemReview = reviewDemoMode ||
+                  itemReviewEligibility[String(item?.id)] === true;
 
                 return (
-                  <button
+                  <div key={item?.id || index} className="space-y-2">
+                    <button
                     type="button"
-                    key={item?.id || index}
                     onClick={() => openItem(item)}
                     className="w-full rounded-3xl border border-[#E7E1EB] bg-white p-4 text-left shadow-[0_8px_24px_rgba(47,36,53,0.04)]"
                   >
@@ -956,6 +1015,18 @@ const FizaOrderTrackingPage: React.FC = () => {
                       </div>
                     </div>
                   </button>
+                    {allowItemReview && (
+                      <button
+                        type="button"
+                        onClick={() => setReviewTarget({ id: item?.id, name: getItemName(item, index) })}
+                        className="w-full rounded-xl border border-[#D8C5D8] bg-[#FAF6FC] px-4 py-2.5 text-sm font-extrabold text-[#5F3055] hover:bg-[#F4EAF5]"
+                      >
+                        {reviewDemoMode && !isDelivered(reviewStatusItem)
+                          ? '★ Preview item review (demo)'
+                          : '★ Review this item · Earn up to 10 Fiza Coins'}
+                      </button>
+                    )}
+                  </div>
                 );
               })
             )}
@@ -1035,11 +1106,13 @@ const FizaOrderTrackingPage: React.FC = () => {
               items.map((item: AnyRecord, index: number) => {
                 const itemTotal = getItemTotal(item);
                 const image = item?.outfit_type_image_link;
+                const allowItemReview = reviewDemoMode || isDelivered(item) ||
+                  itemReviewEligibility[String(item?.id)] === true;
 
                 return (
-                  <button
+                  <div key={item?.id || index} className="space-y-2">
+                    <button
                     type="button"
-                    key={item?.id || index}
                     onClick={() => openItem(item)}
                     className="w-full rounded-3xl border border-[#E7E1EB] bg-white p-4 text-left shadow-[0_8px_24px_rgba(47,36,53,0.04)]"
                   >
@@ -1113,6 +1186,18 @@ const FizaOrderTrackingPage: React.FC = () => {
                       </div>
                     </div>
                   </button>
+                    {allowItemReview && (
+                      <button
+                        type="button"
+                        onClick={() => setReviewTarget({ id: item?.id, name: getItemName(item, index) })}
+                        className="w-full rounded-xl border border-[#D8C5D8] bg-[#FAF6FC] px-4 py-2.5 text-sm font-extrabold text-[#5F3055] hover:bg-[#F4EAF5]"
+                      >
+                        {reviewDemoMode && !isDelivered(item)
+                          ? '★ Preview item review (demo)'
+                          : '★ Review this item · Earn up to 10 Fiza Coins'}
+                      </button>
+                    )}
+                  </div>
                 );
               })
             )}
@@ -1154,6 +1239,20 @@ const FizaOrderTrackingPage: React.FC = () => {
           </a>
         </section>
       </div>
+
+      {reviewTarget && (
+        <FizaTrackingReviewDemo
+          trackingId={trackingId}
+          orderId={summary?.order_id || ''}
+          businessName={invoice?.boutique_name || 'Your business'}
+          customerPhone={invoice?.customer_phone_number || ''}
+          businessContact={invoice?.boutique_contact || ''}
+          businessOrderNumber={summary?.boutique_order_id || summary?.order_id || ''}
+          target={reviewTarget}
+          localPreview={reviewDemoMode}
+          onClose={() => setReviewTarget(null)}
+        />
+      )}
 
       {selectedItem && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center sm:p-5">
@@ -1250,6 +1349,24 @@ const FizaOrderTrackingPage: React.FC = () => {
                 </>
               )}
 
+              {(reviewDemoMode || (!invoiceOnly && isDelivered(selectedItem)) ||
+                itemReviewEligibility[String(selectedItem?.id)] === true) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewTarget({
+                      id: selectedItem?.id,
+                      name: getItemName(selectedItem),
+                    });
+                    closeItem();
+                  }}
+                  className="w-full rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-extrabold text-white"
+                >
+                  {reviewDemoMode && !isDelivered(selectedItem)
+                    ? '★ Preview item review (demo)'
+                    : '★ Review this item · Earn up to 10 Fiza Coins'}
+                </button>
+              )}
               {pricingItem && getPriceRows(pricingItem).length > 0 && (
                 <section className="rounded-3xl border border-[#E7E1EB] bg-white p-5">
                   <div className="text-sm font-extrabold text-[#241F2A]">

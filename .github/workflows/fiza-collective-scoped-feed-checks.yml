@@ -1,0 +1,34 @@
+name: Fiza Collective Scoped Feed Checks
+on:
+  push:
+    branches: [feature/fiza-collective-scoped-pagination-v1]
+  pull_request:
+    branches: [feature/fiza-collective-latest-review-integration-v1]
+permissions:
+  contents: read
+jobs:
+  verify-without-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REACT_APP_BASE_API_URL: https://backend.stage.darzeeapp.com/
+      REACT_APP_FIZA_REAL_REVIEWS: 'true'
+      REACT_APP_FIZA_ITEM_REVIEW_MEDIA: 'true'
+      REACT_APP_FIZA_ITEM_REVIEW_VIDEO: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript compile
+        run: npx tsc --noEmit --pretty false
+      - name: Feed pagination, scopes, and session regression tests
+        run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/fiza-data/collectiveFeedUtils.test.ts src/features/fiza-data/collectiveAutoPaging.test.ts src/features/fiza-data/collectiveTimeline.test.ts src/features/commerce/collective/collectiveVerifiedReviews.test.ts
+      # Compile the app separately from repository-wide lint debt; does NOT
+      # change npm config, eslint config, or production deployment policy.
+      - name: CRA compile smoke test (lint separately remains unresolved)
+        env:
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: CI=false npm run build

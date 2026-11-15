@@ -53,8 +53,10 @@ export function shouldAutoPageSaved(
   lastPage: boolean,
   loading: boolean
 ): boolean {
-  return (activeTab === 'designs' || activeTab === 'shop') &&
-    visibleCount < 8 && !lastPage && !loading && currentPage >= 0 && currentPage < 7;
+  // docs/fiza-saved-hub-redesign-qa-v1.md: All needs samples from both categories.
+  const target = activeTab === 'all' ? 4 : 8;
+  return (activeTab === 'all' || activeTab === 'designs' || activeTab === 'shop') &&
+    visibleCount < target && !lastPage && !loading && currentPage >= 0 && currentPage < 7;
 }
 
 export function savedPageHasMore(response: {

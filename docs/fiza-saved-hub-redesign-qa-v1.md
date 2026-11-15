@@ -34,3 +34,12 @@
 
 ## Release
 Frontend feature branch created from `main` and stacked against currently unmerged PR #90 for QA. No production merge or configuration changes.
+
+## Follow-up QA hardening (November 15, 2026)
+- Unified nav labels now say Saved while internal `Favorites` route keys stay compatible with existing navigation and return state.
+- All incrementally searches further saved-feed pages (bounded at eight total pages) until its Designs and Shop Items groups each have up to four loaded entries; without this the All tab could incorrectly show an empty Shop section despite saved posts on later pages.
+- The Reviews group retains its empty state even when there are no saved verified reviews.
+- Failed CDN and fallback images now show a No image placeholder rather than an infinite loader; developer log: `FIZA_SAVED_IMAGE_UNAVAILABLE` (no customer metadata).
+- On authenticated account changes, cached Saved feed data, pagination, tab and scroll state are cleared before the next user-specific read. Developer log: `FIZA_SAVED_ACCOUNT_RESET` (no identifiers); SavedHub remounts per verified account to clear business/review data.
+- Tests updated for the All-tab pagination threshold and bounded page limit. **Execution remains pending** because GitHub Actions did not start a runner and the Vercel check reported team-access failure; do not treat infrastructure checks as test outcomes.
+- **Schema impact:** none; no new API endpoints, tables, columns, migrations or backend changes.

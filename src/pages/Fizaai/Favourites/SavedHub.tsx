@@ -51,18 +51,20 @@ function SavedImage({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const active = failed && fallbackSrc ? fallbackSrc : src;
   const [ready, setReady] = useState(() => isImageReady(active));
 
   useEffect(() => {
     setFailed(false);
+    setUnavailable(false);
     setReady(isImageReady(src));
   }, [src]);
 
   return (
     <div className={`relative overflow-hidden bg-[#F1ECF2] ${className}`}>
-      {!ready && <GlassMediaLoader />}
-      {active ? (
+      {!ready && !unavailable && <GlassMediaLoader />}
+      {active && !unavailable ? (
         <img
           src={active}
           alt=""
@@ -74,6 +76,10 @@ function SavedImage({
             if (!failed && fallbackSrc && fallbackSrc !== active) {
               console.warn('FIZA_SAVED_IMAGE_FALLBACK');
               setFailed(true);
+            } else {
+              // docs/fiza-saved-hub-redesign-qa-v1.md: never leave a broken image spinning.
+              console.warn('FIZA_SAVED_IMAGE_UNAVAILABLE');
+              setUnavailable(true);
             }
             setReady(false);
           }}
@@ -266,8 +272,9 @@ export default function SavedHub({
     return () => window.removeEventListener('fiza:favorites-changed', changed);
   }, [loadBusinesses]);
 
-  const visibleCount = activeTab === 'shop'
-    ? displayedShop.length : displayedDesigns.length;
+  const visibleCount = activeTab === 'all'
+    ? Math.min(designs.length, shop.length)
+    : activeTab === 'shop' ? displayedShop.length : displayedDesigns.length;
   const page = pageInfo?.currentPage ?? 0;
 
   useEffect(() => {
@@ -550,7 +557,7 @@ export default function SavedHub({
               {shop.length ? renderPosts(shop.slice(0, 4), 'shop') :
                 !loading ? empty('No saved shop items yet', 'Save a published product or service in Collective.') : null}
             </section>
-            <SavedVerifiedReviewFavorites previewLimit={4} onViewAll={() => changeTab('reviews')} />
+            <SavedVerifiedReviewFavorites previewLimit={4} emptyState onViewAll={() => changeTab('reviews')} />
             <section aria-label="Saved businesses">
               {heading('Businesses', displayedBusinesses.length, 'businesses')}
               {businessError && <p role="alert" className="mb-3 text-sm text-[#A23E56]">{businessError}</p>}

@@ -535,7 +535,7 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
               }`}
             >
               <img src={star} alt="Address" className="w-[1.2rem] aspect-auto rounded-xl  ml-6" />
-              <span className="ml-3 text-[.9rem]  font-semibold">Favorites</span>
+              <span className="ml-3 text-[.9rem]  font-semibold">Saved</span>
             </div>
 
             {/* Brought to life */}

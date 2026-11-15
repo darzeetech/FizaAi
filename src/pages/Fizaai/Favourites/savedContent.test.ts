@@ -51,11 +51,14 @@ describe('unified Saved categories', () => {
     expect(matchesSavedSearch(row, 'sofa')).toBe(false);
   });
 
-  it('checks additional saved feed pages only when needed, with an eight-page cap', () => {
+  it('checks additional saved feed pages for All and filtered tabs within a bounded cap', () => {
     expect(shouldAutoPageSaved('shop', 0, 0, false, false)).toBe(true);
     expect(shouldAutoPageSaved('designs', 7, 6, false, false)).toBe(true);
     expect(shouldAutoPageSaved('shop', 1, 7, false, false)).toBe(false);
-    expect(shouldAutoPageSaved('all', 0, 0, false, false)).toBe(false);
+    expect(shouldAutoPageSaved('all', 0, 0, false, false)).toBe(true);
+    expect(shouldAutoPageSaved('all', 3, 6, false, false)).toBe(true);
+    expect(shouldAutoPageSaved('all', 4, 0, false, false)).toBe(false);
+    expect(shouldAutoPageSaved('all', 0, 7, false, false)).toBe(false);
     expect(shouldAutoPageSaved('shop', 0, 0, true, false)).toBe(false);
     expect(shouldAutoPageSaved('shop', 0, 0, false, true)).toBe(false);
   });

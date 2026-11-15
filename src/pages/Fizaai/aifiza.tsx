@@ -610,6 +610,7 @@ export default function FizaAI() {
   const [loadingFavourites, setLoadingFavourites] = useState(false);
   const favouriteRequestRef = useRef(0);
   const favouritePageInFlightRef = useRef(false);
+  const favouriteOwnerRef = useRef(currentCartOwner());
   const [searchhTerm, setSearchhTerm] = useState('');
   const [isWhatsAppSharing, setIsWhatsAppSharing] = useState(false);
   const [mobileNavVisible, setMobileNavVisible] = useState(true);
@@ -1775,6 +1776,33 @@ export default function FizaAI() {
       if (append) favouritePageInFlightRef.current = false;
     }
   };
+
+  // docs/fiza-saved-hub-redesign-qa-v1.md: never display one account's Saved feed to another.
+  useEffect(() => {
+    const clearForAccountChange = () => {
+      const owner = currentCartOwner();
+      if (owner === favouriteOwnerRef.current) return;
+      favouriteOwnerRef.current = owner;
+      ++favouriteRequestRef.current;
+      favouritePageInFlightRef.current = false;
+      setFavouriteItems([]);
+      setFavouritePage(0);
+      setFavouriteTotalPages(1);
+      setFavouriteLastPage(false);
+      setLoadingFavourites(false);
+      favoritesViewRef.current = 'all';
+      fizaScrollStateRef.current.favorites = 0;
+      invalidateRequestCache('feed:favorites:');
+      console.debug('FIZA_SAVED_ACCOUNT_RESET');
+      if (owner !== 'anonymous' && isLoggedIn && selectedTab === 'lookbook' &&
+        selectlookbook === 'Favorites') {
+        void fetchFavourites(0, false);
+      }
+    };
+    clearForAccountChange();
+    window.addEventListener('fiza:auth-changed', clearForAccountChange);
+    return () => window.removeEventListener('fiza:auth-changed', clearForAccountChange);
+  }, [isLoggedIn, selectedTab, selectlookbook]);
 
   useEffect(() => {
     const changed = () => {
@@ -2975,7 +3003,7 @@ export default function FizaAI() {
                   ? 'Fiza AI'
                   : selectlookbook === 'Explore Designers'
                     ? 'Explore'
-                    : selectlookbook}
+                    : selectlookbook === 'Favorites' ? 'Saved' : selectlookbook}
               </span>
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -5133,8 +5161,9 @@ export default function FizaAI() {
                     );
                   case 'Favorites':
                     return (
-                      <Suspense fallback={<DeferredSectionFallback label="Loading Favorites…" />}>
+                      <Suspense fallback={<DeferredSectionFallback label="Loading Saved…" />}>
                         <Favourites
+                        key={currentCartOwner()}
                         data={favouriteItems}
                         loading={loadingFavourites}
                         onLoadMore={handleLoadMoreFavourites}

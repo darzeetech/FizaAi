@@ -15,6 +15,8 @@ import type { Portfolio } from './Lookbook';
 import { matchesExploreLocation } from './exploreLocationFilter';
 import { shouldPrefetchExploreDirectoryPage } from './exploreDirectoryPaging';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
+import DarzeePreferredBadge from '../../features/fiza-business/DarzeePreferredBadge';
+import { isDarzeePreferred } from '../../features/fiza-business/darzeePreferred';
 import PublicCommerceReviews, {
   type ReviewRating,
 } from '../../features/commerce/reviews/PublicCommerceReviews';
@@ -1283,6 +1285,7 @@ export default function MarketplaceExplore({
                             {portfolio.tailorName || portfolio.userName}
                           </div>
                           {isTrustedBusiness(portfolio) && <TrustedBusinessBadge size={14} />}
+                          {isDarzeePreferred(portfolio) && <DarzeePreferredBadge compact />}
                         </div>
                         <div className="mt-0.5 truncate text-[12px] font-semibold text-[#887C8B]">
                           @{portfolio.userName}

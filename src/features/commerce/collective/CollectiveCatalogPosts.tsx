@@ -34,6 +34,8 @@ const CommerceItemSheet = React.lazy(() => import('../item/FizaCommerceItemSheet
 import type { CollectiveFeedSort } from '../../fiza-data/collectiveFeedUtils';
 import { canAutoPageCollective } from '../../fiza-data/collectiveAutoPaging';
 import { publishedHasMorePages } from './publishedCatalogPaging';
+import DarzeePreferredBadge from '../../fiza-business/DarzeePreferredBadge';
+import { isDarzeePreferred } from '../../fiza-business/darzeePreferred';
 type Kind = 'product' | 'service';
 type CatalogItem = Record<string, any> & { type: Kind };
 
@@ -54,6 +56,7 @@ export type PublishedCatalogPost = {
   createdAt?: string;
   merchantName?: string;
   merchantLogoUrl?: string;
+  darzeePreferred?: boolean;
 };
 
 type Props = {
@@ -283,6 +286,7 @@ export default function CollectiveCatalogPosts({
                 : undefined,
             createdAt: item.createdAt,
             merchantName: item.userInfo?.fullName || item.portfolioUserName,
+            darzeePreferred: isDarzeePreferred(item),
           }));
         setPublished((current) => {
           const map = new Map<number, PublishedCatalogPost>(
@@ -414,6 +418,7 @@ export default function CollectiveCatalogPosts({
         ),
         currency: post.currency,
         merchantName: post.merchantName || post.username,
+        darzeePreferred: isDarzeePreferred(post),
         merchantLogoUrl: post.merchantLogoUrl || profiles[post.username]?.logoUrl || '',
         feedId: post.id,
         post,
@@ -434,6 +439,7 @@ export default function CollectiveCatalogPosts({
         ),
         currency: profiles[previewUsername || '']?.info.currency || String(item?.currency || ''),
         merchantName: profiles[previewUsername || '']?.name || previewUsername || '',
+        darzeePreferred: false,
         merchantLogoUrl: profiles[previewUsername || '']?.logoUrl || '',
         feedId: null,
         post: null,
@@ -982,6 +988,7 @@ export default function CollectiveCatalogPosts({
                       <strong className="block truncate text-sm text-[#332338]">
                         {row.merchantName}
                       </strong>
+                      {row.darzeePreferred && <DarzeePreferredBadge compact />}
                       <span className="block text-[11px] text-[#8D7F8E]">
                         {row.type === 'service' ? 'Made-to-order service' : 'Merchant product'}
                       </span>

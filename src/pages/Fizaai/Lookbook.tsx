@@ -35,6 +35,8 @@ import {
   resolveCommerceBusiness,
 } from '../../features/commerce';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
+import DarzeePreferredBadge from '../../features/fiza-business/DarzeePreferredBadge';
+import { isDarzeePreferred } from '../../features/fiza-business/darzeePreferred';
 import { isTrustedBusiness } from '../../features/fiza-business/trustedBusiness';
 import {
   getPreviewCommerceItemDetail,
@@ -55,6 +57,7 @@ export type Portfolio = {
   // Legacy public signal currently normalized by isTrustedBusiness().
   activeSuscription?: boolean;
   activeSubscription?: boolean;
+  darzeePreferred?: boolean;
 };
 
 type PageInfo = {
@@ -257,6 +260,7 @@ export default function Lookbook({
   }, [filteredOutfits, portfolioRenderLimit]);
 
   const trustedBusiness = isTrustedBusiness(detail, detail?.base_info, selected);
+  const preferredBusiness = isDarzeePreferred(detail, selected);
 
   const businessProfileOriginalUrl =
     detail?.base_info?.profile_picture_url ||
@@ -1760,6 +1764,7 @@ export default function Lookbook({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <div className="truncate text-sm font-extrabold text-[#25223A]">{selected.tailorName}</div>
                     {trustedBusiness && <TrustedBusinessBadge size={13} />}
+                     {preferredBusiness && <DarzeePreferredBadge compact />}
                   </div>
                   <div className="truncate text-[11px] text-[#8E8A9E]">@{selected.userName}</div>
                 </div>
@@ -1898,6 +1903,7 @@ export default function Lookbook({
                         <div className="flex items-center gap-1.5 font-bold text-[#25223A] w-full leading-5">
                           <span className="min-w-0 break-words">{selected.tailorName}</span>
                           {trustedBusiness && <TrustedBusinessBadge size={15} />}
+                     {preferredBusiness && <DarzeePreferredBadge compact />}
                         </div>
                         <div className="text-xs text-[#8E8A9E] break-words mt-1">
                           @{selected.userName}

@@ -1890,16 +1890,8 @@ export default function BusinessAIStudio({
         overscroll-contain bg-[#F8F9FB] pb-[calc(94px+env(safe-area-inset-bottom))]
         md:h-[calc(100dvh-85px)]`}
     >
-      <style>{`
-        body:has([data-fiza-business-studio]) button[aria-label^="Open Fiza cart"] {
-          bottom: calc(13.5rem + env(safe-area-inset-bottom)) !important;
-        }
-        @media (min-width: 768px) {
-          body:has([data-fiza-business-studio]) button[aria-label^="Open Fiza cart"] {
-            bottom: 1.5rem !important;
-          }
-        }
-      `}</style>
+      {/* docs/fiza-studio-header-cart-position-qa-v1.md:
+          Studio must not reposition the global header cart; its flex layout owns it. */}
       <div
         className={`mx-auto flex min-h-full w-full min-w-0 flex-col px-4 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-6 ${
           step === 5

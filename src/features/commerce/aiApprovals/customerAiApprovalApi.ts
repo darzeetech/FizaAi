@@ -467,11 +467,103 @@ async function approvalRequest<T>(
   return json as T;
 }
 
-export function submitAiApproval(username: string, draft: StudioApprovalDraft) {
+/** docs/fiza-ai-old-approval-idempotency-qa-v1.md: stable, private proposal serialization. */
+export function canonicalApprovalPayload(value: unknown): string {
+  if (Array.isArray(value)) {
+    return '[' + value.map(canonicalApprovalPayload).join(',') + ']';
+  }
+
+  if (value !== null && typeof value === 'object') {
+    const object = value as Record<string, unknown>;
+
+    return (
+      '{' +
+      Object.keys(object)
+        .filter((key) => object[key] !== undefined)
+        .sort()
+        .map((key) => JSON.stringify(key) + ':' + canonicalApprovalPayload(object[key]))
+        .join(',') +
+      '}'
+    );
+  }
+
+  return JSON.stringify(value) || 'null';
+}
+
+/**
+ * docs/fiza-ai-old-approval-idempotency-qa-v1.md:
+ * The v2 key covers the complete customer proposal, not only root/service IDs.
+ * Never persist or log the original serialized proposal or user identity.
+ */
+export async function approvalIdempotencyKeyV2(
+  request: ReturnType<typeof approvalSubmission>
+): Promise<string> {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('A secure browser is required to submit this design.');
+  }
+
+  const { idempotencyKey: _legacy, ...proposal } = request;
+  const bytes = new TextEncoder().encode(canonicalApprovalPayload(proposal));
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const hash = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+
+  return 'fiza-studio-v2-' + hash;
+}
+
+/** docs/fiza-ai-old-approval-idempotency-qa-v1.md: send v2 keys for new requests. */
+export async function submitAiApproval(username: string, draft: StudioApprovalDraft) {
+  const request = approvalSubmission(draft);
+  const idempotencyKey = await approvalIdempotencyKeyV2(request);
+
   return approvalRequest<CustomerAiApproval>(username, '/design-approvals', {
     method: 'POST',
-    body: approvalSubmission(draft),
+    body: { ...request, idempotencyKey },
   });
+}
+
+/**
+ * docs/fiza-ai-old-approval-idempotency-qa-v1.md:
+ * A root image may have requests on older history pages. Scan all bounded
+ * owner-scoped pages and choose the newest request; fail closed if incomplete.
+ */
+export async function findExistingStudioApprovalAcrossPages(
+  fetchPage: (page: number) => Promise<ApprovalPage>,
+  rootImageVersionId: number,
+  serviceId: number,
+  firstPage?: ApprovalPage
+): Promise<CustomerAiApproval | null> {
+  const initial = firstPage || (await fetchPage(0));
+  const totalPages = Math.max(1, Number(initial.totalPages) || 1);
+  const limit = 20;
+  let newest: CustomerAiApproval | null = null;
+
+  for (let index = 0; index < Math.min(limit, totalPages); index += 1) {
+    const response = index === 0 ? initial : await fetchPage(index);
+    const candidate = matchingStudioApproval(
+      Array.isArray(response.content) ? response.content : [],
+      rootImageVersionId,
+      serviceId
+    );
+
+    if (candidate && (!newest || candidate.id > newest.id)) {
+      newest = candidate;
+    }
+  }
+
+  if (totalPages > limit) {
+    console.warn('FIZA_APPROVAL_HISTORY_SCAN_LIMIT', { pages: totalPages });
+    throw new Error(
+      'Your approval history is too large to safely check for duplicates. Please contact support before submitting this saved design again.'
+    );
+  }
+
+  if (newest) {
+    console.info('FIZA_APPROVAL_EXISTING_REQUEST_FOUND');
+  }
+
+  return newest;
 }
 /**
  * docs/fiza-ai-cancelled-customer-resubmit-v1.md

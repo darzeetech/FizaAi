@@ -6,6 +6,8 @@ import {
   submittedCustomerQuote,
   previousProposalTotal,
   matchingStudioApproval,
+  canonicalApprovalPayload,
+  findExistingStudioApprovalAcrossPages,
   type CustomerAiApproval,
   type StudioApprovalDraft,
 } from './customerAiApprovalApi';
@@ -401,4 +403,71 @@ it('shows the immediately preceding merchant price for a resent proposal', () =>
     })
   ).toBe(1000);
   expect(previousProposalTotal(null)).toBeNull();
+});
+
+/** docs/fiza-ai-old-approval-idempotency-qa-v1.md */
+describe('Older saved design approval lookup', () => {
+  const oldRequest = {
+    ...quote,
+    id: 45,
+    status: 'CHECKED_OUT' as const,
+    originalDesignJson: JSON.stringify({ rootImageVersionId: 456, serviceId: 123 }),
+  };
+
+  it('finds previously checked-out designs across history pages', async () => {
+    const pages = [
+      { content: [{ ...oldRequest, id: 12, status: 'REJECTED' as const }], totalPages: 3 },
+      { content: [{ ...oldRequest, id: 39 }], totalPages: 3 },
+      { content: [oldRequest], totalPages: 3 },
+    ];
+    const fetchPage = jest.fn(async (index: number) => ({
+      ...pages[index],
+      totalElements: 3,
+      number: index,
+    }));
+
+    const existing = await findExistingStudioApprovalAcrossPages(fetchPage, 456, 123);
+    expect(existing?.id).toBe(45);
+    expect(existing?.status).toBe('CHECKED_OUT');
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores unrelated services and versions', async () => {
+    const fetchPage = jest.fn(async () => ({
+      content: [{ ...oldRequest, serviceId: 789 }],
+      totalPages: 1,
+      totalElements: 1,
+      number: 0,
+    }));
+
+    expect(await findExistingStudioApprovalAcrossPages(fetchPage, 456, 123)).toBeNull();
+    expect(await findExistingStudioApprovalAcrossPages(fetchPage, 457, 789)).toBeNull();
+  });
+
+  it('fails closed when the owner history is too large to scan', async () => {
+    const fetchPage = jest.fn(async () => ({
+      content: [],
+      totalPages: 21,
+      totalElements: 420,
+      number: 0,
+    }));
+
+    await expect(findExistingStudioApprovalAcrossPages(fetchPage, 456, 123)).rejects.toThrow(
+      'too large to safely check'
+    );
+    expect(fetchPage).toHaveBeenCalledTimes(20);
+  });
+
+  it('canonicalizes complete proposals independently of key insertion order', () => {
+    const original = approvalSubmission(draft);
+    const changed = { ...original, options: { ...original.options, Extra: 'Changed' } };
+
+    expect(canonicalApprovalPayload(original)).toBe(
+      canonicalApprovalPayload({
+        ...original,
+        options: { ...original.options },
+      })
+    );
+    expect(canonicalApprovalPayload(original)).not.toBe(canonicalApprovalPayload(changed));
+  });
 });

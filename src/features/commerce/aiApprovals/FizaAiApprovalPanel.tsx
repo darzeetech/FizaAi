@@ -30,6 +30,7 @@ import {
   submittedCustomerQuote,
   previousProposalTotal,
   submitAiApproval,
+  findExistingStudioApprovalAcrossPages,
   requestAgainCancelledAiApproval,
   matchingStudioApproval,
   type CustomerAiApproval,
@@ -78,6 +79,7 @@ export default function FizaAiApprovalPanel({
 }: Props) {
   const ownerOnOpen = useRef(readFizaCheckoutOwner());
   const [requests, setRequests] = useState<CustomerAiApproval[]>([]);
+  const [matchedExisting, setMatchedExisting] = useState<CustomerAiApproval | null>(null);
   const [selected, setSelected] = useState<CustomerAiApproval | null>(null);
   const [resubmittedId, setResubmittedId] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -147,19 +149,38 @@ export default function FizaAiApprovalPanel({
     let cancelled = false;
     setLoading(true);
     setHistoryLoaded(false);
+    setMatchedExisting(null);
     listAiApprovals(username, 0)
-      .then((result) => {
+      .then(async (result) => {
         if (cancelled || ownerOnOpen.current !== readFizaCheckoutOwner()) {
           return;
         }
+
         setRequests(Array.isArray(result.content) ? result.content : []);
-        setHistoryLoaded(true);
         setTotalPages(Math.max(1, result.totalPages || 1));
         setPage(0);
+
+        if (draft && !initialRequestId) {
+          const existing = await findExistingStudioApprovalAcrossPages(
+            (targetPage) => listAiApprovals(username, targetPage),
+            draft.imageVersionId,
+            draft.serviceId,
+            result
+          );
+
+          if (cancelled || ownerOnOpen.current !== readFizaCheckoutOwner()) {
+            return;
+          }
+
+          setMatchedExisting(existing);
+        }
+
+        setHistoryLoaded(true);
       })
       .catch((reason) => {
-        if (!cancelled) {
-          setError(reason?.message || 'Unable to load your requests.');
+        if (!cancelled && ownerOnOpen.current === readFizaCheckoutOwner()) {
+          console.warn('FIZA_APPROVAL_HISTORY_CHECK_FAILED');
+          setError(reason?.message || 'Unable to check existing requests.');
         }
       })
       .finally(() => {
@@ -171,7 +192,7 @@ export default function FizaAiApprovalPanel({
     return () => {
       cancelled = true;
     };
-  }, [username]);
+  }, [username, draft?.imageVersionId, draft?.serviceId, initialRequestId]);
 
   // docs/fiza-ai-approval-fulfillment-v1.md:
   // Resolve the customer's real saved addresses before allowing delivery request.
@@ -257,7 +278,7 @@ export default function FizaAiApprovalPanel({
   };
 
   const existingDraftRequest = draft
-    ? matchingStudioApproval(requests, draft.imageVersionId, draft.serviceId)
+    ? matchedExisting || matchingStudioApproval(requests, draft.imageVersionId, draft.serviceId)
     : null;
 
   useEffect(() => {
@@ -348,40 +369,69 @@ export default function FizaAiApprovalPanel({
     ) {
       return;
     }
+
     setError('');
     setNotice('');
+
+    const proposed = {
+      ...draft,
+      fulfillmentPreference: requestFulfillment === 'delivery' ? 'DELIVERY' as const : 'PICKUP' as const,
+      preferredDeliveryAddressId: requestFulfillment === 'delivery' ? requestAddressId : null,
+    };
+
     try {
-      approvalSubmission({
-        ...draft,
-        fulfillmentPreference: requestFulfillment === 'delivery' ? 'DELIVERY' : 'PICKUP',
-        preferredDeliveryAddressId: requestFulfillment === 'delivery' ? requestAddressId : null,
-      });
+      approvalSubmission(proposed);
     } catch (reason: any) {
       setError(reason?.message || 'Review your design.');
-
       return;
     }
 
-    if (
-      !window.confirm(
-        'Send this saved design and its proposed materials and Options to the business for review? No payment will be taken.'
-      )
-    ) {
-      return;
-    }
     setBusy(true);
     try {
       ensureOwner();
-      const created = await submitAiApproval(username, {
-        ...draft,
-        fulfillmentPreference: requestFulfillment === 'delivery' ? 'DELIVERY' : 'PICKUP',
-        preferredDeliveryAddressId: requestFulfillment === 'delivery' ? requestAddressId : null,
-      });
+
+      // Recheck owner-scoped history immediately before the network write.
+      // Reopened old CHECKED_OUT designs must never create an extra request.
+      const existing = await findExistingStudioApprovalAcrossPages(
+        (targetPage) => listAiApprovals(username, targetPage),
+        draft.imageVersionId,
+        draft.serviceId
+      );
       ensureOwner();
+
+      if (existing) {
+        setMatchedExisting(existing);
+        await reload(existing.id);
+        setNotice(
+          'This saved design already has a request. Its original status is shown below; no duplicate approval was created.'
+        );
+        return;
+      }
+
+      if (
+        !window.confirm(
+          'Send this saved design and its proposed materials and Options to the business for review? No payment will be taken.'
+        )
+      ) {
+        return;
+      }
+
+      const created = await submitAiApproval(username, proposed);
+      ensureOwner();
+      setMatchedExisting(created);
       await reload(created.id);
       setNotice('Your design is with the business. No order or payment has been created.');
     } catch (reason: any) {
-      setError(reason?.message || 'Could not submit your design.');
+      const message = reason?.message || 'Could not submit your design.';
+
+      if (message.includes('Idempotency key belongs to a different submitted design')) {
+        console.warn('FIZA_APPROVAL_IDEMPOTENCY_CONFLICT');
+        setError(
+          'This design may already have an approval request. Refresh the history and check its status. No new payment was started.'
+        );
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }

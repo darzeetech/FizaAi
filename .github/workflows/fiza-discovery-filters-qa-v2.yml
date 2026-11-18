@@ -1,0 +1,47 @@
+name: Fiza discovery and filters QA v2 (no deployment)
+on:
+  push:
+    branches:
+      - feature/fiza-discovery-filters-qa-v2
+  pull_request:
+    branches:
+      - feature/fiza-studio-search-business-lookup-mobile-cart-qa-v1
+    paths:
+      - 'src/features/studio/business/**'
+      - 'src/pages/Fizaai/MarketplaceExplore.tsx'
+      - 'src/pages/Fizaai/exploreLocationFilter*'
+      - 'src/pages/Fizaai/exploreDirectoryPaging*'
+      - 'src/features/commerce/catalog/FizaBusinessShop.tsx'
+      - 'src/features/commerce/catalog/shopPriceFilter*'
+      - '.github/workflows/fiza-discovery-filters-qa-v2.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript compile
+        run: npx tsc --noEmit --pretty false
+      - name: Scoped unit tests
+        env:
+          CI: 'true'
+        run: >-
+          npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/studio/business/studioBusinessSearch.test.ts
+          src/features/studio/business/studioDiscovery.test.ts
+          src/features/studio/business/studioGlobalServiceSearch.test.ts
+          src/pages/Fizaai/exploreLocationFilter.test.ts
+          src/pages/Fizaai/exploreDirectoryPaging.test.ts
+          src/features/commerce/catalog/shopPriceFilter.test.ts
+      - name: Production-equivalent QA bundle
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

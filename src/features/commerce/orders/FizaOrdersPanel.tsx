@@ -174,9 +174,11 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
     setDetailError('');
     setDetailLoading(true);
     try {
-      const username = order.business?.username;
+      const username = order.business?.username || '';
 
-      if (!username) {
+      // docs/fiza-consumer-order-detail-route-v1.md:
+      // Fiza-only consumer order reads do not require a Storefront username.
+      if (!username && order.order_source !== 'FIZA_AI') {
         throw new Error('This business has not connected its public Storefront username yet.');
       }
       const details = await loadCustomerOrderDetail(

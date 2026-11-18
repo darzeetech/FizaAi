@@ -34,6 +34,15 @@ describe('Fiza customer order detail source routing', () => {
     );
   });
 
+  it('does not require a public Storefront username for a verified Fiza order', async () => {
+    const details = await loadCustomerOrderDetail('', 4112, 'FIZA_AI');
+    expect(details.order?.order_id).toBe(4112);
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://backend.stage.darzeeapp.com/consumer/orders/4112/details',
+      expect.anything()
+    );
+  });
+
   it.each(['STOREFRONT', 'DARZEE_POS', null] as const)(
     'preserves the Storefront/POS route for source %s',
     async (source) => {

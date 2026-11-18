@@ -70,7 +70,7 @@ export default function SignupFlow({
   const [isLoading, setIsLoading] = useState(false);
   const [flowError, setFlowError] = useState('');
   const [flowMessage, setFlowMessage] = useState('');
-  const [otpTimer, setOtpTimer] = useState<number>(45);
+  const [otpTimer, setOtpTimer] = useState<number>(60);
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>('IN');
   const countryTouchedRef = useRef(false);
 
@@ -186,7 +186,7 @@ export default function SignupFlow({
     return result.isValid;
   };
 
-  // docs/fiza-signup-otp-transition-qa-v1.md: keep OTP feedback inline.
+  // docs/fiza-whatsapp-otp-qa-20261118.md: WhatsApp only; keep OTP feedback inline.
   // No success/error snackbars, including automatic API response toasts.
   const handleSendOTP = async () => {
     if (isLoading) return;
@@ -198,7 +198,7 @@ export default function SignupFlow({
     try {
       const fullMobileNumber = `${formData.country_code}${formData.phone_number}`.replace(/\s+/g, '');
       const response = await api.postRequest(
-        'api/v1/auth/user/generate_otp',
+        'api/v1/auth/user/generate_otp_via_whatsapp',
         { mobile_number: fullMobileNumber },
         false,
         {},
@@ -211,8 +211,9 @@ export default function SignupFlow({
       }
 
       setCurrentStep('verify');
-      setOtpTimer(45);
-      console.debug('FIZA_SIGNUP_OTP_SENT');
+      setOtpTimer(60);
+      // docs/fiza-whatsapp-otp-qa-20261118.md: never print OTP, phone or auth tokens.
+      console.debug('FIZA_SIGNUP_WHATSAPP_OTP_REQUEST_ACCEPTED');
     } catch {
       setFlowError('Could not send the code. Please try again.');
     } finally {
@@ -331,7 +332,7 @@ export default function SignupFlow({
     try {
       const fullMobileNumber = `${formData.country_code}${formData.phone_number}`.replace(/\s+/g, '');
       const response = await api.postRequest(
-        'api/v1/auth/user/generate_otp',
+        'api/v1/auth/user/generate_otp_via_whatsapp',
         { mobile_number: fullMobileNumber },
         false,
         {},
@@ -339,8 +340,8 @@ export default function SignupFlow({
       );
 
       if (response.status) {
-        setOtpTimer(45);
-        setFlowMessage('A new code has been sent.');
+        setOtpTimer(60);
+        setFlowMessage('A new WhatsApp code has been requested.');
       } else {
         setFlowError(response.message || 'Could not resend the code. Please try again.');
       }
@@ -425,12 +426,12 @@ export default function SignupFlow({
             {initialPhoneNumber && <p className="text-xs text-[#877B89]">Number filled from Darzee when available. You can change it.</p>}
             <button type="button" disabled={!isPhoneNumberValid() || isLoading} onClick={handleSendOTP}
               className="w-full rounded-xl bg-[#5F3055] py-3 text-sm font-bold text-white disabled:bg-[#BFB5C2]">
-              {isLoading ? 'Sending OTP…' : 'Send OTP'}
+              {isLoading ? 'Sending…' : 'Send code via WhatsApp'}
             </button>
           </>
         ) : (
           <>
-            <p className="text-sm font-medium">Verification code sent to {formData.country_code}{formData.phone_number}</p>
+            <p className="text-sm font-medium">WhatsApp verification code requested for {formData.country_code}{formData.phone_number}</p>
             <input aria-label="Six-digit OTP" inputMode="numeric" autoComplete="one-time-code"
               maxLength={6} value={formData.otp}
               onChange={(e) => handleInputChange('otp', e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -443,7 +444,7 @@ export default function SignupFlow({
             <div className="flex justify-between text-xs font-bold text-[#5F3055]">
               <button type="button" onClick={handleEditPhoneNumber} disabled={isLoading}>Change number</button>
               <button type="button" onClick={handleResendCode} disabled={otpTimer > 0 || isLoading}>
-                {otpTimer > 0 ? 'Resend in ' + otpTimer + 's' : 'Resend OTP'}
+                {otpTimer > 0 ? 'Resend in ' + otpTimer + 's' : 'Resend WhatsApp code'}
               </button>
             </div>
           </>
@@ -573,7 +574,7 @@ export default function SignupFlow({
                   : 'bg-[#4F2945] hover:bg-purple-900'
               } text-white py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors`}
             >
-              {isLoading ? 'Sending...' : 'Send OTP'}
+              {isLoading ? 'Sending...' : 'Send code via WhatsApp'}
               {!isLoading && <MdArrowForward size={20} />}
             </button>
 
@@ -629,9 +630,9 @@ export default function SignupFlow({
           </div>
 
           <div className="text-sm text-gray-600">
-            <p>Check your SMS Messages</p>
+            <p>Check WhatsApp for your verification code</p>
             <p>
-              We have sent a 6 digit verification code on {formData.country_code}{' '}
+              We requested a 6-digit WhatsApp code for {formData.country_code}{' '}
               {formData.phone_number}
             </p>
           </div>
@@ -662,7 +663,7 @@ export default function SignupFlow({
                   otpTimer > 0 || isLoading ? 'text-gray-400' : 'text-blue-600 hover:text-blue-700'
                 }`}
               >
-                {otpTimer > 0 ? `Resend Code (${otpTimer}s)` : 'Resend Code'}
+                {otpTimer > 0 ? `Resend Code (${otpTimer}s)` : 'Resend WhatsApp code'}
               </button>
               <button
                 onClick={handleEditPhoneNumber}

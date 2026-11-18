@@ -1,30 +1,32 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import Favicon from 'react-favicon';
+import FizaInstallInvitation from '../features/pwa/FizaInstallInvitation';
 
-const FaviconController: React.FC = () => {
-  const location = useLocation();
-  const [faviconUrl, setFaviconUrl] = useState(`${process.env.PUBLIC_URL}/favicon.ico`);
+const RootLayout: React.FC = () => {
+  const { pathname } = useLocation();
 
-  useEffect(() => {
-    if (location.pathname === '/aifiza' || location.pathname === '/aifiza/') {
-      setFaviconUrl(`${process.env.PUBLIC_URL}/faviconone.ico`);
-      document.title = 'AI Fiza';
-      // your alternate favicon
-    } else {
-      setFaviconUrl(`${process.env.PUBLIC_URL}/faviconone.ico`);
-      document.title = 'AI Fiza'; // default favicon
+  // docs/fiza-modern-marketplace-pwa-integration-v1.md: keep browser branding aligned with PWA.
+  React.useEffect(() => {
+    document.title = 'Fiza AI';
+
+    let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
     }
-  }, [location.pathname]);
 
-  return <Favicon url={faviconUrl} />;
+    icon.type = 'image/svg+xml';
+    icon.href = `${process.env.PUBLIC_URL}/fiza-sparkle.svg`;
+  }, []);
+
+  return (
+    <>
+      <Outlet />
+      <FizaInstallInvitation pathname={pathname} />
+    </>
+  );
 };
-
-const RootLayout: React.FC = () => (
-  <>
-    <FaviconController />
-    <Outlet /> {/* renders the matched child route */}
-  </>
-);
 
 export default RootLayout;

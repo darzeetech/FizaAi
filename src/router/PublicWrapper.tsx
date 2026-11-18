@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import _isNil from 'lodash/isNil';
 
 import { getValueFromLocalStorage } from '../utils/common';
-import Header from '../pages/signin/components/Header';
 
 import { PublicWrapperContent } from './style';
+
+const Header = lazy(() => import('../pages/signin/components/Header'));
 
 type WrapperProps = {
   Content: React.ComponentType<any>; // Accept any component type
@@ -24,7 +25,11 @@ const PublicWrapper = ({ Content, showHeader = true }: WrapperProps) => {
 
   return (
     <>
-      {showHeader && <Header />}
+      {showHeader && (
+        <Suspense fallback={null}>
+          <Header />
+        </Suspense>
+      )}
       <PublicWrapperContent>
         <Content />
       </PublicWrapperContent>

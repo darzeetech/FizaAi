@@ -1,0 +1,21 @@
+name: Fiza Coin Review Header Checks
+on:
+  push:
+    branches: [feature/fiza-order-review-media-coins-v1]
+permissions:
+  contents: read
+jobs:
+  reward-header:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Typecheck Fiza
+        run: npx tsc --noEmit --pretty false
+      - name: Verified reward-amount tests
+        run: CI=true npm test -- --watch=false --runInBand --testPathPattern=reviewOpportunities.test.ts

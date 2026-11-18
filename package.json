@@ -62,7 +62,9 @@
     "lint:fix": "npm run lint -- --fix",
     "precommit": "npm run lint",
     "format": "prettier --write .",
-    "prepare": "husky install"
+    "prepare": "husky install",
+    "lint:fiza-v32": "eslint src/features/commerce/preview/previewCommerce.ts src/features/commerce/checkout/groupCartByMerchant.ts src/features/commerce/cart/FizaCartSurface.tsx src/features/commerce/cart/FizaCartContext.tsx src/pages/Fizaai/FizaApp.tsx src/router/index.tsx src/features/fiza-data/imagePreload.ts src/features/fiza-media/GlassMediaLoader.tsx src/features/fiza-media/useImageBatchReady.ts src/features/navigation/MobileBottomNav.tsx src/features/navigation/useRestoreScrollPosition.ts src/pages/Fizaai/MarketplaceExplore.tsx src/pages/Fizaai/Collective.tsx src/pages/Fizaai/CollectiveCard.tsx src/pages/Fizaai/Favourites/faviourites.tsx src/pages/Fizaai/signup-flow.tsx src/pages/Fizaai/StudioSidebar.tsx src/pages/Fizaai/userProfile.tsx src/pages/Fizaai/TokenPopup.tsx --rule \"prettier/prettier: off\" --rule \"curly: off\" --rule \"padding-line-between-statements: off\"",
+    "lint:fiza-v32:fix": "npm run lint:fiza-v32 -- --fix"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [

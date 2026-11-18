@@ -1,0 +1,22 @@
+name: Studio Saved View Checks
+on:
+  push:
+    branches: [feature/fiza-order-review-media-coins-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restored-view-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: TypeScript compile
+        run: npx tsc --noEmit --pretty false
+      - name: Saved-view and imagination landing interaction tests
+        run: CI=true npm test -- --watch=false --runInBand --testPathPattern='studioViewEligibility|StudioDiscoveryInspiration'

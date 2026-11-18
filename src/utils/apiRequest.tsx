@@ -1,9 +1,18 @@
 import _isEmpty from 'lodash/isEmpty';
+import { resolveDevelopmentAuthApiUrl } from './apiUrl';
 
 import { toasts } from '../ui-component';
 import { getValueFromLocalStorage, setValueInLocalStorage } from './common';
 
 const baseUrl = process.env.REACT_APP_BASE_API_URL || '';
+// docs/fiza-modern-marketplace-pwa-integration-v1.md: explicitly opt-in on local CRA dev server.
+const resolveRequestUrl = (endpoint: string) =>
+  resolveDevelopmentAuthApiUrl(
+    baseUrl,
+    endpoint,
+    process.env.NODE_ENV === 'development' &&
+      process.env.REACT_APP_FIZA_LOCAL_API_PROXY_ENABLED === 'true'
+  );
 
 const getAuthToken = () =>
   getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token') || '';
@@ -37,9 +46,12 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     const token = getAuthToken();
     const boutique_id = getValueFromLocalStorage('boutique_id');
 
+    // docs/fiza-studio-search-open-ux-qa-v1.md: suppress routine public lookup
+    // notifications without changing 401/session-expired handling.
+    const { silent = false, ...requestConfig } = config || {};
     // Build headers
     const updatedConfig: any = {
-      ...config,
+      ...requestConfig,
       headers: {
         ...(config?.headers || {}),
       },
@@ -58,7 +70,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     }
 
     // Support both relative and absolute URLs
-    const fullUrl = url.startsWith('http') ? url : baseUrl + url;
+    const fullUrl = resolveRequestUrl(url);
 
     const response = await fetch(fullUrl, updatedConfig);
     const { status, statusText } = response;
@@ -68,14 +80,15 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     const isAuthEndpoint =
       url.includes('api/v1/auth/user/refresh_token') ||
       url.includes('api/v1/auth/user/generate_otp') ||
-      url.includes('api/v1/auth/user/verify_otp');
+      url.includes('api/v1/auth/user/verify_otp') ||
+      url === 'auth/user/login';
 
     if ((status === 401 || status === 403) && retry && !isAuthEndpoint) {
       const refreshToken = getRefreshToken();
 
       if (!_isEmpty(refreshToken)) {
         try {
-          const refreshResponse = await fetch(baseUrl + 'api/v1/auth/user/refresh_token', {
+          const refreshResponse = await fetch(resolveRequestUrl('api/v1/auth/user/refresh_token'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -150,10 +163,10 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
 
     // Status Handling
     if (status >= 200 && status < 300) {
-      if (data?.message) {
+      if (data?.message && !silent) {
         toasts('success', data.message, 'success');
       }
-    } else if (status >= 400) {
+    } else if (status >= 400 && !silent) {
       toasts('error', data?.message || statusText, 'api-error');
     }
 
@@ -167,7 +180,7 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     };
   } catch (error: any) {
     if (error instanceof Error) {
-      toasts('error', error.message, 'api-error');
+      if (!config?.silent) toasts('error', error.message, 'api-error');
     }
 
     return {
@@ -181,10 +194,15 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
   }
 };
 
-const getRequest = (url: string, headers: Record<string, any> = {}) => {
+const getRequest = (
+  url: string,
+  headers: Record<string, any> = {},
+  options: { silent?: boolean } = {}
+) => {
   const config = {
     method: 'GET',
     headers,
+    silent: options.silent === true,
   };
 
   return makeApiRequest(url, config);
@@ -194,10 +212,13 @@ const postRequest = (
   url: string,
   params: any = {},
   isFormData = false,
-  headers: Record<string, any> = {}
+  headers: Record<string, any> = {},
+  options: { silent?: boolean; signal?: AbortSignal } = {}
 ) => {
   const config = {
     method: 'POST',
+    silent: options.silent === true,
+    signal: options.signal,
     headers: isFormData
       ? {
           ...headers,

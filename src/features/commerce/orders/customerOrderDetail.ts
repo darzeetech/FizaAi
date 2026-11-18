@@ -77,7 +77,7 @@ export async function loadCustomerOrderDetail(
   orderId: number,
   orderSource?: 'FIZA_AI' | 'STOREFRONT' | 'DARZEE_POS' | null
 ): Promise<CustomerOrderDetail> {
-  if (!username.trim() || !Number.isSafeInteger(orderId) || orderId < 1) {
+  if ((orderSource !== 'FIZA_AI' && !username.trim()) || !Number.isSafeInteger(orderId) || orderId < 1) {
     throw new Error('This business order does not have a valid detail link.');
   }
 

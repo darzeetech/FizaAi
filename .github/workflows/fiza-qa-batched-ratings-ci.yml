@@ -1,0 +1,53 @@
+name: Fiza QA batched Shop and incremental Explore ratings (no deploy)
+on:
+  pull_request:
+    branches:
+      - feature/fiza-qa-shop-pagination-inbox-throttle-v1
+      - main
+    paths:
+      - 'src/features/commerce/collective/CollectiveCatalogPosts.tsx'
+      - 'src/features/commerce/reviews/batchCatalogRatings.ts'
+      - 'src/features/commerce/reviews/batchCatalogRatings.test.ts'
+      - 'src/features/fiza-data/incrementalBusinessRatings.ts'
+      - 'src/features/fiza-data/incrementalBusinessRatings.test.ts'
+      - 'src/pages/Fizaai/MarketplaceExplore.tsx'
+      - 'docs/fiza-qa-batched-shop-ratings-explore-v1.md'
+      - '.github/workflows/fiza-qa-batched-ratings-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Scoped Prettier
+        run: >-
+          npx prettier --check
+          src/features/commerce/collective/CollectiveCatalogPosts.tsx
+          src/features/commerce/reviews/batchCatalogRatings.ts
+          src/features/commerce/reviews/batchCatalogRatings.test.ts
+          src/features/fiza-data/incrementalBusinessRatings.ts
+          src/features/fiza-data/incrementalBusinessRatings.test.ts
+          src/pages/Fizaai/MarketplaceExplore.tsx
+      - name: TypeScript
+        run: npx tsc --noEmit --pretty false
+      - name: Shop batch and Explore cache regression tests
+        env:
+          CI: 'true'
+        run: >-
+          npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/commerce/reviews/batchCatalogRatings.test.ts
+          src/features/fiza-data/incrementalBusinessRatings.test.ts
+          src/features/commerce/collective/publishedCatalogPaging.test.ts
+          src/features/fiza-data/collectiveAutoPaging.test.ts
+      - name: Production-compatible QA build
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

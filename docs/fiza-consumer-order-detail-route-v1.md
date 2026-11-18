@@ -9,6 +9,7 @@ Backend PR #606 (merged November 15, 2026) correctly made `/customer/commerce/{u
 - `FizaOrdersPanel.openOrder` forwards the **server-returned** `order_source` to `loadCustomerOrderDetail`.
 - `loadCustomerOrderDetail` directs only explicit `FIZA_AI` orders to authenticated `GET /consumer/orders/{orderId}/details`.
 - `STOREFRONT`, `DARZEE_POS` and unknown/null source orders continue using the existing merchant-specific detail path, unchanged.
+- Fiza-only order details **do not require a public Storefront username**; the secure endpoint needs only the global order ID. Storefront and POS orders retain the merchant-username requirement.
 - Both routes use the existing OTP bearer token. Backend validates order ownership and source; the frontend source determines routing **not access rights**. No fallback on 404.
 - The existing My Orders view and order detail projection stay unchanged; navigation, item measurements, payments, review access and styles are not touched.
 

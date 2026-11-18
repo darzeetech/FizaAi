@@ -1,0 +1,50 @@
+name: Fiza Studio discovery and Version History Phase 3 QA (no deploy)
+on:
+  pull_request:
+    branches:
+      - feature/fiza-qa-collective-engagement-notification-nav-v1
+      - main
+    paths:
+      - 'src/features/studio/business/BusinessDiscovery.tsx'
+      - 'src/features/studio/business/studioDiscoveryBatch.ts'
+      - 'src/features/studio/business/studioDiscoveryBatch.test.ts'
+      - 'src/features/studio/versionHistory/studioVersionChildrenBatch.ts'
+      - 'src/features/studio/versionHistory/studioVersionChildrenBatch.test.ts'
+      - 'src/pages/Fizaai/aifiza.tsx'
+      - 'src/pages/Fizaai/StudioSidebar.tsx'
+      - '.github/workflows/fiza-studio-phase3-qa-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Scoped Prettier (new files)
+        run: >-
+          npx prettier --check
+          src/features/studio/business/studioDiscoveryBatch.ts
+          src/features/studio/business/studioDiscoveryBatch.test.ts
+          src/features/studio/versionHistory/studioVersionChildrenBatch.ts
+          src/features/studio/versionHistory/studioVersionChildrenBatch.test.ts
+      - name: TypeScript
+        run: npx tsc --noEmit --pretty false
+      - name: Batch regression tests
+        env:
+          CI: 'true'
+        run: >-
+          npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/studio/business/studioDiscoveryBatch.test.ts
+          src/features/studio/versionHistory/studioVersionChildrenBatch.test.ts
+          src/features/studio/business/studioDiscovery.test.ts
+      - name: QA production-compatible bundle
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
+import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
 import { useNavigate } from 'react-router-dom';
@@ -25,6 +27,8 @@ export interface FavouriteItem {
   parentId: number | null;
   createdAt: string;
   images: string[];
+  thumbnailUrls?: string[];
+  displayUrls?: string[];
   userId: number;
   children?: number | null;
   collective: boolean;
@@ -40,6 +44,7 @@ export interface FavouriteItem {
   userInfo?: {
     fullName?: string | null;
     profilePicture?: string | null;
+    profilePictureCdnUrl?: string | null;
     activeSuscription?: boolean;
   };
   address?: {
@@ -108,7 +113,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
     const userGender = item.dressInfo?.gender?.toLowerCase() || '';
 
     if (profilePic) {
-      return profilePic;
+      return item.platForm === 'DARZEE'
+        ? publicBusinessProfileSrc(item.userInfo?.profilePictureCdnUrl, profilePic)
+        : profilePic;
     }
 
     if (userGender === 'female') {
@@ -127,6 +134,18 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
   const [likeCount, setLikeCount] = useState(item.likeCount ?? 0);
   const [showInfo, setShowInfo] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [failedPreviewKey, setFailedPreviewKey] = useState('');
+  const apiBase = process.env.REACT_APP_BASE_API_URL || '';
+  const previewKey = `${item.id}:${currentImageIndex}`;
+  const thumbnailUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[currentImageIndex], apiBase);
+  const displayUrl = resolvePublishedPreviewUrl(item.displayUrls?.[currentImageIndex], apiBase);
+  const usePreview = failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
+  const displayImageUrl = usePreview
+    ? thumbnailUrl || displayUrl
+    : item.images[currentImageIndex];
+  const previewSrcSet = usePreview && thumbnailUrl && displayUrl
+    ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
+    : undefined;
   const [favorited, setFavorited] = useState(item.addedToFav ?? false);
   const [favCount, setFavCount] = useState(item.favCount ?? 0);
   const [whatsAppLoading, setWhatsAppLoading] = useState(false);
@@ -211,18 +230,23 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
   };
 
   const handlePrevImage = () => {
-    setCurrentImageIndex((prev) => (prev === 0 ? totalImages - 1 : prev - 1));
+    setCurrentImageIndex((prev) => Math.max(0, prev - 1));
   };
 
   const handleNextImage = () => {
-    setCurrentImageIndex((prev) => (prev === totalImages - 1 ? 0 : prev + 1));
+    setCurrentImageIndex((prev) => Math.min(totalImages - 1, prev + 1));
   };
 
   const handlers = useSwipeable({
-    onSwipedLeft: handleNextImage,
-    onSwipedRight: handlePrevImage,
-    preventScrollOnSwipe: true,
-    trackMouse: true,
+    onSwipedLeft: ({ absX, absY }) => {
+      if (absX > absY * 1.25 && absX >= 50) handleNextImage();
+    },
+    onSwipedRight: ({ absX, absY }) => {
+      if (absX > absY * 1.25 && absX >= 50) handlePrevImage();
+    },
+    delta: 10,
+    preventScrollOnSwipe: false,
+    trackMouse: false,
   });
 
   const formatAddress = (address?: {
@@ -327,6 +351,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
               <div className="flex items-center gap-1 mt-1">
                 <img
                   src={getProfilePic()}
+                  onError={(event) => {
+                    if (item.platForm === 'DARZEE') {
+                      fallbackPublicBusinessProfileImage(
+                        event.currentTarget,
+                        item.userInfo?.profilePictureCdnUrl,
+                        item.userInfo?.profilePicture
+                      );
+                    }
+                  }}
                   alt="Profile"
                   className="w-5 h-5 rounded-full object-cover"
                 />
@@ -450,7 +483,18 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
           )}
 
           <img
-            src={item.images[currentImageIndex]}
+            src={displayImageUrl}
+            srcSet={previewSrcSet}
+            sizes={previewSrcSet ? '(min-width: 768px) 490px, 100vw' : undefined}
+            onError={() => {
+              if (usePreview) {
+                console.warn('[Fiza CDN] preview unavailable; using original', {
+                  postId: item.id,
+                  imageIndex: currentImageIndex,
+                });
+                setFailedPreviewKey(previewKey);
+              }
+            }}
             alt={`${outfitName} - Image ${currentImageIndex + 1}`}
             className="object-fill h-full"
           />
@@ -549,6 +593,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
             <div className="flex items-center gap-2 mt-1">
               <img
                 src={getProfilePic()}
+                  onError={(event) => {
+                    if (item.platForm === 'DARZEE') {
+                      fallbackPublicBusinessProfileImage(
+                        event.currentTarget,
+                        item.userInfo?.profilePictureCdnUrl,
+                        item.userInfo?.profilePicture
+                      );
+                    }
+                  }}
                 alt="Profile"
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover"
               />

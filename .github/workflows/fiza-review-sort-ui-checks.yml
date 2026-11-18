@@ -1,0 +1,25 @@
+name: Fiza Verified Review Sort UI Checks
+on:
+  push:
+    branches: [feature/fiza-review-sort-v1]
+  pull_request:
+    branches: [feature/fiza-real-comments-review-engagement-v1]
+permissions:
+  contents: read
+jobs:
+  validate-no-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit --pretty false
+      - run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/collective/collectiveVerifiedReviews.test.ts src/features/fiza-data/collectiveFeedUtils.test.ts
+      - name: CRA compile smoke (existing lint debt separately tracked)
+        env:
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: CI=false npm run build

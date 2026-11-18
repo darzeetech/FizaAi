@@ -1,0 +1,27 @@
+name: Fiza quote-first checkout checks
+on:
+  push:
+    branches: [feature/fiza-quote-first-gateway-start-v1]
+  pull_request:
+    paths:
+      - 'src/features/commerce/checkout/customerCheckoutApi.ts'
+      - 'src/features/commerce/checkout/FizaMerchantCheckout.tsx'
+      - 'src/features/commerce/cart/FizaCartSurface.tsx'
+      - 'src/features/commerce/checkout/checkoutPaymentStart.ts'
+      - 'src/features/commerce/checkout/checkoutPaymentStart.test.ts'
+      - '.github/workflows/fiza-quote-first-payment-ci.yml'
+permissions:
+  contents: read
+jobs:
+  quote-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/checkout/checkoutPaymentStart.test.ts src/features/commerce/checkout/checkoutRecoveryOffer.test.ts src/features/commerce/checkout/customerCheckoutApi.test.ts

@@ -1,6 +1,7 @@
 'use client';
 
 import { getVerifiedFizaPhone } from './verifiedFizaIdentity';
+import { verifiedPublicShareReturn } from './publicShareAuth';
 
 import {
   lazy,
@@ -1437,6 +1438,12 @@ export default function FizaAI() {
       return;
     }
 
+    const returnToShare = verifiedPublicShareReturn();
+    if (returnToShare) {
+      // docs/fiza-public-share-navigation-qa-20261118.md: verified visitor returns to shared content.
+      window.location.replace(returnToShare);
+      return;
+    }
     setpopup(false);
     // docs/fiza-profile-onboarding-impact.md: profile setup must not replace Explore.
     setCurrentStep((current) => (current === 1 ? 2 : current));
@@ -1451,6 +1458,12 @@ export default function FizaAI() {
       const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
       if (!token) return;
 
+      const returnToShare = verifiedPublicShareReturn();
+      if (returnToShare) {
+        console.debug('FIZA_PUBLIC_SHARE_AUTH_RETURN');
+        window.location.replace(returnToShare);
+        return;
+      }
       setpopup(false);
       setAuthHydrated(true);
       setCurrentStep((current) => (current === 1 ? 2 : current));

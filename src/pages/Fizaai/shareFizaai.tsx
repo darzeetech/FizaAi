@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import BulkImageUploadField from '../../components/FormComponents/BulkImageUploadField';
 import './sidebar.css';
 import { useNavigate } from 'react-router-dom';
+import { publicShareSignupHref } from './publicShareAuth';
 import { toast } from 'react-toastify';
 
 //import Image from "next/image"
@@ -821,7 +822,7 @@ export default function shareFizaaI() {
   };
 
   const handleSingup = () => {
-    navigate('/');
+    navigate(publicShareSignupHref());
   };
 
   return (

@@ -14,9 +14,9 @@ export default function PublicShareLayout() {
     : 'Collective';
 
   return (
-    <div className="flex min-h-[100dvh] w-full flex-col bg-[#F8F9FB] text-[#302339]">
+    <div className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[#F8F9FB] text-[#302339]">
       <PublicShareHeader section={section} />
-      <main className="min-w-0 flex-1">
+      <main data-public-explore-scroll-root="true" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar">
         <Outlet />
       </main>
     </div>

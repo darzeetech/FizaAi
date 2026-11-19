@@ -83,6 +83,8 @@ type Props = {
   onBusinessReturnSectionChange?: (section: '' | 'Favorites' | 'Collective') => void;
   savedScrollTop?: number;
   onScrollTopChange?: (scrollTop: number) => void;
+  /** docs/fiza-public-scroll-modern-share-qa-20261118.md: public route owns desktop scroll. */
+  publicScrollRoot?: boolean;
 };
 
 const FILTERS = ['All', 'Men', 'Women'] as const;
@@ -309,7 +311,16 @@ export default function MarketplaceExplore({
   onBusinessReturnSectionChange,
   savedScrollTop = 0,
   onScrollTopChange,
+  publicScrollRoot = false,
 }: Props) {
+  // Public shared pages scroll inside the standalone public-layout viewport;
+  // the authenticated Fiza dashboard retains its original window semantics.
+  const findDesktopScrollRoot = () => publicScrollRoot
+    ? document.querySelector<HTMLElement>('[data-public-explore-scroll-root="true"]')
+    : null;
+  const readDesktopScrollTop = () =>
+    findDesktopScrollRoot()?.scrollTop ?? window.scrollY;
+
   const [activeFilter, setActiveFilter] = useState<ExploreFilter>('All');
   const businessOpen = Boolean(openBusinessUsername && selected);
   const [showFilters, setShowFilters] = useState(false);
@@ -646,7 +657,7 @@ export default function MarketplaceExplore({
     // document; mobile uses the nested Explore feed. Save the correct one.
     const scrollTop =
       window.innerWidth >= 768
-        ? window.scrollY
+        ? readDesktopScrollTop()
         : scroller?.scrollTop ?? exploreScrollTopRef.current;
     const card = businessCardRefs.current.get(portfolio.userName);
 
@@ -697,8 +708,11 @@ export default function MarketplaceExplore({
     // Restore exactly once on entry/return, not on each page of new businesses.
     // Never reset the document to zero while a desktop reader is scrolling.
     const restoreTop = (top: number) => {
-      if (desktop) window.scrollTo(0, top);
-      else scroller.scrollTop = top;
+      if (desktop) {
+        const publicRoot = findDesktopScrollRoot();
+        if (publicRoot) publicRoot.scrollTop = top;
+        else window.scrollTo(0, top);
+      } else scroller.scrollTop = top;
     };
     restoreTop(fallbackTop);
 
@@ -716,20 +730,23 @@ export default function MarketplaceExplore({
     onScrollTopChange?.(finalTop);
     restoreExploreScrollRef.current = false;
     restoreSectionScrollRef.current = false;
-  }, [businessOpen, savedScrollTop, visiblePortfolios.length, onScrollTopChange]);
+  }, [businessOpen, savedScrollTop, visiblePortfolios.length, onScrollTopChange, publicScrollRoot]);
 
   useEffect(() => {
     if (businessOpen || window.innerWidth < 768) return;
-    // docs/fiza-explore-scroll-public-discovery-v1.md — desktop scroll ownership.
+    // docs/fiza-public-scroll-modern-share-qa-20261118.md: listen to the
+    // actual public scroll container rather than window when shared.
+    const root = findDesktopScrollRoot();
+    const target = root || window;
     const onDesktopScroll = () => {
-      const top = window.scrollY;
+      const top = root ? root.scrollTop : window.scrollY;
       if (top > 96) setHasScrolledForPaging(true);
       exploreScrollTopRef.current = top;
       onScrollTopChange?.(top);
     };
-    window.addEventListener('scroll', onDesktopScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onDesktopScroll);
-  }, [businessOpen, onScrollTopChange]);
+    target.addEventListener('scroll', onDesktopScroll, { passive: true });
+    return () => target.removeEventListener('scroll', onDesktopScroll);
+  }, [businessOpen, onScrollTopChange, publicScrollRoot]);
 
   useEffect(() => {
     if (!businessOpen || !selected || !hasActiveFilters) return;

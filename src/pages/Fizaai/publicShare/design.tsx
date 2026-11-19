@@ -97,7 +97,15 @@ const ExplorePage: React.FC = () => {
           setPortfolios(content);
         }
 
-        setSelectedPortfolio(content.length > 0 ? content[0] : null);
+        // docs/fiza-public-scroll-modern-share-qa-20261118.md:
+        // Pagination and searches must not reset the business currently open.
+        if (!append) {
+          setSelectedPortfolio((current) =>
+            current && content.some((entry: Portfolio) => entry.userName === current.userName)
+              ? current
+              : content.length > 0 ? content[0] : null
+          );
+        }
         setPortfoliosPage(currentPage);
         setPortfoliosTotalPages(totalPages);
         setPortfoliosLastPage(lastPage);

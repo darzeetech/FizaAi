@@ -18,7 +18,7 @@ export const ContentContainer = styled.div<{ hasHeader?: boolean }>`
 
 export const PublicWrapperContent = styled.div`
   display: flex;
-  //padding-top: 60px;
-  width: inherit;
-  height: inherit;
+  width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
 `;

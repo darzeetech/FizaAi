@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
+import { canonicalFizaShareLink } from './publicShareLinks';
 import { resolvePublicPortfolioCdnUrl } from './publicPortfolioCdn';
 import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from './publicBusinessProfileCdn';
 import { createPortal } from 'react-dom';
@@ -317,7 +318,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
       throw new Error('Could not generate the Collective share link.');
     }
 
-    collectiveShareLinkRef.current = String(link);
+    collectiveShareLinkRef.current = canonicalFizaShareLink(String(link));
 
     return collectiveShareLinkRef.current;
   };

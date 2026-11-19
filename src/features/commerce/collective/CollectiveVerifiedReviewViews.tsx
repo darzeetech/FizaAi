@@ -169,7 +169,7 @@ export function CollectiveVerifiedReviewCard({
                         );
                       }}
                     />
-                  )
+                  )}
                 </button>
               ) : null}
               {review.media.length > 1 && (

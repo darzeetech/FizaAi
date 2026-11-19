@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import PublicShareHeader from '../PublicShareHeader';
+import { publicShareSignupHref } from '../publicShareAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -111,7 +113,7 @@ const SingleCollectiveCardPage: React.FC = () => {
       .getRequest(`collective_link_share/decode?hashedId=${hashedId}`)
       .then((data) => {
         // eslint-disable-next-line no-console
-        console.log('✅ API Response:', data?.data);
+        console.debug('FIZA_PUBLIC_COLLECTIVE_SHARE_LOADED');
         setItem(data?.data);
         setLiked(data?.data.likeByCurrentUser);
         setLikeCount(data?.data.likeCount ?? 0);
@@ -139,11 +141,9 @@ const SingleCollectiveCardPage: React.FC = () => {
   // Favorite handler (same as card)
 
   const handleFavoriteToggle = async () => {
-    const token = 1;
-
-    if (token == 1) {
-      navigate('/');
-
+    const token = localStorage.getItem('userToken') || localStorage.getItem('token');
+    if (!token) {
+      navigate(publicShareSignupHref());
       return;
     }
 
@@ -166,11 +166,9 @@ const SingleCollectiveCardPage: React.FC = () => {
 
   // Like handler (same as card)
   const handleLikeToggle = async () => {
-    const token = 1;
-
-    if (token == 1) {
-      navigate('/');
-
+    const token = localStorage.getItem('userToken') || localStorage.getItem('token');
+    if (!token) {
+      navigate(publicShareSignupHref());
       return;
     }
 
@@ -227,119 +225,16 @@ const SingleCollectiveCardPage: React.FC = () => {
     : 'Unknown Designer';
 
   const handleSingup = () => {
-    navigate('/');
+    navigate(publicShareSignupHref());
   };
 
   return (
     <div className="w-full">
-      <header className="w-full  md:px-6 px-4 py-2 border-b border-gray-200 bg-white sticky top-0 z-50">
-        <div className="flex items-center justify-between w-full mx-auto">
-          {/* Left Section */}
-          <div className="flex items-center justify-between gap-4 w-1/2">
-            {/* Only show these if sidebar is NOT visible */}
-            {
-              <div className="flex items-center md:justify-between gap-2 md:gap-4  w-[15%] md:w-[40%]">
-                <img
-                  src="../img"
-                  alt="Sidebar Toggle"
-                  className="h-6 md:h-10 aspect-auto cursor-pointer hidden"
-                />
-                <div className="flex  w-[85%] md:w-[60%] md:pl-8 pl-4 ">
-                  {/* Studio Tab */}
-                  <div
-                    onClick={() => {
-                      setSelectedTab('studio');
-                    }}
-                    className={`flex  cursor-pointer pb-2 ${
-                      selectedTab === 'studio' ? 'border-b-2 border-[#4F2945]' : ''
-                    }`}
-                  >
-                    <img src={aiimage} alt="Studio Icon" className="h-6 md:h-7 aspect-auto" />
-                    <h1
-                      className={`text-[1rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                        selectedTab === 'studio' ? 'block' : 'hidden md:block'
-                      }`}
-                    >
-                      Lookbook
-                    </h1>
-                  </div>
-
-                  {/* Lookbook Tab */}
-                  <div
-                    onClick={() => setSelectedTab('lookbook')}
-                    className={`fle items-center md:gap-2 gap-1 cursor-pointer pb-2 hidden ${
-                      selectedTab === 'lookbook' ? 'border-b-2 border-[#4F2945]' : ''
-                    }`}
-                  >
-                    <img src={lookbook} alt="Lookbook Icon" className="h-6 md:h-10 aspect-auto" />
-                    <h1
-                      className={`text-[.9rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                        selectedTab === 'lookbook' ? 'block' : 'hidden md:block'
-                      }`}
-                    >
-                      Lookbook
-                    </h1>
-                  </div>
-                </div>
-              </div>
-            }
-
-            <div className="flex  w-[85%] md:w-[60%] ">
-              {/* Studio Tab */}
-              {/* <div
-                        onClick={() => {
-                          setSelectedTab('studio');
-                        }}
-                        className={`flex  cursor-pointer pb-2 ${
-                          selectedTab === 'studio' ? 'border-b-2 border-[#4F2945]' : ''
-                        }`}
-                      >
-                        <img src={aiimage} alt="Studio Icon" className="h-6 md:h-7 aspect-auto" />
-                        <h1
-                          className={`text-[1rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                            selectedTab === 'studio' ? 'block' : 'hidden md:block'
-                          }`}
-                        >
-                          Studio
-                        </h1>
-                      </div> */}
-
-              {/* Lookbook Tab */}
-              {/* <div
-                        onClick={() => setSelectedTab('lookbook')}
-                        className={`fle items-center md:gap-2 gap-1 cursor-pointer pb-2 hidden ${
-                          selectedTab === 'lookbook' ? 'border-b-2 border-[#4F2945]' : ''
-                        }`}
-                      >
-                        <img src={lookbook} alt="Lookbook Icon" className="h-6 md:h-10 aspect-auto" />
-                        <h1
-                          className={`text-[.9rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                            selectedTab === 'lookbook' ? 'block' : 'hidden md:block'
-                          }`}
-                        >
-                          Lookbook
-                        </h1>
-                      </div> */}
-            </div>
-          </div>
-
-          {/* Right Section headar */}
-          <div className="flex items-center justify-end gap-2 md:gap-4 w-1/2">
-            <div className="flex items-center gap-2 md:gap-3 py-1.5 rounded-full cursor-pointer transition-all duration-300">
-              <button
-                onClick={() => handleSingup()}
-                className="flex items-center bg-[#79539F]  text-white px-3 py-1 rounded-md text-[.8rem] md:text-[1rem] font-medium transition"
-              >
-                Sign Up
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PublicShareHeader section="Collective post" />
       <div
         className={`relative flex flex-col md:flex-row bg-white shadow-md hover:shadow-lg mx-auto w-full max-w-[95%] md:mt-2
         ${showInfo ? ' bg-black bg-opacity-25' : ''}
-        rounded-[30px] border-2 border-[#F3D7AC] p-0 sm:p-5 sm:mx-auto`}
+        rounded-[28px] border border-[#E6DEE9] p-0 sm:p-5 sm:mx-auto`}
       >
         {/* Mobile Info Overlay Button */}
         <button
@@ -418,7 +313,7 @@ const SingleCollectiveCardPage: React.FC = () => {
               <img
                 src={item.images[currentImageIndex] || item.images[0]}
                 alt={`${outfitName} - Image ${currentImageIndex + 1}`}
-                className="object-fill h-full"
+                className="h-full max-w-full object-contain"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-gray-50 rounded-[30px] text-gray-400 text-xl">

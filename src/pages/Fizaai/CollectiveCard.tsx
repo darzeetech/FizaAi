@@ -186,6 +186,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   const [liked, setLiked] = useState(item.likeByCurrentUser);
   const [likeCount, setLikeCount] = useState(item.likeCount ?? 0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const lastMediaSwipeAt = React.useRef(0);
   const [failedPreviewKey, setFailedPreviewKey] = useState('');
   const [failedPortfolioCdnKey, setFailedPortfolioCdnKey] = useState('');
   // docs/fiza-public-preview-frontend-pass-a.md: only backend-authorized
@@ -500,10 +501,16 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
 
   const mediaSwipeHandlers = useSwipeable({
     onSwipedLeft: ({ absX, absY }) => {
-      if (absX > absY * 1.25 && absX >= 50) handleNextImage();
+      if (absX > absY * 1.25 && absX >= 50) {
+        lastMediaSwipeAt.current = Date.now();
+        handleNextImage();
+      }
     },
     onSwipedRight: ({ absX, absY }) => {
-      if (absX > absY * 1.25 && absX >= 50) handlePrevImage();
+      if (absX > absY * 1.25 && absX >= 50) {
+        lastMediaSwipeAt.current = Date.now();
+        handlePrevImage();
+      }
     },
     delta: 10,
     preventScrollOnSwipe: false,
@@ -565,7 +572,10 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
       >
         <div
           ref={setMediaNode}
-          onClick={openMobileDetails}
+          onClick={() => {
+            // docs/fiza-public-share-navigation-qa-20261118.md: swipes navigate images only.
+            if (Date.now() - lastMediaSwipeAt.current > 450) openMobileDetails();
+          }}
           className={`relative flex w-full items-center justify-center overflow-hidden bg-[#F8F9FB] md:rounded-[26px] md:border md:border-[#F0EEF7] ${
             currentMediaUrl && !mediaFailed
               ? collectiveDesignMediaHeight
@@ -577,14 +587,20 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
           {totalImages > 1 && (
             <>
               <button
-                onClick={handlePrevImage}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handlePrevImage();
+                }}
                 aria-label="Previous Image"
                 className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 rounded-full p-2 z-10"
               >
                 &#8249;
               </button>
               <button
-                onClick={handleNextImage}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleNextImage();
+                }}
                 aria-label="Next Image"
                 className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 rounded-full p-2 z-10"
               >
@@ -648,7 +664,10 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
               {item.images.map((_, index) => (
                 <button
                   key={index}
-                  onClick={() => setCurrentImageIndex(index)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setCurrentImageIndex(index);
+                  }}
                   aria-label={`Show image ${index + 1}`}
                   className={`rounded-full shadow-sm ${
                     index === currentImageIndex

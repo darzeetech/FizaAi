@@ -510,7 +510,7 @@ export default function SinglePortfolio({
   const navigate = useNavigate();
   const [selectedTab, setSelectedTab] = useState<'studio' | 'lookbook'>('studio');
 
-  const ap = process.env.REACT_APP_BASE_AP_URL;
+  const ap = `${window.location.origin}/`;
 
   type FilteredOutfit = {
     outfit_type: string;
@@ -768,7 +768,7 @@ export default function SinglePortfolio({
   const handleCopyClick = () => {
     const pathSegments = window.location.pathname.split('/');
     const username2 = pathSegments[pathSegments.length - 1];
-    const ap = process.env.REACT_APP_BASE_AP_URL;
+    const ap = `${window.location.origin}/`;
     navigator.clipboard.writeText(`${ap}designer/${username2}`);
     alert('Link copied to clipboard!');
   };
@@ -776,7 +776,7 @@ export default function SinglePortfolio({
   const handleShareClick = () => {
     const pathSegments = window.location.pathname.split('/');
     const username2 = pathSegments[pathSegments.length - 1];
-    const ap = process.env.REACT_APP_BASE_AP_URL;
+    const ap = `${window.location.origin}/`;
 
     if (navigator.share) {
       navigator

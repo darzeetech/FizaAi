@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
+import PublicShareHeader from '../PublicShareHeader';
+import { publicShareSignupHref } from '../publicShareAuth';
 import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
 import './sidebar.css';
 import location from '../../../assets/images/location_on.png';
@@ -305,7 +307,7 @@ function OutfitImages({
   };
 
   const handleSingup = () => {
-    navigate('/');
+    navigate(publicShareSignupHref());
   };
 
   return (
@@ -821,57 +823,12 @@ export default function SinglePortfolio({
   });
 
   const handleSingup = () => {
-    navigate('/');
+    navigate(publicShareSignupHref());
   };
 
   return (
     <div className={`w-full flex flex-col  md:px-1  ${className}`}>
-      <header className="w-full border hidde md:px-6 px-4 py-2 border-b border-gray-200 bg-white sticky top-0 z-50">
-        <div className="flex items-center justify-between w-full mx-auto">
-          {/* Left Section */}
-          <div className="flex items-center justify-between gap-4 w-1/2 ">
-            {/* Only show these if sidebar is NOT visible */}
-
-            <div className="flex items-center md:justify-between gap-2 md:gap-4  w-[100%] md:w-[40%]">
-              <div className="flex  w-[100%] md:w-[60%] md:pl-8 pl-0  ">
-                {/* Studio Tab */}
-                <div
-                  onClick={() => {
-                    setSelectedTab('studio');
-                  }}
-                >
-                  <div
-                    className={`flex items-center md:gap-2 gap-1 ${
-                      selectedTab === 'studio' ? 'border-b-2 border-[#4F2945]' : ''
-                    }`}
-                  >
-                    <img src={lookbook} alt="Studio Icon" className="h-6 md:h-7 aspect-auto" />
-                    <h1
-                      className={`text-[1rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                        selectedTab === 'studio' ? 'block' : 'hidden md:block'
-                      }`}
-                    >
-                      Lookbook
-                    </h1>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Section headar */}
-          <div className="flex items-center justify-end gap-2 md:gap-4 w-1/2">
-            <div className="flex items-center gap-2 md:gap-3 py-1.5 rounded-full cursor-pointer transition-all duration-300">
-              <button
-                onClick={() => handleSingup()}
-                className="flex items-center bg-[#79539F]  text-white px-3 py-1 rounded-md text-[.8rem] md:text-[1rem] font-medium transition"
-              >
-                Sign Up
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PublicShareHeader section="Business profile" />
       <section
         className={`${
           showMobilePreview ? 'w-full ' : ' md:block block'

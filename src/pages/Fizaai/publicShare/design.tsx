@@ -1,11 +1,11 @@
 // pages/ExplorePage.tsx
 import React, { useEffect, useState, useRef } from 'react';
-import Lookbook, { Portfolio as LookbookPortfolio } from './portfolio';
+import MarketplaceExplore from '../MarketplaceExplore';
+import type { Portfolio } from '../Lookbook';
 import { api } from '../../../utils/apiRequest';
+import { useNavigate } from 'react-router-dom';
 
 // import { getTime } from 'date-fns';
-
-type Portfolio = LookbookPortfolio;
 
 const ExplorePage: React.FC = () => {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
@@ -15,6 +15,8 @@ const ExplorePage: React.FC = () => {
   const [portfoliosTotalPages, setPortfoliosTotalPages] = useState<number>(1);
   const [portfoliosLastPage, setPortfoliosLastPage] = useState<boolean>(false);
   const [selectedPortfolio, setSelectedPortfolio] = useState<Portfolio | null>(null);
+  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(null);
+  const navigate = useNavigate();
   const [locationData] = useState<{ lat?: number; lon?: number }>({});
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -132,30 +134,32 @@ const ExplorePage: React.FC = () => {
 
   //const drawerOpen = true;
 
+  // docs/fiza-public-scroll-modern-share-qa-20261118.md:
+  // Use the same real MarketplaceExplore/Lookbook components as current Fiza AI.
+  // Public users can browse products, services and portfolio without legacy UI.
   return (
-    <div
-    //   className={`flex-1 w-full transition-all duration-500 ease-in-out ${
-    //     drawerOpen ? 'md:ml-[300px]' : 'md:ml-0'
-    //   }`}
-    >
-      <Lookbook
+    <div className="w-full min-w-0 bg-[#F8F9FB]">
+      <MarketplaceExplore
         portfolios={portfolios}
         loading={loadingPortfolios}
         loadingMore={loadingPortfoliosMore}
         selected={selectedPortfolio}
         onSelect={setSelectedPortfolio}
+        openBusinessUsername={openBusinessUsername}
+        onBusinessOpenChange={(open, username) => {
+          setOpenBusinessUsername(open ? (username || selectedPortfolio?.userName || null) : null);
+        }}
         onRefresh={() => fetchPortfolios(0, false)}
         onLoadMore={handleLoadMore}
+        onOpenCollective={() => navigate('/collective')}
+        onAskFiza={() => navigate('/')}
         searchTerm={searchTerm}
-        onSearchChange={(v) => {
-          setSearchTerm(v);
-
-          if (searchDebounceRef.current) {
-            clearTimeout(searchDebounceRef.current);
-          }
+        onSearchChange={(value) => {
+          setSearchTerm(value);
+          if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
           searchDebounceRef.current = setTimeout(() => {
-            fetchPortfolios(0, false, v);
-          }, 100);
+            void fetchPortfolios(0, false, value);
+          }, 300);
         }}
         pageInfo={{
           currentPage: portfoliosPage,

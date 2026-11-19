@@ -3,6 +3,8 @@ import { createBrowserRouter } from 'react-router-dom';
 
 import PublicWrapper from './PublicWrapper';
 import RootLayout from './RootLayout';
+import { FizaCartProvider } from '../features/commerce';
+import { currentCartOwner } from '../features/commerce/checkout/checkoutOwner';
 
 const PrivateWrapper = lazy(() => import('./PrivateWrapper'));
 const CreateOrder = lazy(() => import('../pages/Order/CreateOrder'));
@@ -16,6 +18,8 @@ const SinglePortfolio = lazy(() => import('../pages/Fizaai/singlePortfolio/portf
 const SingleCollectiveCardPage = lazy(
   () => import('../pages/Fizaai/singlepublicCollective/collective')
 );
+
+const FizaCartSurface = lazy(() => import('../features/commerce/cart/FizaCartSurface'));
 
 const FizaOrderTrackingPage = lazy(
   () => import('../pages/Fizaai/FizaOrderTrackingPage')
@@ -40,6 +44,14 @@ const SinglePortfolioRoute = () =>
   );
 const SingleCollectiveCardRoute = () =>
   withRouteSuspense(<SingleCollectiveCardPage />);
+
+/** docs/fiza-public-share-navigation-qa-20261118.md: review item sheet uses useFizaCart. */
+const PublicVerifiedReviewRoute = () => withRouteSuspense(
+  <FizaCartProvider owner={currentCartOwner()}>
+    <PublicVerifiedReview />
+    <Suspense fallback={null}><FizaCartSurface /></Suspense>
+  </FizaCartProvider>
+);
 
 const allRoutes = [
   {
@@ -70,8 +82,7 @@ const allRoutes = [
       },
       {
         path: '/reviews/:reviewId',
-        element: <PublicWrapper Content={() => withRouteSuspense(<PublicVerifiedReview />)}
-          showHeader={false} />,
+        element: <PublicWrapper Content={PublicVerifiedReviewRoute} showHeader={false} />,
       },
       {
         path: '/collective/:hashedId',

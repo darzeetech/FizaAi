@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import PublicShareHeader from './PublicShareHeader';
 import { CollectiveVerifiedReviewCard as ReviewCard } from '../../features/commerce/collective/CollectiveVerifiedReviewViews';
 import CollectiveReviewDetailsSheet from '../../features/commerce/collective/CollectiveReviewDetailsSheet';
 import CollectiveReviewShopSheet from '../../features/commerce/collective/CollectiveReviewShopSheet';
@@ -28,16 +29,15 @@ export default function CollectivePublicVerifiedReviewPage() {
       window.location.assign(`/designer/${encodeURIComponent(username)}`);
     }
   };
-  return <main className="min-h-dvh bg-[#F8F9FB] p-4 text-[#302339]">
-    <header className="mx-auto mb-6 flex max-w-2xl items-center justify-between">
-      <strong>Fiza AI · Verified customer review</strong>
-      <Link to="/" className="text-sm font-bold text-[#5F3055]">Explore Fiza AI</Link>
-    </header>
+  return <main className="min-h-dvh bg-[#F8F9FB] text-[#302339]">
+    <PublicShareHeader section="Verified customer review" />
+    <div className="mx-auto w-full max-w-2xl p-4 md:pt-8">
     <div className="mx-auto max-w-2xl">
       {error && <p role="alert" className="rounded-xl bg-white p-6">{error}</p>}
       {!review && !error && <p role="status">Loading verified review…</p>}
       {review && <ReviewCard review={review} onDetails={setDetails}
         onShop={setShop} onBusiness={business}/>}
+    </div>
     </div>
     <CollectiveReviewDetailsSheet review={details}
       onClose={() => setDetails(null)} onBusiness={business} onShop={setShop}/>

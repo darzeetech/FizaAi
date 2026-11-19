@@ -140,6 +140,7 @@ const ExplorePage: React.FC = () => {
   return (
     <div className="w-full min-w-0 bg-[#F8F9FB]">
       <MarketplaceExplore
+        publicScrollRoot
         portfolios={portfolios}
         loading={loadingPortfolios}
         loadingMore={loadingPortfoliosMore}

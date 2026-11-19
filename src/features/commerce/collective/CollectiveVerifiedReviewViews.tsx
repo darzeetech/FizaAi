@@ -44,6 +44,7 @@ export function CollectiveVerifiedReviewCard({
   const cardRef = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [mediaIndex, setMediaIndex] = useState(0);
+  const [unavailableMedia, setUnavailableMedia] = useState<number[]>([]);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const lastSwipe = useRef(0);
   const price = useReviewedCatalogPrice(review, visible);
@@ -68,6 +69,7 @@ export function CollectiveVerifiedReviewCard({
 
   useEffect(() => {
     setMediaIndex(0);
+    setUnavailableMedia([]);
   }, [review.id]);
 
   const changeMedia = (step: number) => {
@@ -147,13 +149,27 @@ export function CollectiveVerifiedReviewCard({
                   aria-label={`View full post by ${name}`}
                   className="absolute inset-0 h-full w-full"
                 >
-                  <img
-                    key={media.id}
-                    src={media.url}
-                    alt={`Customer photo ${mediaIndex + 1}`}
-                    loading="lazy"
-                    className="h-full w-full object-contain"
-                  />
+                  {unavailableMedia.includes(media.id) ? (
+                    <span className="grid h-full w-full place-items-center px-5 text-center text-sm font-semibold text-[#817685]">
+                      Review photo unavailable
+                    </span>
+                  ) : (
+                    <img
+                      key={media.id}
+                      src={media.url}
+                      alt={`Customer photo ${mediaIndex + 1}`}
+                      loading="lazy"
+                      className="h-full w-full object-contain"
+                      onError={() => {
+                        // docs/fiza-public-scroll-modern-share-qa-20261118.md:
+                        // Keep public-media authorization intact and show a safe fallback.
+                        console.warn('FIZA_PUBLIC_REVIEW_MEDIA_UNAVAILABLE');
+                        setUnavailableMedia((current) =>
+                          current.includes(media.id) ? current : [...current, media.id]
+                        );
+                      }}
+                    />
+                  )
                 </button>
               ) : null}
               {review.media.length > 1 && (

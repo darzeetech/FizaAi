@@ -17,8 +17,15 @@ export const ContentContainer = styled.div<{ hasHeader?: boolean }>`
 `;
 
 export const PublicWrapperContent = styled.div`
+  /* docs/fiza-public-scroll-modern-share-qa-20261118.md:
+     #root is globally overflow:hidden; its route viewport must own scrolling.
+     min-height alone made both Explore and business-detail wheels inert. */
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 100dvh;
+  height: 100dvh;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 `;

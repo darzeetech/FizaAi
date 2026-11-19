@@ -1,156 +1,109 @@
-import React, { useEffect, useRef, useState } from 'react';
-import CollectiveShareCard from './collectiveShareCard'; // Adjust the path
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import CollectiveCard, { type CollectiveItem } from '../CollectiveCard';
 import { api } from '../../../utils/apiRequest';
 
-export interface CollectiveItem {
-  id: number;
-  data: string;
-  version: number;
-  parentId: number | null;
-  createdAt: string;
-  images: string[];
-  userId: number;
-  children?: number | null;
-  collective: boolean;
-  likeCount: number | null;
-  likeByCurrentUser: boolean;
-  prof_pic: string;
-
-  // Extended/Optional fields
-  platForm?: string;
-  coinUsed?: number;
-  addedToFav?: boolean;
-  favCount?: number;
-  originId?: number;
-  dressInfo?: { selectedOutfit?: string; gender?: string | null };
-  userInfo?: { fullName?: string | null; profilePicture?: string | null };
-}
-
-const CollectivePublic: React.FC = () => {
+/**
+ * docs/fiza-public-scroll-modern-share-qa-20261118.md:
+ * Public Collective reuses the current live feed card, its image carousel
+ * and detail drawer. Only anonymous public-feed reads are made here.
+ */
+export default function CollectivePublic() {
+  const navigate = useNavigate();
   const listRef = useRef<HTMLDivElement | null>(null);
-  const scrollDebounceRef = useRef<number | null>(null);
+  const loadingRef = useRef(false);
+  const [items, setItems] = useState<CollectiveItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [lastPage, setLastPage] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const [data, setData] = useState<CollectiveItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [pageInfo, setPageInfo] = useState<{
-    currentPage: number;
-    totalPages: number;
-    lastPage: boolean;
-    totalItems: number;
-  }>({
-    currentPage: 0,
-    totalPages: 1,
-    lastPage: false,
-    totalItems: 0,
-  });
-  const [isAnyInfoShown, setIsAnyInfoShown] = useState(false);
-
-  const handleShowInfoChange = (isShown: boolean) => {
-    setIsAnyInfoShown(isShown);
-  };
-
-  // If you use react-router's useNavigate, replace below with actual
-  // const navigate = useNavigate();
-
-  const fetchCollective = async (pageNo = 0, append = false) => {
+  const loadPage = async (number: number, append: boolean) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     setLoading(true);
+    setFailed(false);
     try {
       const response = await api.getRequest(
-        `fiza/collective/public_feed?pageNo=${pageNo}&pageSize=5&sortBy=likeCount&sortDir=DESC`
+        `fiza/collective/public_feed?pageNo=${number}&pageSize=8&sortBy=likeCount&sortDir=DESC`
       );
-
-      if (response.status && response.data) {
-        setData(append ? [...data, ...(response.data.content || [])] : response.data.content || []);
-        setPageInfo({
-          currentPage: response.data.currentPage ?? pageNo,
-          totalPages: response.data.totalPages ?? 1,
-          lastPage: Boolean(response.data.lastPage),
-          totalItems: response.data.totalItems ?? 0,
-        });
-      } else {
-        if (!append) {
-          setData([]);
-        }
+      if (!response?.status || !Array.isArray(response.data?.content)) {
+        throw new Error('Public feed unavailable');
       }
-    } catch (e) {
-      if (!append) {
-        setData([]);
-      }
+      const rows = response.data.content as CollectiveItem[];
+      setItems((current) => append
+        ? [...current, ...rows.filter((row) => !current.some((entry) => entry.id === row.id))]
+        : rows
+      );
+      setPage(number);
+      setLastPage(Boolean(response.data.lastPage) || rows.length === 0);
+    } catch {
+      setFailed(true);
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchCollective(0, false);
-    // eslint-disable-next-line
+    void loadPage(0, false);
+    // Load the initial public feed once, not on each pagination state change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const el = listRef.current;
-
-    if (!el) {
-      return;
-    }
-
-    const handleScroll = () => {
-      if (loading || pageInfo.lastPage) {
-        return;
-      }
-
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 150) {
-        fetchCollective(pageInfo.currentPage + 1, true);
-      }
-    };
-    const debounced = () => {
-      if (scrollDebounceRef.current) {
-        clearTimeout(scrollDebounceRef.current);
-      }
-      scrollDebounceRef.current = window.setTimeout(handleScroll, 120) as number;
-    };
-    el.addEventListener('scroll', debounced);
-
-    return () => {
-      el.removeEventListener('scroll', debounced);
-
-      if (scrollDebounceRef.current) {
-        clearTimeout(scrollDebounceRef.current);
-      }
-    };
-  }, [loading, pageInfo.lastPage, pageInfo.currentPage]);
-
   return (
-    // <div className="flex flex-col h-screen w-screen">
-    // {/* Scrollable list */}
-    <div
+    <section
       ref={listRef}
-      className="  relative max-h-[calc(100vh-72px)] overflow-y-auto 
-    p-1 sm:px-6  w-full "
+      onScroll={(event) => {
+        const element = event.currentTarget;
+        if (!loadingRef.current && !lastPage &&
+            element.scrollTop + element.clientHeight >= element.scrollHeight - 240) {
+          void loadPage(page + 1, true);
+        }
+      }}
+      className="h-[calc(100dvh-72px)] w-full overflow-y-auto overscroll-y-contain bg-[#F8F9FB] px-3 py-6 pb-24 custom-scrollbar md:px-6"
+      aria-label="Public Fiza AI Collective feed"
     >
-      <div className=" flex flex-col gap-10 ">
-        {/* Overlay covering whole page when info shown */}
-        {isAnyInfoShown && (
-          <div className="fixed inset-0 bg-black opacity-25 z-50 pointer-events-none" />
+      <div className="mx-auto flex w-full max-w-[920px] flex-col items-center gap-6">
+        <div className="w-full rounded-[24px] border border-[#ECE5EF] bg-white p-5 shadow-sm">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#8D7C91]">Fiza AI Collective</p>
+          <h1 className="mt-2 text-2xl font-black text-[#251D27]">Discover designs from our community</h1>
+          <p className="mt-2 text-sm text-[#756978]">
+            Explore shared creations. Open any design to see the images and details.
+          </p>
+        </div>
+        {!loading && items.length === 0 && !failed && (
+          <p role="status" className="rounded-2xl bg-white p-8 text-[#766D79]">
+            No public designs available yet.
+          </p>
         )}
-
-        {loading && data.length === 0 && (
-          <div className="w-full flex justify-center py-12">Loading...</div>
-        )}
-        {!loading && data.length === 0 && (
-          <div className="w-full text-center text-gray-500 py-12">No collective items yet.</div>
-        )}
-        {data.map((item) => (
-          <CollectiveShareCard key={item.id} item={item} onShowInfoChange={handleShowInfoChange} />
+        {items.map((item) => (
+          <CollectiveCard
+            key={item.id}
+            item={item}
+            onOpenDesigner={(username) => {
+              if (/^[a-zA-Z0-9_-]{1,60}$/.test(username)) {
+                navigate(`/designer/${encodeURIComponent(username)}`);
+              }
+            }}
+          />
         ))}
-        {loading && data.length > 0 && (
-          <div className="flex items-center justify-center py-4 text-sm text-gray-500">
-            Loading more…
+        {loading && <p role="status" className="p-4 text-sm text-[#807487]">Loading designs…</p>}
+        {failed && (
+          <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border bg-white p-6">
+            <p>Unable to load public designs.</p>
+            <button type="button" onClick={() => void loadPage(page, page > 0)}
+              className="rounded-xl bg-[#5F3055] px-4 py-2 text-sm font-bold text-white">Try again</button>
           </div>
         )}
+        {!loading && !lastPage && !failed && (
+          <button type="button" onClick={() => void loadPage(page + 1, true)}
+            className="rounded-xl border border-[#DCD2DE] bg-white px-5 py-3 text-sm font-bold text-[#5F3055]">
+            Load more designs
+          </button>
+        )}
       </div>
-    </div>
-    // </div>
+    </section>
   );
-};
-
-export default CollectivePublic;
+}

@@ -91,6 +91,14 @@ export default function CollectiveReviewShopSheet({
         <p role={error ? 'alert' : 'status'} className="mt-3 text-sm text-[#806F82]">
           {error || 'Loading the verified merchant’s live catalog item and options…'}
         </p>
+        {error && /^[a-zA-Z0-9_-]{1,60}$/.test(review.businessUsername) && (
+          <a
+            href={`/designer/${encodeURIComponent(review.businessUsername)}`}
+            className="mt-4 block rounded-xl bg-[#5F3055] px-4 py-3 text-center text-sm font-bold text-white"
+          >
+            Browse this business's products and services
+          </a>
+        )}
       </section>
     </div>,
     document.body

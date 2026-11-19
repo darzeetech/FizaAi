@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { publicShareSignupHref } from '../publicShareAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
 import coins from '../../../assets/images/coins.png';
@@ -137,11 +138,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange 
   }, [showInfo]);
 
   const handleFavoriteToggle = async () => {
-    const token = 1;
-
-    if (token == 1) {
-      navigate('/');
-
+    const currentToken = localStorage.getItem('userToken') || localStorage.getItem('token');
+    if (!currentToken) {
+      navigate(publicShareSignupHref());
       return;
     }
     try {
@@ -168,11 +167,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange 
   };
 
   const handleLikeToggle = async () => {
-    const token = 1;
-
-    if (token == 1) {
-      navigate('/');
-
+    const currentToken = localStorage.getItem('userToken') || localStorage.getItem('token');
+    if (!currentToken) {
+      navigate(publicShareSignupHref());
       return;
     }
     try {
@@ -213,7 +210,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange 
     <motion.div
       className={`relative flex flex-col md:flex-row bg-white shadow-md hover:shadow-lg mx-auto w-full max-w-[95%] md:mt-2 ${
         showInfo ? ' bg-black bg-opacity-25' : ''
-      } rounded-[30px] border-2 border-[#F3D7AC] p-0 sm:p-5 sm:mx-auto`}
+      } rounded-[28px] border border-[#E6DEE9] p-0 sm:p-5 sm:mx-auto`}
       initial={{ opacity: 0, y: 40 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -298,7 +295,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange 
           <img
             src={item.images[currentImageIndex]}
             alt={`${outfitName} - Image ${currentImageIndex + 1}`}
-            className="object-fill h-full"
+            className="h-full max-w-full object-contain"
           />
           {/* Mobile Dots Above Image */}
           {totalImages > 1 && (

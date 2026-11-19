@@ -1,26 +1,10 @@
-// pages/CollectivePage.tsx
-
 import CollectivePublic from './CollectivePublic';
-import React, { useEffect } from 'react';
 
-import { useNavigate } from 'react-router-dom';
-
-const CollectivePage: React.FC = () => {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const user = localStorage.getItem('fizaaiuser');
-
-    if (user) {
-      navigate('/'); // redirect to home if user exists
-    }
-  }, [navigate]);
-
+/** docs/fiza-public-share-navigation-qa-20261118.md: never redirect signed-in viewers away. */
+export default function CollectivePage() {
   return (
-    <div className="flex flex-col w-full min-h-screen bg-white">
+    <div className="flex min-h-screen w-full flex-col bg-[#F8F9FB]">
       <CollectivePublic />
     </div>
   );
-};
-
-export default CollectivePage;
+}

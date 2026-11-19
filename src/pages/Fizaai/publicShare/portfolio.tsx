@@ -350,37 +350,31 @@ export default function Lookbook({
     }
   };
 
-  const handleCopyClick = () => {
-    const t = 1;
-
-    if (t === 1) {
-      navigate('/');
-
-      return;
-    }
-    navigator.clipboard.writeText(detail?.port_folio_link);
-    alert('Link copied to clipboard!');
+  /** docs/fiza-public-share-navigation-qa-20261118.md: always share this public profile. */
+  const publicProfileUrl = () => {
+    const username = String(selected?.userName || detail?.base_info?.user_name || '');
+    return /^[a-zA-Z0-9_-]{1,60}$/.test(username)
+      ? window.location.origin + '/designer/' + encodeURIComponent(username)
+      : null;
   };
 
-  const handleShareClick = () => {
-    const t = 1;
+  const handleCopyClick = async () => {
+    const link = publicProfileUrl();
+    if (!link) return;
+    await navigator.clipboard.writeText(link);
+  };
 
-    if (t === 1) {
-      navigate('/');
-
-      return;
-    }
-
+  const handleShareClick = async () => {
+    const link = publicProfileUrl();
+    if (!link) return;
     if (navigator.share) {
-      navigator
-        .share({
-          title: 'Check Portfolio',
-          url: detail?.port_folio_link,
-        })
-        .catch(() => {});
+      try {
+        await navigator.share({ title: 'Explore this Fiza AI business', url: link });
+      } catch (error: any) {
+        if (error?.name !== 'AbortError') console.warn('FIZA_PROFILE_SHARE_FAILED');
+      }
     } else {
-      navigator.clipboard.writeText(detail?.port_folio_link);
-      alert('Link copied! Native share is not supported in this browser.');
+      await navigator.clipboard.writeText(link);
     }
   };
 
@@ -703,20 +697,14 @@ export default function Lookbook({
                         }}
                       />
                     )}
-                    {detail?.port_folio_link && (
+                    {publicProfileUrl() && (
                       <img
                         src={glove}
                         alt="whatsapp"
                         className="h-5 md:h-5 aspect-auto cursor-pointer"
                         onClick={() => {
-                          const t = 1;
-
-                          if (t === 1) {
-                            navigate('/');
-
-                            return;
-                          }
-                          window.open(detail?.port_folio_link, '_blank');
+                          const link = publicProfileUrl();
+                          if (link) window.open(link, '_blank', 'noopener,noreferrer');
                         }}
                       />
                     )}

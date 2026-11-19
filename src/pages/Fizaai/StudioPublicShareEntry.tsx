@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { api } from '../../utils/apiRequest';
+import PublicShareHeader from './PublicShareHeader';
+import { publicShareSignupHref } from './publicShareAuth';
 import StudioDesignGallery, {
   type DesignView,
 } from '../../features/studio/business/StudioDesignGallery';
@@ -108,14 +110,7 @@ export default function StudioPublicShareEntry() {
 
   return (
     <main className="min-h-[100dvh] bg-[#FAF8FB] text-[#241C29]">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#EAE2EA] bg-white px-4 py-4">
-        <a href="/" className="text-lg font-extrabold text-[#5F3055]">
-          ✧ Fiza Studio
-        </a>
-        <a href="/" className="rounded-xl bg-[#5F3055] px-4 py-2 text-xs font-bold text-white">
-          Sign Up
-        </a>
-      </header>
+      <PublicShareHeader section="Shared Studio design" />
       <div className="mx-auto w-full max-w-2xl px-3 py-5 md:px-6">
         <div className="rounded-3xl border border-[#E8DFE8] bg-white p-3 md:p-5">
           <h1 className="mb-3 text-lg font-extrabold">{gallery.title}</h1>

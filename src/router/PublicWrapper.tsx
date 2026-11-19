@@ -1,11 +1,11 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 
 import { PublicWrapperContent } from './style';
 
 const Header = lazy(() => import('../pages/signin/components/Header'));
 
 type WrapperProps = {
-  Content: React.ComponentType<any>;
+  Content: ComponentType<any>;
   showHeader?: boolean;
 };
 

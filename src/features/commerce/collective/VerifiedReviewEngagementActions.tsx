@@ -4,6 +4,7 @@ import { CollectivePostSocialActions } from './CollectivePostFooter';
 import CollectiveCommentsSheet from './CollectiveCommentsSheet';
 import type { VerifiedCollectiveReview } from './collectiveVerifiedReviews';
 import { collectiveSocialToken } from './collectiveSocialAuth';
+import { publicShareSignupHref } from '../../../pages/Fizaai/publicShareAuth';
 import {
   isReviewEngagementStatus,
   readReviewEngagement,
@@ -75,7 +76,8 @@ export default function VerifiedReviewEngagementActions({
     if (review.demo || busy) return;
     const token = userToken();
     if (!token) {
-      setMessage('Sign in to like or save reviews.');
+      // docs/fiza-public-share-navigation-qa-20261118.md: return to this review after WhatsApp login.
+      window.location.assign(publicShareSignupHref());
       return;
     }
     if (!status) {
@@ -150,8 +152,8 @@ export default function VerifiedReviewEngagementActions({
         onLike={() => void toggle('likes')}
         onSave={() => void toggle('favorites')}
         onShare={() => void share()}
-        likeDisabled={!status || busy || Boolean(review.demo)}
-        saveDisabled={!status || busy || Boolean(review.demo)}
+        likeDisabled={busy || Boolean(review.demo)}
+        saveDisabled={busy || Boolean(review.demo)}
         commentsDisabled={Boolean(review.demo)}
         shareDisabled={Boolean(review.demo)}
       />
@@ -159,7 +161,7 @@ export default function VerifiedReviewEngagementActions({
       <div className="flex flex-col items-center gap-3">
         <button
           type="button"
-          disabled={!status || busy || Boolean(review.demo)}
+          disabled={busy || Boolean(review.demo)}
           aria-label={current.liked ? 'Unlike review' : 'Like review'}
           onClick={() => void toggle('likes')}
           className="flex flex-col items-center gap-1 disabled:opacity-40"

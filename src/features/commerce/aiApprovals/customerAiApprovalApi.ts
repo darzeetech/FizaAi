@@ -77,7 +77,8 @@ export type ApprovalPaymentQuote = {
 
 export type OrderPlacement = {
   approvalId: number;
-  orderId: number;
+  orderId: number; // Internal ID: navigation and recovery only.
+  boutiqueOrderId?: number | null;
   status: ApprovalStatus;
   alreadyCreated: boolean;
 };

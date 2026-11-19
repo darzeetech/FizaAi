@@ -40,6 +40,7 @@ import {
 } from './customerAiApprovalApi';
 import { approvalAddressPayload, type ApprovalAddressDraft } from './approvalRequestAddress';
 import { advancePaymentAction, originalCheckoutAction } from './advancePaymentAction';
+import { boutiqueOrderNumber } from './customerOrderReference';
 
 type Props = {
   username: string;
@@ -116,6 +117,8 @@ export default function FizaAiApprovalPanel({
   const [checkoutRecovery, setCheckoutRecovery] = useState<CustomerCheckoutRecovery | null>(null);
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
+  // docs/fiza-ai-approval-boutique-order-reference-20261118.md: display business-facing ID only.
+  const [boutiqueOrderId, setBoutiqueOrderId] = useState<number | null>(null);
 
   const ensureOwner = useCallback(() => {
     if (!ownerOnOpen.current || readFizaCheckoutOwner() !== ownerOnOpen.current) {
@@ -268,6 +271,7 @@ export default function FizaAiApprovalPanel({
     setCheckoutRecovery(null);
     setRecoveryReady(false);
     setOrderId(null);
+    setBoutiqueOrderId(null);
     try {
       await reload(approvalId);
     } catch (reason: any) {
@@ -471,6 +475,7 @@ export default function FizaAiApprovalPanel({
       setCheckoutRecovery(null);
       setRecoveryReady(false);
       setOrderId(null);
+      setBoutiqueOrderId(null);
       setResubmittedId(replacement.id);
       await reload(replacement.id);
       setNotice(
@@ -572,6 +577,7 @@ export default function FizaAiApprovalPanel({
 
         if (recovered?.state === 'COMPLETED' && verifiedPositive(recovered.completed?.order_id)) {
           setOrderId(Number(recovered.completed?.order_id));
+          setBoutiqueOrderId(boutiqueOrderNumber(recovered.completed));
         }
       })
       .catch((reason) => {
@@ -733,6 +739,7 @@ export default function FizaAiApprovalPanel({
         throw new Error('Darzee did not confirm the order. Verify before retrying.');
       }
       setOrderId(placed.orderId);
+      setBoutiqueOrderId(boutiqueOrderNumber(placed));
       await reload(selected.id);
       setNotice(
         placed.alreadyCreated
@@ -783,6 +790,7 @@ export default function FizaAiApprovalPanel({
 
     if (recovered.completed?.order_id && recovered.state === 'COMPLETED') {
       setOrderId(Number(recovered.completed.order_id));
+      setBoutiqueOrderId(boutiqueOrderNumber(recovered.completed));
 
       if (selected) {
         await reload(selected.id);
@@ -878,6 +886,7 @@ export default function FizaAiApprovalPanel({
         throw new Error('Original payment needs further reconciliation.');
       }
       setOrderId(Number(result.order_id));
+      setBoutiqueOrderId(boutiqueOrderNumber(result));
       await reload(selected.id);
       setNotice('Original payment recovered. Darzee order confirmed.');
     } catch (reason: any) {
@@ -926,6 +935,7 @@ export default function FizaAiApprovalPanel({
         );
       } else if (result.state === 'COMPLETED' && result.completed?.order_id) {
         setOrderId(Number(result.completed.order_id));
+        setBoutiqueOrderId(boutiqueOrderNumber(result.completed));
         await reload(selected.id);
         setNotice('Your payment already completed; the Darzee order is confirmed.');
       } else {
@@ -1020,6 +1030,7 @@ export default function FizaAiApprovalPanel({
         );
       }
       setOrderId(Number(result.order_id));
+      setBoutiqueOrderId(boutiqueOrderNumber(result));
       await reload(selected.id);
       setNotice(
         'Darzee confirmed your advance and normal order. Remaining balance: ' +
@@ -1849,7 +1860,7 @@ export default function FizaAiApprovalPanel({
                 ))}
               {(selected.status === 'CHECKED_OUT' || orderId) && (
                 <p className="rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">
-                  Darzee order confirmed{orderId ? ' · Order #' + orderId : ''}. You can now follow
+                  Darzee order confirmed{boutiqueOrderId ? ' · Boutique order #' + boutiqueOrderId : ''}. You can now follow
                   fulfilment and payments in My Orders.
                 </p>
               )}

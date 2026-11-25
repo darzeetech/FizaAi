@@ -3,6 +3,7 @@ import { FaArrowLeft, FaCheckCircle, FaLock, FaShoppingBag } from 'react-icons/f
 
 import { useFizaCart, type FizaCartLine, type FizaCartViewGroup } from '../cart/FizaCartContext';
 import { cartLinePrice, displayMoney, merchantSubtotal } from '../cart/cartPricing';
+import { validateCurrentProductPrices } from './productPricePreflight';
 import { normalizedBusinessCurrency } from '../pricing/businessCurrency';
 import {
   confirmCustomerCheckout,
@@ -314,6 +315,14 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
       }
       if (existing && !sameCart && !existing.checkoutSessionId) {
         throw new Error('Previous checkout has no confirmed session reference. Open Cart for recovery help before a new payment.');
+      }
+
+      // docs/fiza-variant-checkout-preflight-20261124.md: validate only a fresh quote,
+      // after resolving any previous payment, before saving a new recovery pointer.
+      if (!review) {
+        setPhase('Checking current product prices with Darzee');
+        await validateCurrentProductPrices(username, active.items);
+        assertSameCheckoutOwner();
       }
 
       const recovery = (existing && sameCart ? existing : null) || {

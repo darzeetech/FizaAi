@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import PublicShareHeader from '../PublicShareHeader';
+import BusinessPolicies from './BusinessPolicies';
 import { publicShareSignupHref } from '../publicShareAuth';
 import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
 import './sidebar.css';
@@ -1134,6 +1135,7 @@ export default function SinglePortfolio({
                     </div>
                   </div>
                 )}
+                {viewStage === 'INFO' && <BusinessPolicies key={username2} username={username2} />}
                 {viewStage === 'INFO' ? (
                   <>
                     {/* Type */}

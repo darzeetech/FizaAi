@@ -1,3 +1,4 @@
+import { commerceEnvironment } from '../api/commerceEnvironment';
 import { getValueFromLocalStorage } from '../../../utils/common';
 
 /** docs/fiza-verified-order-review-contract-v1.md
@@ -46,8 +47,8 @@ export async function saveCustomerReview(
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (!/^https:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Review submissions are restricted to approved staging.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Review API is not configured for an approved Darzee environment.');
   }
 
   const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
@@ -121,8 +122,8 @@ function reviewMediaAuth(username: string, requireMedia = true): { base: string;
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (!/^https:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Review media is restricted to approved staging.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Review media API is not configured for an approved Darzee environment.');
   }
 
   const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');

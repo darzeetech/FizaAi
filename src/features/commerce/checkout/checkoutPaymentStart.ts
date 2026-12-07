@@ -1,3 +1,4 @@
+import { commercePaymentKeyAllowed } from '../api/commerceEnvironment';
 import type { PreparedCustomerCheckout } from './customerCheckoutApi';
 import { assertCheckoutPriceReview } from './checkoutPriceReview';
 
@@ -5,6 +6,7 @@ import { assertCheckoutPriceReview } from './checkoutPriceReview';
 export function assertPaymentInitializationMatchesQuote(
   reviewed: PreparedCustomerCheckout,
   started: PreparedCustomerCheckout,
+  apiBase = process.env.REACT_APP_BASE_API_URL || ''
 ): void {
   if (!reviewed.checkout_session_id ||
       reviewed.checkout_session_id !== started.checkout_session_id ||
@@ -22,14 +24,14 @@ export function assertPaymentInitializationMatchesQuote(
   }
   if (started.provider === 'RAZORPAY' &&
       (!started.razorpay?.razorpay_order_id ||
-       !started.razorpay?.key_id?.startsWith('rzp_test_'))) {
-    throw new Error('Razorpay TEST payment was not safely initialized.');
+       !commercePaymentKeyAllowed('RAZORPAY', started.razorpay?.key_id, apiBase))) {
+    throw new Error('Razorpay payment was not safely initialized for the configured environment.');
   }
   if (started.provider === 'STRIPE' &&
       (!started.stripe?.payment_intent_id ||
        !started.stripe?.client_secret ||
-       !started.stripe?.publish_key?.startsWith('pk_test_'))) {
-    throw new Error('Stripe TEST payment was not safely initialized.');
+       !commercePaymentKeyAllowed('STRIPE', started.stripe?.publish_key, apiBase))) {
+    throw new Error('Stripe payment was not safely initialized for the configured environment.');
   }
   // Existing pending recovery must never be replaced with a new provider order.
   if (reviewed.razorpay?.razorpay_order_id &&

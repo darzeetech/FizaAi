@@ -1,3 +1,4 @@
+import { commerceEnvironment } from '../api/commerceEnvironment';
 import { getValueFromLocalStorage } from '../../../utils/common';
 import type { FizaCartDraft } from '../cart/types';
 
@@ -89,13 +90,8 @@ export async function customerCheckoutRequest<T>(
     throw new Error('Sign in to Fiza and verify your phone before checkout.');
   }
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(base)) {
-    throw new Error('Customer commerce API is not configured.');
-  }
-  // Isolated checkout experiment: only the explicitly approved stage backend.
-  // Production customer writes stay disabled until launch review.
-  if (new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('This checkout experiment is restricted to Darzee staging.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Customer commerce API is not configured for an approved Darzee environment.');
   }
   if (!path.startsWith('/checkout/') && path !== '/checkout/capabilities' &&
       path !== '/addresses' && path !== '/account/ensure' && path !== '/account') {
@@ -119,7 +115,7 @@ export async function customerCheckoutRequest<T>(
   try { json = raw ? JSON.parse(raw) : {}; } catch { json = {}; }
   if (!response.ok) {
     if (response.status === 404) {
-      throw new Error('Secure checkout for this business is still being connected on staging. Your items are saved and no payment has been taken.');
+      throw new Error('Secure checkout for this business is not available yet. Your items are saved and no payment has been taken.');
     }
     throw new Error(json?.message || json?.detail ||
       `Customer checkout request failed (HTTP ${response.status})`);

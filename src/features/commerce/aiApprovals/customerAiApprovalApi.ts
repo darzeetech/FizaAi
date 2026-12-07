@@ -1,3 +1,4 @@
+import { commerceEnvironment } from '../api/commerceEnvironment';
 import { readFizaCustomerToken } from '../checkout/customerCheckoutApi';
 import { readFizaCheckoutOwner } from '../checkout/checkoutOwner';
 
@@ -418,7 +419,7 @@ async function approvalRequest<T>(
     body?: unknown;
   } = {}
 ): Promise<T> {
-  if (!FIZA_AI_APPROVAL_ENABLED) throw new Error('AI approval pilot is not enabled.');
+  if (!FIZA_AI_APPROVAL_ENABLED) throw new Error('AI design approvals are not enabled.');
   const owner = readFizaCheckoutOwner();
   const token = readFizaCustomerToken();
   if (!owner || !token) throw new Error('Sign in to Fiza and verify your phone to review designs.');
@@ -431,8 +432,8 @@ async function approvalRequest<T>(
     throw new Error('Unexpected approval endpoint.');
   }
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('AI approval writes are restricted to Darzee staging.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('AI approval API is not configured for an approved Darzee environment.');
   }
   const response = await fetch(
     base + '/customer/commerce/' + encodeURIComponent(username) + route,

@@ -1,3 +1,4 @@
+import { commercePaymentKeyAllowed } from '../api/commerceEnvironment';
 import type { PreparedCustomerCheckout } from './customerCheckoutApi';
 
 type CustomerForPayment = { name: string; email?: string };
@@ -33,9 +34,9 @@ export async function payMerchantCheckout(
     const order = prepared.razorpay?.razorpay_order_id;
     const key = prepared.razorpay?.key_id;
     if (!order || !key) throw new Error('Razorpay checkout is not configured for this business.');
-    // Never accidentally charge live merchant accounts in local staging work.
-    if (!key.startsWith('rzp_test_')) {
-      throw new Error('Staging checkout requires a Razorpay test-mode key.');
+    // Use the server-provided merchant key in the configured API environment.
+    if (!commercePaymentKeyAllowed('RAZORPAY', key)) {
+      throw new Error('Razorpay key does not match the configured payment environment.');
     }
     await loadScript('https://checkout.razorpay.com/v1/checkout.js', () =>
       Boolean((window as any).Razorpay)
@@ -82,8 +83,8 @@ export async function payMerchantCheckout(
   if (!data?.publish_key || !data?.stripe_account_id || !data?.client_secret) {
     throw new Error('Stripe checkout is not configured for this business.');
   }
-  if (!data.publish_key.startsWith('pk_test_')) {
-    throw new Error('Staging checkout requires a Stripe test-mode key.');
+  if (!commercePaymentKeyAllowed('STRIPE', data.publish_key)) {
+    throw new Error('Stripe key does not match the configured payment environment.');
   }
   await loadScript('https://js.stripe.com/v3/', () => Boolean((window as any).Stripe));
   const stripe = (window as any).Stripe(data.publish_key, {

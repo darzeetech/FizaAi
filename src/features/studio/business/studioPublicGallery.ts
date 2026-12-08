@@ -14,7 +14,8 @@ export async function saveStudioPublicGallery(
     throw new Error('Save the main design before publishing its views.');
   }
 
-  const validIds = selectedIds.filter(id => Number.isSafeInteger(id) && id > 0);
+  const validIds = selectedIds.filter((id) => Number.isSafeInteger(id) && id > 0);
+
   if (validIds.length !== selectedIds.length || validIds.length > 24) {
     throw new Error('The finalized gallery selection is invalid.');
   }

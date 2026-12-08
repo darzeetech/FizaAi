@@ -6,9 +6,11 @@ export async function loadConsumerOrders(
   size = 50,
   filters?: { search?: string; business?: string; status?: string; due_only?: boolean }
 ): Promise<ConsumerOrdersResponse> {
-  const data = await consumerHistoryGet<Partial<ConsumerOrdersResponse>>(
-    '/consumer/orders', { page, size, ...filters }
-  );
+  const data = await consumerHistoryGet<Partial<ConsumerOrdersResponse>>('/consumer/orders', {
+    page,
+    size,
+    ...filters,
+  });
 
   return {
     orders: Array.isArray(data?.orders) ? data.orders : [],

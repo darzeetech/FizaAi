@@ -39,8 +39,11 @@ export default function VerifiedReviewEngagementActions({
   // docs/fiza-collective-engagement-batch-qa-v1.md: shared page-level status reads.
   const updateFromServer = useCallback(
     async (force = false) => {
-      if (review.demo) return;
+      if (review.demo) {
+        return;
+      }
       const payload = await readReviewEngagement(id, force);
+
       if (payload) {
         setStatus(payload);
         window.dispatchEvent(
@@ -58,7 +61,10 @@ export default function VerifiedReviewEngagementActions({
     void updateFromServer();
     const sync = (event: Event) => {
       const detail = (event as CustomEvent<{ id: number; status: Status }>).detail;
-      if (detail?.id === id && sameStatus(detail.status)) setStatus(detail.status);
+
+      if (detail?.id === id && sameStatus(detail.status)) {
+        setStatus(detail.status);
+      }
     };
     const authChanged = () => {
       setStatus(null);
@@ -66,6 +72,7 @@ export default function VerifiedReviewEngagementActions({
     };
     window.addEventListener('fiza:review-engagement', sync);
     window.addEventListener('fiza:auth-changed', authChanged);
+
     return () => {
       window.removeEventListener('fiza:review-engagement', sync);
       window.removeEventListener('fiza:auth-changed', authChanged);
@@ -73,15 +80,21 @@ export default function VerifiedReviewEngagementActions({
   }, [id, updateFromServer]);
 
   const toggle = async (kind: 'likes' | 'favorites') => {
-    if (review.demo || busy) return;
+    if (review.demo || busy) {
+      return;
+    }
     const token = userToken();
+
     if (!token) {
       // docs/fiza-public-share-navigation-qa-20261118.md: return to this review after WhatsApp login.
       window.location.assign(publicShareSignupHref());
+
       return;
     }
+
     if (!status) {
       setMessage('Review engagement is unavailable.');
+
       return;
     }
     const selected = kind === 'likes' ? current.liked : current.favorited;
@@ -92,13 +105,16 @@ export default function VerifiedReviewEngagementActions({
         method: selected ? 'DELETE' : 'PUT',
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!response.ok)
+
+      if (!response.ok) {
         throw new Error(
           response.status === 401 || response.status === 403
             ? 'Sign in to continue.'
             : 'Could not update this review.'
         );
+      }
       const value = await response.json();
+
       if (sameStatus(value)) {
         rememberReviewEngagement(id, value);
         setStatus(value);
@@ -115,7 +131,9 @@ export default function VerifiedReviewEngagementActions({
     }
   };
   const openComments = () => {
-    if (review.demo) return;
+    if (review.demo) {
+      return;
+    }
     setCommentsOpen(true);
     onCommentsOpen?.(true);
   };
@@ -125,7 +143,9 @@ export default function VerifiedReviewEngagementActions({
     void updateFromServer(true);
   };
   const share = async () => {
-    if (review.demo) return;
+    if (review.demo) {
+      return;
+    }
     const link = reviewPublicLink(id);
     setMessage('');
     try {
@@ -136,7 +156,9 @@ export default function VerifiedReviewEngagementActions({
         setMessage('Review link copied.');
       }
     } catch (cause: any) {
-      if (cause?.name !== 'AbortError') setMessage('Unable to share review link.');
+      if (cause?.name !== 'AbortError') {
+        setMessage('Unable to share review link.');
+      }
     }
   };
   const current = status || empty;
@@ -200,6 +222,7 @@ export default function VerifiedReviewEngagementActions({
         </button>
       </div>
     );
+
   return (
     <>
       {socialRow}

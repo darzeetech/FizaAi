@@ -49,10 +49,15 @@ export default function StudioItemPicker({
   const normalizedQuery = normalize(query);
 
   const backendMatches = useMemo(() => {
-    if (category !== 'all' && category !== 'fashion') return [];
+    if (category !== 'all' && category !== 'fashion') {
+      return [];
+    }
 
     return backendItems.filter((item) => {
-      if (!normalizedQuery) return true;
+      if (!normalizedQuery) {
+        return true;
+      }
+
       return [item.outfit_name, item.outfit_details_title]
         .filter(Boolean)
         .some((value) => normalize(value).includes(normalizedQuery));
@@ -61,21 +66,27 @@ export default function StudioItemPicker({
 
   const genericMatches = useMemo(() => {
     return GENERIC_STUDIO_ITEMS.filter((item) => {
-      if (category !== 'all' && category !== item.category) return false;
-      if (!normalizedQuery) return category === 'all' ? item.featured : true;
+      if (category !== 'all' && category !== item.category) {
+        return false;
+      }
 
-      return [item.label, ...item.aliases]
-        .some((value) => normalize(value).includes(normalizedQuery));
+      if (!normalizedQuery) {
+        return category === 'all' ? item.featured : true;
+      }
+
+      return [item.label, ...item.aliases].some((value) =>
+        normalize(value).includes(normalizedQuery)
+      );
     });
   }, [category, normalizedQuery]);
 
-  const exactMatch = [...backendMatches.map((item) => item.outfit_details_title), ...genericMatches.map((item) => item.label)]
-    .some((value) => normalize(value || '') === normalizedQuery);
+  const exactMatch = [
+    ...backendMatches.map((item) => item.outfit_details_title),
+    ...genericMatches.map((item) => item.label),
+  ].some((value) => normalize(value || '') === normalizedQuery);
 
   const showCustomSearch =
-    normalizedQuery.length >= 2 &&
-    !exactMatch &&
-    (category === 'all' || category === 'custom');
+    normalizedQuery.length >= 2 && !exactMatch && (category === 'all' || category === 'custom');
 
   return (
     <>
@@ -116,7 +127,8 @@ export default function StudioItemPicker({
         <div className="mb-4 rounded-[18px] border border-[#E7E1EA] bg-[#FBF8FC] px-4 py-3">
           <div className="text-[12px] font-extrabold text-[#4D3E4B]">Create anything</div>
           <p className="mt-1 text-[11px] leading-4 text-[#7A707D]">
-            Type the item you want in search — for example bicycle basket, wooden toy or custom display stand.
+            Type the item you want in search — for example bicycle basket, wooden toy or custom
+            display stand.
           </p>
         </div>
       )}
@@ -176,11 +188,7 @@ export default function StudioItemPicker({
                   }`}
                 >
                   <div className="relative mx-auto mb-3 h-16 w-16">
-                    <img
-                      src={item.outfit_link}
-                      alt=""
-                      className="h-full w-full object-contain"
-                    />
+                    <img src={item.outfit_link} alt="" className="h-full w-full object-contain" />
                     {selected && (
                       <span className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-[#5F3055] text-white shadow-md">
                         <FaCheckCircle size={15} />
@@ -234,11 +242,14 @@ export default function StudioItemPicker({
             })}
           </div>
 
-          {!loading && !showCustomSearch && backendMatches.length === 0 && genericMatches.length === 0 && (
-            <div className="py-8 text-center text-sm text-[#7A707D]">
-              No matching items yet. Try another search or choose Custom.
-            </div>
-          )}
+          {!loading &&
+            !showCustomSearch &&
+            backendMatches.length === 0 &&
+            genericMatches.length === 0 && (
+              <div className="py-8 text-center text-sm text-[#7A707D]">
+                No matching items yet. Try another search or choose Custom.
+              </div>
+            )}
         </>
       )}
     </>

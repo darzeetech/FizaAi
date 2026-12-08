@@ -21,8 +21,11 @@ describe('Collective shared review engagement batch', () => {
   });
 
   afterAll(() => {
-    if (previousBase === undefined) delete process.env.REACT_APP_BASE_API_URL;
-    else process.env.REACT_APP_BASE_API_URL = previousBase;
+    if (previousBase === undefined) {
+      delete process.env.REACT_APP_BASE_API_URL;
+    } else {
+      process.env.REACT_APP_BASE_API_URL = previousBase;
+    }
   });
 
   it('coalesces 8 mounted review cards into one grouped public request', async () => {

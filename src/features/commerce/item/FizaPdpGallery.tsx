@@ -20,16 +20,20 @@ export default function FizaPdpGallery({ item, itemName, compact = false }: Prop
   const showImage = active && !failed[active.url];
 
   const navigate = (step: number) => {
-    if (images.length < 2) return;
+    if (images.length < 2) {
+      return;
+    }
     setIndex((current) => (current + step + images.length) % images.length);
   };
 
   return (
     <section aria-label="Item photo gallery" className="bg-[#F7F6FA]">
       <div
-        className={`relative flex w-full items-center justify-center overflow-hidden bg-[#F7F6FA] ${compact
-          ? 'h-[160px] md:h-[220px]'
-          : 'aspect-square max-h-[46dvh] min-h-[230px] md:aspect-auto md:h-[320px] md:max-h-[340px]'}`}
+        className={`relative flex w-full items-center justify-center overflow-hidden bg-[#F7F6FA] ${
+          compact
+            ? 'h-[160px] md:h-[220px]'
+            : 'aspect-square max-h-[46dvh] min-h-[230px] md:aspect-auto md:h-[320px] md:max-h-[340px]'
+        }`}
         onTouchStart={(event) => {
           const point = event.touches[0];
           start.current = point ? { x: point.clientX, y: point.clientY } : null;
@@ -38,14 +42,20 @@ export default function FizaPdpGallery({ item, itemName, compact = false }: Prop
           const initial = start.current;
           start.current = null;
           const point = event.changedTouches[0];
-          if (!initial || !point) return;
+
+          if (!initial || !point) {
+            return;
+          }
           const dx = point.clientX - initial.x;
           const dy = point.clientY - initial.y;
+
           if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.25) {
             navigate(dx < 0 ? 1 : -1);
           }
         }}
-        onTouchCancel={() => { start.current = null; }}
+        onTouchCancel={() => {
+          start.current = null;
+        }}
       >
         {showImage ? (
           <img
@@ -59,7 +69,9 @@ export default function FizaPdpGallery({ item, itemName, compact = false }: Prop
           />
         ) : (
           <div className="flex flex-col items-center gap-2 px-6 text-center text-[#968D9A]">
-            <span aria-hidden="true" className="text-3xl">◇</span>
+            <span aria-hidden="true" className="text-3xl">
+              ◇
+            </span>
             <p className="text-xs font-medium">
               {active ? 'Photo unavailable' : 'No photos uploaded'}
             </p>
@@ -73,13 +85,17 @@ export default function FizaPdpGallery({ item, itemName, compact = false }: Prop
               aria-label="Previous photo"
               onClick={() => navigate(-1)}
               className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-xl shadow-sm md:grid"
-            >‹</button>
+            >
+              ‹
+            </button>
             <button
               type="button"
               aria-label="Next photo"
               onClick={() => navigate(1)}
               className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-xl shadow-sm md:grid"
-            >›</button>
+            >
+              ›
+            </button>
             <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#514853]">
               {activeIndex + 1} / {images.length}
             </span>
@@ -112,7 +128,9 @@ export default function FizaPdpGallery({ item, itemName, compact = false }: Prop
                   onError={() => setFailed((current) => ({ ...current, [image.url]: true }))}
                   className="h-full w-full object-contain"
                 />
-              ) : <span className="text-[10px] text-[#968D9A]">No photo</span>}
+              ) : (
+                <span className="text-[10px] text-[#968D9A]">No photo</span>
+              )}
             </button>
           ))}
         </div>

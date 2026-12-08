@@ -1,7 +1,10 @@
 import {
-  collectiveSortParams, collectiveContentScope, mergeCollectivePage,
+  collectiveSortParams,
+  collectiveContentScope,
+  mergeCollectivePage,
   shouldShowCollectiveDesignSkeleton,
-  collectiveSearchText, matchLoadedCollective,
+  collectiveSearchText,
+  matchLoadedCollective,
 } from './collectiveFeedUtils';
 
 describe('Collective feed controls', () => {
@@ -25,14 +28,18 @@ describe('Collective feed controls', () => {
     expect(shouldShowCollectiveDesignSkeleton('Brought to Life', true, 1)).toBe(false);
   });
   it('deduplicates overlapping pages while preserving server order', () => {
-    expect(mergeCollectivePage([{id: 5},{id: 4}], [{id: 4},{id: 3}]))
-      .toEqual([{id: 5},{id: 4},{id: 3}]);
+    expect(mergeCollectivePage([{ id: 5 }, { id: 4 }], [{ id: 4 }, { id: 3 }])).toEqual([
+      { id: 5 },
+      { id: 4 },
+      { id: 3 },
+    ]);
   });
   it('searches loaded public design metadata, not private prompts', () => {
     const post = {
-      id: 1, catalogName: '3 Piece Mens Suit',
+      id: 1,
+      catalogName: '3 Piece Mens Suit',
       data: JSON.stringify({
-        businessStudio: {serviceName: '3 Piece Mens Suit', username: 'backend12345'},
+        businessStudio: { serviceName: '3 Piece Mens Suit', username: 'backend12345' },
         specialInstructions: 'private customer data',
       }),
     };

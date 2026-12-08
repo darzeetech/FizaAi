@@ -9,6 +9,7 @@ import { getValueFromLocalStorage } from '../../utils/common';
 export function getVerifiedFizaPhone(): string {
   try {
     const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
+
     if (typeof token !== 'string' || token.split('.').length !== 3) {
       return '';
     }

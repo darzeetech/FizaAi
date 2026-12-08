@@ -151,12 +151,16 @@ const number = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : NaN;
 const id = (value: unknown): number => {
   const x = Number(value);
+
   return Number.isSafeInteger(x) && x > 0 ? x : 0;
 };
 const safeJson = (source: unknown): Record<string, any> | null => {
-  if (typeof source !== 'string') return null;
+  if (typeof source !== 'string') {
+    return null;
+  }
   try {
     const value = JSON.parse(source);
+
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch {
     return null;
@@ -164,9 +168,12 @@ const safeJson = (source: unknown): Record<string, any> | null => {
 };
 
 export const previewImage = (url: unknown): string | null => {
-  if (typeof url !== 'string') return null;
+  if (typeof url !== 'string') {
+    return null;
+  }
   try {
     const parsed = new URL(url);
+
     return parsed.protocol === 'https:' ? parsed.href : null;
   } catch {
     return null;
@@ -186,12 +193,16 @@ export function matchingStudioApproval(
   rootImageVersionId: number,
   serviceId: number
 ): CustomerAiApproval | null {
-  if (!id(rootImageVersionId) || !id(serviceId)) return null;
+  if (!id(rootImageVersionId) || !id(serviceId)) {
+    return null;
+  }
 
   return (
     approvals
       .filter((approval) => {
-        if (approval.serviceId !== serviceId) return false;
+        if (approval.serviceId !== serviceId) {
+          return false;
+        }
         const source = originalApprovalDesign(approval);
 
         return id(source?.rootImageVersionId) === rootImageVersionId;
@@ -218,6 +229,7 @@ export function submittedCustomerQuote(
 ): CustomerSubmittedQuote | null {
   const source = originalApprovalDesign(approval);
   const quote = source?.submittedQuote;
+
   if (
     !quote ||
     typeof quote.ready !== 'boolean' ||
@@ -225,8 +237,10 @@ export function submittedCustomerQuote(
     (quote.total != null && (!Number.isFinite(quote.total) || quote.total < 0)) ||
     (quote.currency != null && !/^[A-Z]{3}$/.test(quote.currency)) ||
     quote.fulfillmentAssumption !== 'PICKUP_ONLY'
-  )
+  ) {
     return null;
+  }
+
   return quote as CustomerSubmittedQuote;
 }
 
@@ -236,9 +250,11 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
     !Number.isSafeInteger(approval.proposalRevision) ||
     approval.proposalRevision < 1 ||
     !/^[0-9a-f]{64}$/.test(approval.approvedProposalSha256 || '')
-  )
+  ) {
     return null;
+  }
   const q = safeJson(approval.approvedProposalJson);
+
   if (
     !q ||
     id(q.sourceServiceId) !== approval.serviceId ||
@@ -255,8 +271,10 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
     Math.abs(q.subtotal + q.tax + q.delivery - q.discount - q.total) > 0.001 ||
     q.requiredAdvance > q.total ||
     !/^[A-Z]{3}$/.test(q.currency)
-  )
+  ) {
     return null;
+  }
+
   if (q.materialsSubtotal != null || q.serviceSubtotal != null) {
     if (
       typeof q.materialsSubtotal !== 'number' ||
@@ -266,8 +284,9 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
       !Number.isFinite(q.serviceSubtotal) ||
       q.serviceSubtotal < 0 ||
       Math.abs(q.materialsSubtotal + q.serviceSubtotal - q.subtotal) > 0.001
-    )
+    ) {
       return null;
+    }
     const purchases = Array.isArray(q.materials)
       ? q.materials.filter((m: any) => m.mode === 'PURCHASE')
       : [];
@@ -277,13 +296,18 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
         m.unitPrice <= 0 ||
         !Number.isSafeInteger(m.quantity) ||
         m.quantity <= 0
-      )
+      ) {
         return NaN;
+      }
+
       return sum + m.unitPrice * m.quantity;
     }, 0);
-    if (!Number.isFinite(purchaseTotal) || Math.abs(purchaseTotal - q.materialsSubtotal) > 0.001)
+
+    if (!Number.isFinite(purchaseTotal) || Math.abs(purchaseTotal - q.materialsSubtotal) > 0.001) {
       return null;
+    }
   }
+
   // docs/fiza-ai-approval-purchased-material-lines-v1.md:
   // A signed pickup quote cannot secretly turn into a delivery charge.
   if (q.fulfillmentType === 'PICKUP') {
@@ -292,8 +316,9 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
       q.deliveryAddressId != null ||
       q.courierRate != null ||
       q.deliveryPayer != null
-    )
+    ) {
       return null;
+    }
   } else if (q.fulfillmentType != null) {
     if (
       q.fulfillmentType !== 'DELIVERY' ||
@@ -313,11 +338,13 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
       return null;
     }
   }
+
   return q as MerchantApprovedQuote;
 }
 
 export function approvalSubmission(draft: StudioApprovalDraft) {
   const selected = draft.selectedImageVersionIds;
+
   if (
     !id(draft.serviceId) ||
     !id(draft.imageVersionId) ||
@@ -331,6 +358,7 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
       'Select one saved Fiza main image and up to four different saved view versions.'
     );
   }
+
   if (
     draft.materials.length > 30 ||
     draft.instructions.length > 3000 ||
@@ -351,23 +379,29 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
       throw new Error('Review your merchant materials and variants before requesting approval.');
     }
   }
+
   if (
     draft.fulfillmentPreference != null &&
     !['PICKUP', 'DELIVERY'].includes(draft.fulfillmentPreference)
   ) {
     throw new Error('Choose Pickup or Delivery before sending.');
   }
+
   if (
     draft.fulfillmentPreference === 'DELIVERY' &&
     (!id(draft.preferredDeliveryAddressId) || draft.preferredDeliveryAddressId == null)
   ) {
     throw new Error('Choose a saved delivery address before requesting delivery.');
   }
+
   if (draft.fulfillmentPreference !== 'DELIVERY' && draft.preferredDeliveryAddressId != null) {
     throw new Error('A pickup request cannot include a delivery address.');
   }
   const hints = draft.optionHints || [];
-  if (hints.length > 40) throw new Error('Too many selected merchant Option identities.');
+
+  if (hints.length > 40) {
+    throw new Error('Too many selected merchant Option identities.');
+  }
   const seenHintKeys = new Set<string>();
   for (const hint of hints) {
     if (
@@ -390,6 +424,7 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
       throw new Error('One selected Option cannot be submitted. Review the service Options.');
     }
   }
+
   return {
     serviceId: draft.serviceId,
     imageVersionId: draft.imageVersionId,
@@ -419,11 +454,20 @@ async function approvalRequest<T>(
     body?: unknown;
   } = {}
 ): Promise<T> {
-  if (!FIZA_AI_APPROVAL_ENABLED) throw new Error('AI design approvals are not enabled.');
+  if (!FIZA_AI_APPROVAL_ENABLED) {
+    throw new Error('AI design approvals are not enabled.');
+  }
   const owner = readFizaCheckoutOwner();
   const token = readFizaCustomerToken();
-  if (!owner || !token) throw new Error('Sign in to Fiza and verify your phone to review designs.');
-  if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) throw new Error('Invalid merchant handle.');
+
+  if (!owner || !token) {
+    throw new Error('Sign in to Fiza and verify your phone to review designs.');
+  }
+
+  if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) {
+    throw new Error('Invalid merchant handle.');
+  }
+
   if (
     !/^\/design-approvals(?:\/mine|\/[0-9]+(?:\/(?:accept|place-zero-advance-order|prepare-advance|checkout-session|request-again))?)?(?:\?page=[0-9]+&size=[0-9]+)?$/.test(
       route
@@ -432,6 +476,7 @@ async function approvalRequest<T>(
     throw new Error('Unexpected approval endpoint.');
   }
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
+
   if (!commerceEnvironment(base)) {
     throw new Error('AI approval API is not configured for an approved Darzee environment.');
   }
@@ -456,9 +501,11 @@ async function approvalRequest<T>(
   } catch {
     /* render status only */
   }
+
   if (readFizaCheckoutOwner() !== owner) {
     throw new Error('Fiza account changed. Reopen this approval for the signed-in customer.');
   }
+
   if (!response.ok) {
     throw new Error(
       json?.message ||
@@ -466,6 +513,7 @@ async function approvalRequest<T>(
         'AI design approval request failed (HTTP ' + response.status + ')'
     );
   }
+
   return json as T;
 }
 
@@ -573,7 +621,10 @@ export async function findExistingStudioApprovalAcrossPages(
  * The original checkout/quote cannot be reopened through this endpoint.
  */
 export function requestAgainCancelledAiApproval(username: string, originalApprovalId: number) {
-  if (!id(originalApprovalId)) throw new Error('Invalid cancelled approval request.');
+  if (!id(originalApprovalId)) {
+    throw new Error('Invalid cancelled approval request.');
+  }
+
   return approvalRequest<CustomerAiApproval>(
     username,
     '/design-approvals/' + originalApprovalId + '/request-again',
@@ -588,12 +639,17 @@ export function listAiApprovals(username: string, page = 0) {
   );
 }
 export function loadAiApproval(username: string, approvalId: number) {
-  if (!id(approvalId)) throw new Error('Invalid approval request.');
+  if (!id(approvalId)) {
+    throw new Error('Invalid approval request.');
+  }
+
   return approvalRequest<CustomerAiApproval>(username, '/design-approvals/' + approvalId);
 }
 export function acceptAiApproval(username: string, approval: CustomerAiApproval) {
-  if (!reviewedMerchantQuote(approval))
+  if (!reviewedMerchantQuote(approval)) {
     throw new Error('Reload the approved proposal before accepting.');
+  }
+
   return approvalRequest<CustomerAiApproval>(
     username,
     '/design-approvals/' + approval.id + '/accept',
@@ -622,7 +678,10 @@ export function placeZeroAdvance(
  * Read-only discovery. Never prepare a new payment on refresh.
  */
 export function existingAiApprovalCheckout(username: string, approvalId: number) {
-  if (!id(approvalId)) throw new Error('Invalid approval request.');
+  if (!id(approvalId)) {
+    throw new Error('Invalid approval request.');
+  }
+
   return approvalRequest<{ checkoutSessionId: string | null; status: string }>(
     username,
     '/design-approvals/' + approvalId + '/checkout-session'
@@ -646,6 +705,7 @@ export function prepareAiAdvance(
 export const previousProposalTotal = (quote: MerchantApprovedQuote | null): number | null => {
   const history = quote?.revisionHistory;
   const previous = history?.length ? history[history.length - 1].quote : null;
+
   return typeof previous?.total === 'number' && Number.isFinite(previous.total)
     ? previous.total
     : null;

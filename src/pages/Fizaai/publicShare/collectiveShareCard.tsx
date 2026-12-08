@@ -139,8 +139,10 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange 
 
   const handleFavoriteToggle = async () => {
     const currentToken = localStorage.getItem('userToken') || localStorage.getItem('token');
+
     if (!currentToken) {
       navigate(publicShareSignupHref());
+
       return;
     }
     try {
@@ -168,8 +170,10 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange 
 
   const handleLikeToggle = async () => {
     const currentToken = localStorage.getItem('userToken') || localStorage.getItem('token');
+
     if (!currentToken) {
       navigate(publicShareSignupHref());
+
       return;
     }
     try {

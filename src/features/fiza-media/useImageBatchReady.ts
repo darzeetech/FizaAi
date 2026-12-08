@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  areImagesReady,
-  waitForImageBatch,
-} from '../fiza-data/imagePreload';
+import { areImagesReady, waitForImageBatch } from '../fiza-data/imagePreload';
 
 type ImageBatchOptions = {
   concurrency?: number;
@@ -14,11 +11,7 @@ export function useImageBatchReady(
   urls: Array<string | null | undefined>,
   options: ImageBatchOptions = {}
 ) {
-  const sourceKey = JSON.stringify(
-    urls
-      .map((url) => String(url || '').trim())
-      .filter(Boolean)
-  );
+  const sourceKey = JSON.stringify(urls.map((url) => String(url || '').trim()).filter(Boolean));
 
   const normalized = useMemo(
     () => Array.from(new Set(JSON.parse(sourceKey) as string[])),
@@ -30,6 +23,7 @@ export function useImageBatchReady(
   useEffect(() => {
     if (areImagesReady(normalized)) {
       setReady(true);
+
       return;
     }
 
@@ -45,12 +39,7 @@ export function useImageBatchReady(
     return () => {
       cancelled = true;
     };
-  }, [
-    normalized,
-    options.concurrency,
-    options.minimumMs,
-    options.timeoutMs,
-  ]);
+  }, [normalized, options.concurrency, options.minimumMs, options.timeoutMs]);
 
   return ready;
 }

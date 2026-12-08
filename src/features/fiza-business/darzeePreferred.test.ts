@@ -10,9 +10,7 @@ describe('Darzee Preferred public display rule', () => {
   });
 
   it('never infers Preferred from subscription or visibility', () => {
-    expect(isDarzeePreferred({ activeSuscription: true, commerce: { enabled: true } })).toBe(
-      false
-    );
+    expect(isDarzeePreferred({ activeSuscription: true, commerce: { enabled: true } })).toBe(false);
     expect(isDarzeePreferred(null, { darzeePreferred: true })).toBe(true);
     expect(isDarzeePreferred(undefined, {})).toBe(false);
   });

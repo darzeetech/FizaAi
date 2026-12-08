@@ -78,10 +78,7 @@ export async function validateCurrentProductPrices(
       );
     }
 
-    if (
-      Number(line.display?.unitPrice) !== price ||
-      Number(line.display?.basePrice) !== price
-    ) {
+    if (Number(line.display?.unitPrice) !== price || Number(line.display?.basePrice) !== price) {
       // eslint-disable-next-line no-console
       console.warn('FIZA_VARIANT_PRICE_CHANGED', { productId, variantId });
       throw new Error(

@@ -23,19 +23,25 @@ export async function loadStudioChildHistory<T extends { parentId: number | null
     ).values()
   );
   const batches: StudioHistoryParent[][] = [];
-  for (let i = 0; i < unique.length; i += 25) batches.push(unique.slice(i, i + 25));
+  for (let i = 0; i < unique.length; i += 25) {
+    batches.push(unique.slice(i, i + 25));
+  }
 
   const results = await Promise.all(
     batches.map(async (batch) => {
       try {
         const received = await readBatch(batch.map((parent) => parent.id));
+
         if (!received || typeof received !== 'object' || Array.isArray(received)) {
           throw new Error('Invalid child-version batch');
         }
         const children: T[] = [];
         for (const parent of batch) {
           const versions = received[String(parent.id)];
-          if (!Array.isArray(versions)) throw new Error('Missing owner-scoped parent');
+
+          if (!Array.isArray(versions)) {
+            throw new Error('Missing owner-scoped parent');
+          }
           children.push(
             ...versions.filter(
               (version) =>
@@ -43,12 +49,14 @@ export async function loadStudioChildHistory<T extends { parentId: number | null
             )
           );
         }
+
         return children;
       } catch {
         // Existing authenticated per-parent endpoint is a compatibility fallback.
         const fallback = await Promise.all(
           batch.map((parent) => readOne(parent).catch(() => [] as T[]))
         );
+
         return fallback
           .flat()
           .filter((version) =>
@@ -60,5 +68,6 @@ export async function loadStudioChildHistory<T extends { parentId: number | null
       }
     })
   );
+
   return results.flat();
 }

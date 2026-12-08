@@ -15,10 +15,25 @@ export function advancePaymentAction(status: string): 'START' | 'RECOVER' {
 export function originalCheckoutAction(
   state: string
 ): 'PAY' | 'RESUME' | 'WAIT' | 'CLOSED' | 'COMPLETE' | 'SUPPORT' {
-  if (state === 'NOT_STARTED' || state === 'REVIEW_QUOTE') return 'PAY';
-  if (state === 'RESUME_ORIGINAL') return 'RESUME';
-  if (state === 'COMPLETED') return 'COMPLETE';
-  if (state === 'CANCELLED' || state === 'EXPIRED_VERIFIED_UNPAID') return 'CLOSED';
-  if (state === 'MANUAL_REVIEW' || state === 'CAPTURED_NEEDS_SUPPORT') return 'SUPPORT';
+  if (state === 'NOT_STARTED' || state === 'REVIEW_QUOTE') {
+    return 'PAY';
+  }
+
+  if (state === 'RESUME_ORIGINAL') {
+    return 'RESUME';
+  }
+
+  if (state === 'COMPLETED') {
+    return 'COMPLETE';
+  }
+
+  if (state === 'CANCELLED' || state === 'EXPIRED_VERIFIED_UNPAID') {
+    return 'CLOSED';
+  }
+
+  if (state === 'MANUAL_REVIEW' || state === 'CAPTURED_NEEDS_SUPPORT') {
+    return 'SUPPORT';
+  }
+
   return 'WAIT';
 }

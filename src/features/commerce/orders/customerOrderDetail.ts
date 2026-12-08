@@ -77,20 +77,24 @@ export async function loadCustomerOrderDetail(
   orderId: number,
   orderSource?: 'FIZA_AI' | 'STOREFRONT' | 'DARZEE_POS' | null
 ): Promise<CustomerOrderDetail> {
-  if ((orderSource !== 'FIZA_AI' && !username.trim()) || !Number.isSafeInteger(orderId) || orderId < 1) {
+  if (
+    (orderSource !== 'FIZA_AI' && !username.trim()) ||
+    !Number.isSafeInteger(orderId) ||
+    orderId < 1
+  ) {
     throw new Error('This business order does not have a valid detail link.');
   }
 
-  const stored = getValueFromLocalStorage('userToken') ||
-    getValueFromLocalStorage('token');
+  const stored = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
   const token = typeof stored === 'string' ? stored.trim() : '';
+
   if (!token) {
     throw new Error('Sign in to Fiza with OTP to see your order details.');
   }
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(base) ||
-      new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
+
+  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
     throw new Error('Secure customer order details are restricted to Darzee staging.');
   }
 
@@ -109,24 +113,34 @@ export async function loadCustomerOrderDetail(
   );
 
   const payload = await response.json().catch(() => null);
+
   if (response.status === 401 || response.status === 403) {
     throw new Error('Your customer session expired. Sign in to Fiza again.');
   }
+
   if (response.status === 404) {
     throw new Error('This order is not available for your verified Fiza account.');
   }
+
   if (response.status === 409) {
     throw new Error('This business has conflicting customer records. Please contact the business.');
   }
+
   if (response.status >= 500) {
-    throw new Error('Darzee could not load this order\'s details right now. Please retry shortly.');
+    throw new Error("Darzee could not load this order's details right now. Please retry shortly.");
   }
+
   if (!response.ok) {
-    throw new Error(payload?.message || payload?.detail ||
-      `Could not load order details (HTTP ${response.status}).`);
+    throw new Error(
+      payload?.message ||
+        payload?.detail ||
+        `Could not load order details (HTTP ${response.status}).`
+    );
   }
+
   if (!payload || typeof payload !== 'object') {
     throw new Error('Darzee returned an invalid order detail response.');
   }
+
   return payload as CustomerOrderDetail;
 }

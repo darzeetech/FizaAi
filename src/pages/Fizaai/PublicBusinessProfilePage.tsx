@@ -15,12 +15,15 @@ export default function PublicBusinessProfilePage() {
   const valid = /^[a-zA-Z0-9_-]{1,60}$/.test(username);
 
   const portfolio = useMemo<Portfolio | null>(
-    () => valid ? {
-      id: 0,
-      userName: username,
-      tailorName: username,
-      genders: [],
-    } : null,
+    () =>
+      valid
+        ? {
+            id: 0,
+            userName: username,
+            tailorName: username,
+            genders: [],
+          }
+        : null,
     [username, valid]
   );
 

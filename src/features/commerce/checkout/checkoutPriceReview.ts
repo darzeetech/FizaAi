@@ -2,9 +2,11 @@ import type { PreparedCustomerCheckout } from './customerCheckoutApi';
 
 function exactMoney(value: unknown): number {
   const number = Number(value);
+
   if (!Number.isFinite(number) || number < 0) {
     throw new Error('Darzee returned an invalid checkout price breakdown.');
   }
+
   return number;
 }
 
@@ -14,7 +16,9 @@ function exactMoney(value: unknown): number {
  */
 export function assertCheckoutPriceReview(prepared: PreparedCustomerCheckout, itemCount: number) {
   if (!Array.isArray(prepared.line_items) || prepared.line_items.length !== itemCount) {
-    throw new Error('Darzee checkout tax breakdown is not ready on staging. No payment was requested.');
+    throw new Error(
+      'Darzee checkout tax breakdown is not ready on staging. No payment was requested.'
+    );
   }
   const subtotal = exactMoney(prepared.items_subtotal);
   const tax = exactMoney(prepared.tax_total);
@@ -30,6 +34,7 @@ export function assertCheckoutPriceReview(prepared: PreparedCustomerCheckout, it
     const before = exactMoney(line.amount_before_tax);
     const lineTax = exactMoney(line.tax_amount);
     const lineTotal = exactMoney(line.total);
+
     if (!close(before + lineTax, lineTotal)) {
       throw new Error('Darzee item tax breakdown does not match item total.');
     }
@@ -37,11 +42,16 @@ export function assertCheckoutPriceReview(prepared: PreparedCustomerCheckout, it
     sumTax += lineTax;
     sumTotal += lineTotal;
   }
-  if (!close(sumTax, tax) || !close(sumTotal, itemsTotal) ||
-      !close(sumBeforeTax, subtotal) ||
-      !close(subtotal + tax, itemsTotal) ||
-      !close(itemsTotal + shipping, amount)) {
+
+  if (
+    !close(sumTax, tax) ||
+    !close(sumTotal, itemsTotal) ||
+    !close(sumBeforeTax, subtotal) ||
+    !close(subtotal + tax, itemsTotal) ||
+    !close(itemsTotal + shipping, amount)
+  ) {
     throw new Error('Darzee checkout amounts did not reconcile. No payment was requested.');
   }
+
   return { subtotal, tax, itemsTotal, shipping, amount };
 }

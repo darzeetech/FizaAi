@@ -42,6 +42,7 @@ describe('bounded Fiza Shop public item rating batches', () => {
     const fetcher = jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
       const encoded = String(url).split('?items=')[1];
       const keys = encoded.split(',').map(decodeURIComponent);
+
       return {
         ok: true,
         json: async () => Object.fromEntries(keys.map((key) => [key, { count: 0, average: null }])),

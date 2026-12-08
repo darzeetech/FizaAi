@@ -4,13 +4,17 @@ function imageUrls(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.flatMap(imageUrls);
   }
+
   if (typeof value === 'string' && /^https?:\/\//i.test(value.trim())) {
     return [value.trim()];
   }
+
   if (value && typeof value === 'object') {
     const record = value as Record<string, any>;
+
     return imageUrls(record.imageUrl || record.image_url || record.url || record.src);
   }
+
   return [];
 }
 
@@ -20,7 +24,9 @@ export function galleryImages(item: any): FizaGalleryImage[] {
   const used = new Set<string>();
   const add = (value: unknown, label: string) => {
     imageUrls(value).forEach((url) => {
-      if (used.has(url) || /(?:no[-_]image|image[-_]not[-_]available|placeholder)/i.test(url)) return;
+      if (used.has(url) || /(?:no[-_]image|image[-_]not[-_]available|placeholder)/i.test(url)) {
+        return;
+      }
       used.add(url);
       result.push({ url, label });
     });

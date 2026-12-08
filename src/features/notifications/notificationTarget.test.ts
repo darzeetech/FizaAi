@@ -84,6 +84,7 @@ test('fails closed on wrong boutique and invalid/missing owner', async () => {
 test('does not navigate from a response belonging to the previous signed-in owner', async () => {
   get.mockImplementation(async () => {
     owner.mockReturnValue('verified:owner-2');
+
     return {
       status: true,
       data: {

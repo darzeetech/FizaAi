@@ -26,12 +26,19 @@ const NESTED_IDENTITY_KEYS = [
 ] as const;
 
 function isTruthyBusinessStatus(value: unknown) {
-  if (value === true || value === 1) return true;
+  if (value === true || value === 1) {
+    return true;
+  }
 
-  if (typeof value !== 'string') return false;
+  if (typeof value !== 'string') {
+    return false;
+  }
 
   const normalized = value.trim().toLowerCase();
-  return normalized === 'true' || normalized === 'active' || normalized === 'yes' || normalized === '1';
+
+  return (
+    normalized === 'true' || normalized === 'active' || normalized === 'yes' || normalized === '1'
+  );
 }
 
 /**
@@ -44,17 +51,21 @@ function isTruthyBusinessStatus(value: unknown) {
  * business verification field, only this helper should need to change.
  */
 export function isTrustedBusiness(...sources: unknown[]) {
-  const queue = sources
-    .filter(Boolean)
-    .map((value) => ({ value, depth: 0 }));
+  const queue = sources.filter(Boolean).map((value) => ({ value, depth: 0 }));
   const visited = new Set<unknown>();
 
   while (queue.length > 0) {
     const current = queue.shift();
-    if (!current || current.depth > 3) continue;
+
+    if (!current || current.depth > 3) {
+      continue;
+    }
 
     const value = current.value;
-    if (!value || typeof value !== 'object' || visited.has(value)) continue;
+
+    if (!value || typeof value !== 'object' || visited.has(value)) {
+      continue;
+    }
     visited.add(value);
 
     const record = value as Record<string, unknown>;
@@ -65,6 +76,7 @@ export function isTrustedBusiness(...sources: unknown[]) {
 
     NESTED_IDENTITY_KEYS.forEach((key) => {
       const nested = record[key];
+
       if (nested && typeof nested === 'object') {
         queue.push({ value: nested, depth: current.depth + 1 });
       }

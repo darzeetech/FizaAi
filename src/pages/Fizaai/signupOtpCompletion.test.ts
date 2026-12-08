@@ -17,7 +17,9 @@ describe('Fiza OTP signup completion', () => {
 
   it('closes immediately after OTP success without waiting for profile lookup', async () => {
     let resolveLookup!: (value: any) => void;
-    const lookup = new Promise<any>((resolve) => { resolveLookup = resolve; });
+    const lookup = new Promise<any>((resolve) => {
+      resolveLookup = resolve;
+    });
     const close = jest.fn();
     const onPhone = jest.fn();
     let currentStep = 1;
@@ -42,16 +44,19 @@ describe('Fiza OTP signup completion', () => {
     expect(notified).toHaveBeenCalledTimes(1);
     expect(currentStep).toBe(2);
 
-    resolveLookup({ status: true, data: { user: { phoneNumber: '+12025550123', userPreference: { gender: 'male' } } } });
+    resolveLookup({
+      status: true,
+      data: { user: { phoneNumber: '+12025550123', userPreference: { gender: 'male' } } },
+    });
     await pending;
 
     expect(currentStep).toBe(2);
-    expect(JSON.parse(window.localStorage.getItem('fizaaiuser') || '{}').user.userPreference.gender)
-      .toBe('male');
+    expect(
+      JSON.parse(window.localStorage.getItem('fizaaiuser') || '{}').user.userPreference.gender
+    ).toBe('male');
     expect(close).toHaveBeenCalledTimes(1);
     window.removeEventListener('fiza:auth-changed', notified);
   });
-
 
   it('opens Explore even when no Fiza profile exists yet', async () => {
     let step = 1;
@@ -70,9 +75,12 @@ describe('Fiza OTP signup completion', () => {
     expect(window.localStorage.getItem('fizaaiuser')).toBeNull();
   });
   it('rejects cached profile from a different phone before entering the app', async () => {
-    window.localStorage.setItem('fizaaiuser', JSON.stringify({
-      user: { phoneNumber: '+12025550124', userPreference: { gender: 'female' } },
-    }));
+    window.localStorage.setItem(
+      'fizaaiuser',
+      JSON.stringify({
+        user: { phoneNumber: '+12025550124', userPreference: { gender: 'female' } },
+      })
+    );
     expect(matchingCachedFizaProfile('+12025550123')).toBeNull();
     expect(matchingCachedFizaProfile('+12025550124')).not.toBeNull();
 

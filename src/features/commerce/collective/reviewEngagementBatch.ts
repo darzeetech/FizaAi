@@ -41,12 +41,14 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function currentEpoch(): number {
   const token = collectiveSocialToken();
+
   if (ownerToken !== token) {
     ownerToken = token;
     epoch += 1;
     cache.clear();
     inFlight.clear();
   }
+
   return epoch;
 }
 
@@ -60,8 +62,12 @@ async function readOne(id: number): Promise<ReviewEngagementStatus | null> {
       `${baseUrl()}/public/collective/reviews/${id}/engagement`,
       { cache: 'no-store' }
     );
-    if (!response.ok) return null;
+
+    if (!response.ok) {
+      return null;
+    }
     const payload = await response.json();
+
     return isReviewEngagementStatus(payload) ? payload : null;
   } catch {
     return null;
@@ -81,8 +87,10 @@ async function flush(): Promise<void> {
         `${baseUrl()}/public/collective/reviews/engagement?ids=${ids.join(',')}`,
         { cache: 'no-store' }
       );
+
       if (response.ok) {
         const received = await response.json();
+
         if (received && typeof received === 'object' && !Array.isArray(received)) {
           payload = received;
         }
@@ -94,13 +102,17 @@ async function flush(): Promise<void> {
       chunk.map(async ([id, request]) => {
         const fromBatch = payload[String(id)];
         const status = isReviewEngagementStatus(fromBatch) ? fromBatch : await readOne(id);
+
         if (request.epoch === currentEpoch() && status) {
           cache.set(id, { status, until: Date.now() + TTL_MS });
           request.finish(status);
         } else {
           request.finish(null);
         }
-        if (inFlight.has(id)) inFlight.delete(id);
+
+        if (inFlight.has(id)) {
+          inFlight.delete(id);
+        }
       })
     );
   }
@@ -108,6 +120,7 @@ async function flush(): Promise<void> {
 
 export function rememberReviewEngagement(id: number, status: ReviewEngagementStatus): void {
   currentEpoch();
+
   if (isReviewEngagementStatus(status)) {
     cache.set(id, { status, until: Date.now() + TTL_MS });
   }
@@ -115,8 +128,12 @@ export function rememberReviewEngagement(id: number, status: ReviewEngagementSta
 
 export function invalidateReviewEngagement(id?: number): void {
   currentEpoch();
-  if (id === undefined) cache.clear();
-  else cache.delete(id);
+
+  if (id === undefined) {
+    cache.clear();
+  } else {
+    cache.delete(id);
+  }
 }
 
 export function readReviewEngagement(
@@ -124,17 +141,33 @@ export function readReviewEngagement(
   force = false
 ): Promise<ReviewEngagementStatus | null> {
   const requestEpoch = currentEpoch();
-  if (!Number.isSafeInteger(id) || id < 1) return Promise.resolve(null);
-  if (force) cache.delete(id);
+
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return Promise.resolve(null);
+  }
+
+  if (force) {
+    cache.delete(id);
+  }
   const existing = cache.get(id);
-  if (existing && existing.until > Date.now()) return Promise.resolve(existing.status);
+
+  if (existing && existing.until > Date.now()) {
+    return Promise.resolve(existing.status);
+  }
   const running = inFlight.get(id);
-  if (running) return running;
+
+  if (running) {
+    return running;
+  }
 
   const promise = new Promise<ReviewEngagementStatus | null>((finish) => {
     pending.set(id, { finish, epoch: requestEpoch });
   });
   inFlight.set(id, promise);
-  if (flushTimer === null) flushTimer = setTimeout(() => void flush(), 0);
+
+  if (flushTimer === null) {
+    flushTimer = setTimeout(() => void flush(), 0);
+  }
+
   return promise;
 }

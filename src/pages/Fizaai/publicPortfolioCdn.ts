@@ -28,10 +28,8 @@ export function resolvePublicPortfolioCdnUrl(url: unknown): string {
 
     const prefix = '/darzee.portfolio.stage/';
     const isPathStyle =
-      parsed.hostname === 's3.us-east-1.amazonaws.com' &&
-      parsed.pathname.startsWith(prefix);
-    const isVirtualHost =
-      parsed.hostname === 'darzee.portfolio.stage.s3.us-east-1.amazonaws.com';
+      parsed.hostname === 's3.us-east-1.amazonaws.com' && parsed.pathname.startsWith(prefix);
+    const isVirtualHost = parsed.hostname === 'darzee.portfolio.stage.s3.us-east-1.amazonaws.com';
 
     if (!isPathStyle && !isVirtualHost) {
       return '';
@@ -66,11 +64,7 @@ export function fallbackPublicPortfolioImage(
   element: HTMLImageElement,
   original: string | null | undefined
 ): void {
-  if (
-    original &&
-    resolvePublicPortfolioCdnUrl(original) &&
-    !element.dataset.portfolioCdnFallback
-  ) {
+  if (original && resolvePublicPortfolioCdnUrl(original) && !element.dataset.portfolioCdnFallback) {
     element.dataset.portfolioCdnFallback = '1';
     element.src = original;
     console.warn('[Fiza CDN] public portfolio image unavailable; using original');

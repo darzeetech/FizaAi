@@ -18,9 +18,10 @@ describe('Fiza verified review authentication', () => {
   });
   it('retries public GET anonymously only after rejected saved token', async () => {
     window.localStorage.setItem('userToken', JSON.stringify('expired.jwt'));
-    (global as any).fetch = jest.fn()
-      .mockResolvedValueOnce({ok: false, status: 401})
-      .mockResolvedValueOnce({ok: true, status: 200});
+    (global as any).fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce({ ok: true, status: 200 });
     const result = await fetchPublicCollectiveSocial('/public/collective/reviews/2/comments');
     expect(result.status).toBe(200);
     const calls = (global.fetch as jest.Mock).mock.calls;
@@ -29,7 +30,7 @@ describe('Fiza verified review authentication', () => {
     expect(calls[1][1]?.headers?.Authorization).toBeUndefined();
   });
   it('does not send Bearer auth when browsing anonymously', async () => {
-    (global as any).fetch = jest.fn().mockResolvedValue({ok: true, status: 200});
+    (global as any).fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
     await fetchPublicCollectiveSocial('/public/collective/reviews/2/engagement');
     expect((global.fetch as jest.Mock).mock.calls[0][1].headers.Authorization).toBeUndefined();
   });

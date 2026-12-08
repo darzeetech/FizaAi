@@ -30,6 +30,7 @@ export async function requestWithCache<T>(
 
   // Even a forced refresh should join an identical request already in flight.
   const existingRequest = inFlightRequests.get(key) as Promise<T> | undefined;
+
   if (existingRequest) {
     return existingRequest;
   }
@@ -69,6 +70,7 @@ export async function requestWithCache<T>(
 export function invalidateRequestCache(prefix?: string) {
   if (!prefix) {
     resolvedCache.clear();
+
     return;
   }
 

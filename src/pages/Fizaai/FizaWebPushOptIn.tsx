@@ -218,6 +218,7 @@ export default function FizaWebPushOptIn({
             })
             .then(() => {
               console.info('FIZA_QA_PUSH_FOREGROUND_DISPLAYED');
+
               if (!cancelled) {
                 setMessage(
                   'QA push reached this tab. The browser accepted the native display request; check your notification shade.'
@@ -226,6 +227,7 @@ export default function FizaWebPushOptIn({
             })
             .catch(() => {
               console.warn('FIZA_QA_PUSH_FOREGROUND_DISPLAY_FAILED');
+
               if (!cancelled) {
                 setMessage('QA test reached this tab, but the browser blocked native display.');
                 toast.info('Fiza AI QA test received', { containerId: 'toastContainer' });
@@ -267,6 +269,7 @@ export default function FizaWebPushOptIn({
         setMessage(
           'This browser does not support web push. On iPhone, install Fiza AI to your Home Screen first.'
         );
+
         return;
       }
 
@@ -274,6 +277,7 @@ export default function FizaWebPushOptIn({
 
       if (permission !== 'granted') {
         setMessage('Notifications were not enabled. You can allow them in browser settings.');
+
         return;
       }
 
@@ -285,6 +289,7 @@ export default function FizaWebPushOptIn({
 
       if (!token) {
         setMessage('The browser did not provide a notification subscription.');
+
         return;
       }
 
@@ -296,6 +301,7 @@ export default function FizaWebPushOptIn({
 
       if (!response.status) {
         setMessage('Could not save notification preferences. Please try again.');
+
         return;
       }
 
@@ -327,6 +333,7 @@ export default function FizaWebPushOptIn({
 
       if (!response.status) {
         setMessage('Could not update your notification preferences.');
+
         return;
       }
 

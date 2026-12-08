@@ -26,5 +26,6 @@ export type ConsumerAddress = {
  */
 export async function loadConsumerAddresses(): Promise<ConsumerAddress[]> {
   const data = await consumerHistoryGet<ConsumerAddress[]>('/consumer/addresses');
+
   return Array.isArray(data) ? data : [];
 }

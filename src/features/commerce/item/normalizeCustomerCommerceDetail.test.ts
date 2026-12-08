@@ -4,7 +4,13 @@ import { catalogItemDescription } from '../catalog/itemDescription';
 describe('public item detail normalization', () => {
   it('uses real service outfit pieces and actual pricing', () => {
     const result = normalizeCustomerCommerceDetail(
-      { id: 756, name: '5 Piece Suit', price: 28000, measurement_count: 23, stitch_options_count: 13 },
+      {
+        id: 756,
+        name: '5 Piece Suit',
+        price: 28000,
+        measurement_count: 23,
+        stitch_options_count: 13,
+      },
       {
         id: 756,
         outfit_name: "5 Piece Men's Suit",
@@ -54,8 +60,8 @@ describe('public item detail normalization', () => {
 describe('merchant-public product/service description', () => {
   it('preserves a product description from item details', () => {
     const result = normalizeCustomerCommerceDetail(
-      {id: 10, name: 'Shirt', description: 'Published summary'},
-      {item:{id: 10, description: 'Merchant full description'}},
+      { id: 10, name: 'Shirt', description: 'Published summary' },
+      { item: { id: 10, description: 'Merchant full description' } },
       'product'
     );
     expect(catalogItemDescription(result)).toBe('Merchant full description');
@@ -63,8 +69,8 @@ describe('merchant-public product/service description', () => {
 
   it('falls back to merchant summary when detail returns an empty description', () => {
     const result = normalizeCustomerCommerceDetail(
-      {id: 10, description: 'Cotton fabric, made by hand'},
-      {item:{id: 10, description: ''}},
+      { id: 10, description: 'Cotton fabric, made by hand' },
+      { item: { id: 10, description: '' } },
       'product'
     );
     expect(catalogItemDescription(result)).toBe('Cotton fabric, made by hand');
@@ -72,13 +78,13 @@ describe('merchant-public product/service description', () => {
 
   it('retains the existing public service description without synthesizing copy', () => {
     const result = normalizeCustomerCommerceDetail(
-      {id: 19, name: '3 Piece Suit', description: 'Made to order'},
-      {outfit_name: '3 Piece Suit', outfit_pieces: []},
+      { id: 19, name: '3 Piece Suit', description: 'Made to order' },
+      { outfit_name: '3 Piece Suit', outfit_pieces: [] },
       'service'
     );
     expect(catalogItemDescription(result)).toBe('Made to order');
-    expect(catalogItemDescription(normalizeCustomerCommerceDetail(
-      {id: 1}, {item:{}}, 'product'
-    ))).toBe('');
+    expect(
+      catalogItemDescription(normalizeCustomerCommerceDetail({ id: 1 }, { item: {} }, 'product'))
+    ).toBe('');
   });
 });

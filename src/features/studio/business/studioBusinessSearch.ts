@@ -10,12 +10,16 @@ export async function findPublicStudioBusinesses(
   input: string
 ): Promise<{ businesses: DiscoveryBusiness[]; hasMore: boolean }> {
   const query = input.trim().replace(/^@/, '').replace(/[%_]/g, '').slice(0, 100);
-  if (query.length < 2) return { businesses: [], hasMore: false };
+
+  if (query.length < 2) {
+    return { businesses: [], hasMore: false };
+  }
   const response = await api.getRequest(
     `portfolio/fetch-all?pageNo=0&pageSize=12&query=${encodeURIComponent(query)}`,
     {},
     { silent: true }
   );
+
   if (!response?.status || !Array.isArray(response?.data?.content)) {
     throw new Error('Unable to search public businesses right now.');
   }
@@ -28,6 +32,7 @@ export async function findPublicStudioBusinesses(
     ).values()
   );
   const page = response.data;
+
   return {
     businesses,
     hasMore: Boolean(page.lastPage === false || page.isLastPage === false),
@@ -40,11 +45,21 @@ export function resolveBusinessChoice(
   businesses: DiscoveryBusiness[]
 ): DiscoveryBusiness | null {
   const query = input.trim().replace(/^@/, '').toLowerCase();
-  if (!query) return null;
+
+  if (!query) {
+    return null;
+  }
   const exact = businesses.find((item) => item.userName.toLowerCase() === query);
-  if (exact) return exact;
+
+  if (exact) {
+    return exact;
+  }
   const sameName = businesses.filter((item) => item.tailorName.toLowerCase() === query);
-  if (sameName.length === 1) return sameName[0];
+
+  if (sameName.length === 1) {
+    return sameName[0];
+  }
+
   // Partial suggestions always require an explicit user choice.
   return null;
 }

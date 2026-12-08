@@ -1,7 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react';
 import './sidebar.css';
 import { publicPortfolioImageSrc, fallbackPublicPortfolioImage } from './publicPortfolioCdn';
-import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from './publicBusinessProfileCdn';
+import {
+  publicBusinessProfileSrc,
+  fallbackPublicBusinessProfileImage,
+} from './publicBusinessProfileCdn';
 import location from '../../assets/images/location_on.png';
 import person from '../../assets/images/Vector1.png';
 import qr from '../../assets/images/qr_code_scanner.png';
@@ -30,10 +33,7 @@ import { useSwipeable } from 'react-swipeable';
 import { toast } from 'react-toastify';
 
 import QRCode from 'react-qr-code';
-import {
-  commerceApiPaths,
-  resolveCommerceBusiness,
-} from '../../features/commerce';
+import { commerceApiPaths, resolveCommerceBusiness } from '../../features/commerce';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
 import DarzeePreferredBadge from '../../features/fiza-business/DarzeePreferredBadge';
 import { isDarzeePreferred } from '../../features/fiza-business/darzeePreferred';
@@ -81,6 +81,7 @@ const preloadBusinessImage = (url: string) =>
   new Promise<string | null>((resolve) => {
     if (!url) {
       resolve(null);
+
       return;
     }
 
@@ -167,7 +168,8 @@ export default function Lookbook({
 
   const [businessHeaderCollapsed, setBusinessHeaderCollapsed] = useState(false);
   const [hasSeenBusinessSwipe, setHasSeenBusinessSwipe] = useState(
-    () => typeof window !== 'undefined' && sessionStorage.getItem('fiza_business_swipe_seen') === '1'
+    () =>
+      typeof window !== 'undefined' && sessionStorage.getItem('fiza_business_swipe_seen') === '1'
   );
   const [showqr, setShowqr] = useState(false);
   const [showBusinessMore, setShowBusinessMore] = useState(false);
@@ -196,9 +198,7 @@ export default function Lookbook({
       commerceBusiness.commerceEnabled &&
       commerceBusiness.customerSafe
   );
-  const hasNativeCommerce = Boolean(
-    commercePreviewEnabled || customerSafeCommerceEligible
-  );
+  const hasNativeCommerce = Boolean(commercePreviewEnabled || customerSafeCommerceEligible);
   const socialHandlers =
     detail?.social_media_handlers || detail?.socialMedia || detail?.social_media || {};
   const portfolioWebsite =
@@ -207,10 +207,7 @@ export default function Lookbook({
   const portfolioBaseUrl = process.env.REACT_APP_BASE_AP_URL || '';
 
   const businessAddress = detail?.address_details?.address;
-  const businessLocationLabel = [
-    businessAddress?.city,
-    businessAddress?.state,
-  ]
+  const businessLocationLabel = [businessAddress?.city, businessAddress?.state]
     .filter(Boolean)
     .join(', ');
 
@@ -263,9 +260,7 @@ export default function Lookbook({
   const preferredBusiness = isDarzeePreferred(detail, selected);
 
   const businessProfileOriginalUrl =
-    detail?.base_info?.profile_picture_url ||
-    selected?.profilePictureUrl ||
-    '';
+    detail?.base_info?.profile_picture_url || selected?.profilePictureUrl || '';
   const businessProfilePictureUrl = publicBusinessProfileSrc(
     detail?.base_info?.profile_picture_cdn_url || selected?.profilePictureCdnUrl,
     businessProfileOriginalUrl
@@ -294,6 +289,7 @@ export default function Lookbook({
       window.clearTimeout(businessHeroPauseTimerRef.current);
       businessHeroPauseTimerRef.current = null;
     }
+
     if (businessHeroTransitionTimerRef.current !== null) {
       window.clearTimeout(businessHeroTransitionTimerRef.current);
       businessHeroTransitionTimerRef.current = null;
@@ -308,7 +304,9 @@ export default function Lookbook({
   useEffect(() => {
     const username = selected?.userName || '';
 
-    if (!username) return;
+    if (!username) {
+      return;
+    }
 
     const detailedCover = String(detail?.base_info?.cover_picture_url || '').trim();
     const detailedProfile = String(detail?.base_info?.profile_picture_url || '').trim();
@@ -316,7 +314,9 @@ export default function Lookbook({
       detailedCover && detailedCover !== detailedProfile ? detailedCover : '';
 
     const detailImages = Array.isArray(detail?.images)
-      ? detail.images.filter((url: unknown): url is string => typeof url === 'string' && Boolean(url.trim()))
+      ? detail.images.filter(
+          (url: unknown): url is string => typeof url === 'string' && Boolean(url.trim())
+        )
       : [];
 
     const workImages =
@@ -334,19 +334,24 @@ export default function Lookbook({
       )
     ).slice(0, MAX_BUSINESS_HERO_IMAGES);
 
-    const missing = candidates
-      .filter((url) => !businessHeroImages.includes(url))
-      .slice(0, 3);
+    const missing = candidates.filter((url) => !businessHeroImages.includes(url)).slice(0, 3);
 
-    if (missing.length === 0) return;
+    if (missing.length === 0) {
+      return;
+    }
 
     let cancelled = false;
 
     void Promise.all(missing.map(preloadBusinessImage)).then((loaded) => {
-      if (cancelled || businessHeroUsernameRef.current !== username) return;
+      if (cancelled || businessHeroUsernameRef.current !== username) {
+        return;
+      }
 
       const ready = loaded.filter((url): url is string => Boolean(url));
-      if (ready.length === 0) return;
+
+      if (ready.length === 0) {
+        return;
+      }
 
       setBusinessHeroImages((current) => {
         const next = [...current];
@@ -374,12 +379,15 @@ export default function Lookbook({
   ]);
 
   const showBusinessHeroImage = (nextIndex: number) => {
-    if (businessHeroImages.length < 2) return;
+    if (businessHeroImages.length < 2) {
+      return;
+    }
 
-    const normalized =
-      (nextIndex + businessHeroImages.length) % businessHeroImages.length;
+    const normalized = (nextIndex + businessHeroImages.length) % businessHeroImages.length;
 
-    if (normalized === businessHeroIndex) return;
+    if (normalized === businessHeroIndex) {
+      return;
+    }
 
     if (businessHeroTransitionTimerRef.current !== null) {
       window.clearTimeout(businessHeroTransitionTimerRef.current);
@@ -410,6 +418,7 @@ export default function Lookbook({
   useEffect(() => {
     if (typeof window === 'undefined' || window.innerWidth >= 768) {
       setBusinessHeroVisible(true);
+
       return;
     }
 
@@ -417,6 +426,7 @@ export default function Lookbook({
 
     if (!hero || !('IntersectionObserver' in window)) {
       setBusinessHeroVisible(true);
+
       return;
     }
 
@@ -433,11 +443,7 @@ export default function Lookbook({
   }, [selected?.userName]);
 
   useEffect(() => {
-    if (
-      businessHeroImages.length < 2 ||
-      !businessHeroVisible ||
-      businessHeroPausedByUser
-    ) {
+    if (businessHeroImages.length < 2 || !businessHeroVisible || businessHeroPausedByUser) {
       return;
     }
 
@@ -478,9 +484,7 @@ export default function Lookbook({
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
-          setPortfolioRenderLimit((current) =>
-            Math.min(current + 8, totalPortfolioWorkItems)
-          );
+          setPortfolioRenderLimit((current) => Math.min(current + 8, totalPortfolioWorkItems));
         }
       },
       {
@@ -499,9 +503,11 @@ export default function Lookbook({
       if (businessHeroPauseTimerRef.current !== null) {
         window.clearTimeout(businessHeroPauseTimerRef.current);
       }
+
       if (businessHeroTransitionTimerRef.current !== null) {
         window.clearTimeout(businessHeroTransitionTimerRef.current);
       }
+
       if (profileScrollRafRef.current !== null) {
         window.cancelAnimationFrame(profileScrollRafRef.current);
       }
@@ -545,18 +551,21 @@ export default function Lookbook({
       ? Math.min(portfolioGallery?.index || 0, portfolioGalleryImages.length - 1)
       : 0;
 
-  const activePortfolioGalleryImage =
-    portfolioGalleryImages[activePortfolioGalleryIndex] || '';
+  const activePortfolioGalleryImage = portfolioGalleryImages[activePortfolioGalleryIndex] || '';
 
   const movePortfolioGallery = (direction: 1 | -1) => {
     setPortfolioGallery((current) => {
-      if (!current) return current;
+      if (!current) {
+        return current;
+      }
 
       const images = Array.isArray(current.item?.image_url)
         ? current.item.image_url.filter(Boolean)
         : [];
 
-      if (images.length < 2) return current;
+      if (images.length < 2) {
+        return current;
+      }
 
       return {
         ...current,
@@ -583,12 +592,12 @@ export default function Lookbook({
   });
 
   useEffect(() => {
-    if (!portfolioGallery || portfolioGalleryImages.length < 2) return;
+    if (!portfolioGallery || portfolioGalleryImages.length < 2) {
+      return;
+    }
 
     const next =
-      portfolioGalleryImages[
-        (activePortfolioGalleryIndex + 1) % portfolioGalleryImages.length
-      ];
+      portfolioGalleryImages[(activePortfolioGalleryIndex + 1) % portfolioGalleryImages.length];
     const previous =
       portfolioGalleryImages[
         (activePortfolioGalleryIndex - 1 + portfolioGalleryImages.length) %
@@ -596,34 +605,24 @@ export default function Lookbook({
       ];
 
     [next, previous].forEach((url) => {
-      if (!url) return;
+      if (!url) {
+        return;
+      }
       const image = new Image();
       image.decoding = 'async';
       image.src = url;
     });
-  }, [
-    portfolioGallery,
-    portfolioGalleryImages,
-    activePortfolioGalleryIndex,
-  ]);
+  }, [portfolioGallery, portfolioGalleryImages, activePortfolioGalleryIndex]);
 
   const businessHeroHandlers = useSwipeable({
     onSwipedLeft: ({ absX, absY }) => {
-      if (
-        businessHeroImages.length > 1 &&
-        absX >= 44 &&
-        absX > absY * 1.2
-      ) {
+      if (businessHeroImages.length > 1 && absX >= 44 && absX > absY * 1.2) {
         pauseBusinessHeroAutoplay();
         showBusinessHeroImage(businessHeroIndex + 1);
       }
     },
     onSwipedRight: ({ absX, absY }) => {
-      if (
-        businessHeroImages.length > 1 &&
-        absX >= 44 &&
-        absX > absY * 1.2
-      ) {
+      if (businessHeroImages.length > 1 && absX >= 44 && absX > absY * 1.2) {
         pauseBusinessHeroAutoplay();
         showBusinessHeroImage(businessHeroIndex - 1);
       }
@@ -633,8 +632,7 @@ export default function Lookbook({
     trackMouse: false,
     preventScrollOnSwipe: false,
   });
-  const { ref: businessHeroSwipeRef, ...businessHeroSwipeHandlers } =
-    businessHeroHandlers;
+  const { ref: businessHeroSwipeRef, ...businessHeroSwipeHandlers } = businessHeroHandlers;
 
   const setBusinessHeroNode = (node: HTMLDivElement | null) => {
     businessHeroRef.current = node;
@@ -650,8 +648,6 @@ export default function Lookbook({
   const PROFILE_REFRESH_THRESHOLD = 88;
   const PROFILE_REFRESH_COOLDOWN_MS = 6000;
 
-
-
   useEffect(() => {
     const el = listRef.current;
 
@@ -664,12 +660,18 @@ export default function Lookbook({
       const previous = Number(el.dataset.lastScrollTop || '0');
       const delta = current - previous;
 
-      if (current < 16) onNavigationVisibilityChange?.(true);
-      else if (delta > 5) onNavigationVisibilityChange?.(false);
-      else if (delta < -2) onNavigationVisibilityChange?.(true);
+      if (current < 16) {
+        onNavigationVisibilityChange?.(true);
+      } else if (delta > 5) {
+        onNavigationVisibilityChange?.(false);
+      } else if (delta < -2) {
+        onNavigationVisibilityChange?.(true);
+      }
       el.dataset.lastScrollTop = String(current);
 
-      if (loading || loadingMore || !pageInfo || pageInfo.lastPage) return;
+      if (loading || loadingMore || !pageInfo || pageInfo.lastPage) {
+        return;
+      }
 
       if (el.scrollTop + el.clientHeight >= el.scrollHeight - 150) {
         onLoadMore();
@@ -736,18 +738,8 @@ export default function Lookbook({
       return;
     }
 
-    void fetchFilteredOutfits(
-      portfolioId,
-      selectedOutfits,
-      selectedSubOutfits,
-      selectedColors
-    );
-  }, [
-    detail?.port_folio_id,
-    selectedOutfits,
-    selectedSubOutfits,
-    selectedColors,
-  ]);
+    void fetchFilteredOutfits(portfolioId, selectedOutfits, selectedSubOutfits, selectedColors);
+  }, [detail?.port_folio_id, selectedOutfits, selectedSubOutfits, selectedColors]);
 
   useEffect(() => {
     if (initialOpenSelected && selected) {
@@ -757,7 +749,9 @@ export default function Lookbook({
   }, [initialOpenSelected, selected?.userName]);
 
   useEffect(() => {
-    if (!selected || portfolios.length === 0) return;
+    if (!selected || portfolios.length === 0) {
+      return;
+    }
 
     const currentIndex = portfolios.findIndex((item) => item.userName === selected.userName);
 
@@ -771,13 +765,7 @@ export default function Lookbook({
       // already-known business rail. Do not prefetch two profile APIs per business.
       onLoadMore?.();
     }
-  }, [
-    selected?.userName,
-    portfolios,
-    pageInfo?.lastPage,
-    loadingMore,
-    onLoadMore,
-  ]);
+  }, [selected?.userName, portfolios, pageInfo?.lastPage, loadingMore, onLoadMore]);
 
   const fetchByUsername = async (username: string, force = false) => {
     if (!username) {
@@ -790,6 +778,7 @@ export default function Lookbook({
       if (cached) {
         setDetail(cached);
         setLastFetchedUsername(username);
+
         return;
       }
 
@@ -840,6 +829,7 @@ export default function Lookbook({
 
     if (!force && businessFilterCache.has(cacheKey)) {
       setFiltersData(businessFilterCache.get(cacheKey));
+
       return;
     }
 
@@ -848,9 +838,8 @@ export default function Lookbook({
         username
       )}`;
       const url = `portfolio/filters?${qs}`;
-      const res = await requestWithCache(
-        `portfolio:filters:${cacheKey}`,
-        () => api.getRequest(url)
+      const res = await requestWithCache(`portfolio:filters:${cacheKey}`, () =>
+        api.getRequest(url)
       );
       toast.dismiss('success');
 
@@ -881,6 +870,7 @@ export default function Lookbook({
 
     if (!force && businessPortfolioCache.has(cacheKey)) {
       setFilteredOutfits(businessPortfolioCache.get(cacheKey));
+
       return;
     }
 
@@ -893,9 +883,8 @@ export default function Lookbook({
       const url = `portfolio/${portfolioId}/portfolio_outfit?outfit_type=${encodeURIComponent(
         outfit_type
       )}&sub_outfit=${encodeURIComponent(sub_outfit)}&color=${encodeURIComponent(color)}`;
-      const res = await requestWithCache(
-        `portfolio:outfits:${cacheKey}`,
-        () => api.getRequest(url)
+      const res = await requestWithCache(`portfolio:outfits:${cacheKey}`, () =>
+        api.getRequest(url)
       );
       toast.dismiss('success');
 
@@ -932,6 +921,7 @@ export default function Lookbook({
   const openCommerceItem = async (commerceItem: any, mode: 'details' | 'customize') => {
     if (!customerSafeCommerceEligible && !commercePreviewEnabled) {
       toast.error('Shop is waiting for the customer-safe commerce API.');
+
       return;
     }
 
@@ -941,6 +931,7 @@ export default function Lookbook({
         currency: commerceBusiness.currency || commerceItem?.currency || '',
         mode,
       });
+
       return;
     }
 
@@ -951,7 +942,13 @@ export default function Lookbook({
       commerceItem?.customOutfitId;
 
     if (!backendId) {
-      setSelectedShopItem({ ...commerceItem, commerceItem: true, currency: commerceBusiness.currency || commerceItem?.currency || '', mode });
+      setSelectedShopItem({
+        ...commerceItem,
+        commerceItem: true,
+        currency: commerceBusiness.currency || commerceItem?.currency || '',
+        mode,
+      });
+
       return;
     }
 
@@ -959,8 +956,16 @@ export default function Lookbook({
       const isService = commerceItem?.type === 'service';
       const res = await getPublicCommerce(
         isService
-          ? commerceApiPaths.customerServiceDetails(commerceBusiness.username, backendId, 'COLLECTIVE')
-          : commerceApiPaths.customerProductDetails(commerceBusiness.username, backendId, 'COLLECTIVE')
+          ? commerceApiPaths.customerServiceDetails(
+              commerceBusiness.username,
+              backendId,
+              'COLLECTIVE'
+            )
+          : commerceApiPaths.customerProductDetails(
+              commerceBusiness.username,
+              backendId,
+              'COLLECTIVE'
+            )
       );
 
       // getPublicCommerce throws on request failure and always returns data
@@ -971,7 +976,11 @@ export default function Lookbook({
         payload,
         isService ? 'service' : 'product'
       );
-      setSelectedShopItem({ ...normalized, currency: commerceBusiness.currency || normalized.currency || '', mode });
+      setSelectedShopItem({
+        ...normalized,
+        currency: commerceBusiness.currency || normalized.currency || '',
+        mode,
+      });
     } catch (err: any) {
       toast.error(err?.message || 'Unable to load item details');
       // Never open a stripped-down item that skips real options or variants.
@@ -1026,7 +1035,9 @@ export default function Lookbook({
       return digits;
     }
 
-    const country = String(selected?.country || '').trim().toLowerCase();
+    const country = String(selected?.country || '')
+      .trim()
+      .toLowerCase();
     const countryDialCodes: Record<string, string> = {
       india: '91',
       mexico: '52',
@@ -1101,7 +1112,9 @@ export default function Lookbook({
 
   // docs/fiza-saved-hub-redesign-qa-v1.md: keep Explore business saves in sync.
   const toggleBusinessFavorite = async () => {
-    if (!detail?.port_folio_id) return;
+    if (!detail?.port_folio_id) {
+      return;
+    }
 
     const previousFav = Boolean(detail.fav);
     const nextFav = !previousFav;
@@ -1121,9 +1134,11 @@ export default function Lookbook({
       if (response?.status === false) {
         throw new Error(response?.message || 'Favorite update failed');
       }
-      window.dispatchEvent(new CustomEvent('fiza:favorites-changed', {
-        detail: { kind: 'business', id: detail.port_folio_id, saved: nextFav },
-      }));
+      window.dispatchEvent(
+        new CustomEvent('fiza:favorites-changed', {
+          detail: { kind: 'business', id: detail.port_folio_id, saved: nextFav },
+        })
+      );
     } catch {
       setDetail((prev: any) => (prev ? { ...prev, fav: previousFav } : prev));
     }
@@ -1131,6 +1146,7 @@ export default function Lookbook({
 
   const markBusinessSwipeSeen = () => {
     setHasSeenBusinessSwipe(true);
+
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('fiza_business_swipe_seen', '1');
     }
@@ -1152,6 +1168,7 @@ export default function Lookbook({
       if (!pageInfo?.lastPage && !loadingMore) {
         onLoadMore?.();
       }
+
       return;
     }
 
@@ -1175,6 +1192,7 @@ export default function Lookbook({
 
   const isHorizontalSwipeLocked = (event: { target: EventTarget | null }) => {
     const target = event.target as HTMLElement | null;
+
     return Boolean(target?.closest?.('[data-horizontal-swipe-lock="true"]'));
   };
 
@@ -1182,20 +1200,12 @@ export default function Lookbook({
 
   const handlers = useSwipeable({
     onSwipedLeft: ({ absX, absY, event }) => {
-      if (
-        !isHorizontalSwipeLocked(event) &&
-        absX >= SWIPE_TRIGGER_DISTANCE &&
-        absX > absY * 1.35
-      ) {
+      if (!isHorizontalSwipeLocked(event) && absX >= SWIPE_TRIGGER_DISTANCE && absX > absY * 1.35) {
         handleSwipeLeft();
       }
     },
     onSwipedRight: ({ absX, absY, event }) => {
-      if (
-        !isHorizontalSwipeLocked(event) &&
-        absX >= SWIPE_TRIGGER_DISTANCE &&
-        absX > absY * 1.35
-      ) {
+      if (!isHorizontalSwipeLocked(event) && absX >= SWIPE_TRIGGER_DISTANCE && absX > absY * 1.35) {
         handleSwipeRight();
       }
     },
@@ -1217,7 +1227,9 @@ export default function Lookbook({
   useLayoutEffect(() => {
     const scroller = profileScrollRef.current;
 
-    if (!scroller) return;
+    if (!scroller) {
+      return;
+    }
 
     scroller.scrollTop = 0;
     profileLastScrollTopRef.current = 0;
@@ -1327,6 +1339,7 @@ export default function Lookbook({
 
     if (!isMobile || isProfileRefreshing || !atTop || coolingDown) {
       resetProfilePullGesture();
+
       return;
     }
 
@@ -1355,6 +1368,7 @@ export default function Lookbook({
     if ((profileScrollRef.current?.scrollTop ?? 0) > 0) {
       profilePullGestureRef.current = 'cancelled';
       setProfilePullDistance(0);
+
       return;
     }
 
@@ -1370,6 +1384,7 @@ export default function Lookbook({
       } else {
         profilePullGestureRef.current = 'cancelled';
         setProfilePullDistance(0);
+
         return;
       }
     }
@@ -1381,12 +1396,11 @@ export default function Lookbook({
     if (deltaY <= 0) {
       profilePullGestureRef.current = 'cancelled';
       setProfilePullDistance(0);
+
       return;
     }
 
-    setProfilePullDistance(
-      Math.min(Math.max(0, (deltaY - 10) * 0.58), MAX_PROFILE_PULL_DISTANCE)
-    );
+    setProfilePullDistance(Math.min(Math.max(0, (deltaY - 10) * 0.58), MAX_PROFILE_PULL_DISTANCE));
   };
 
   const handleProfilePullEnd = async () => {
@@ -1404,11 +1418,11 @@ export default function Lookbook({
 
     if (!shouldRefresh) {
       setProfilePullDistance(0);
+
       return;
     }
 
-    profileRefreshCooldownUntilRef.current =
-      Date.now() + PROFILE_REFRESH_COOLDOWN_MS;
+    profileRefreshCooldownUntilRef.current = Date.now() + PROFILE_REFRESH_COOLDOWN_MS;
 
     try {
       await refreshSelectedBusiness();
@@ -1512,9 +1526,13 @@ export default function Lookbook({
               >
                 {p.coverPictureUrl && (
                   <div className="md:hidden w-full h-[148px] bg-[#F1EBF2] overflow-hidden">
-                    <img loading="lazy" decoding="async"
+                    <img
+                      loading="lazy"
+                      decoding="async"
                       src={publicPortfolioImageSrc(p.coverPictureUrl)}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, p.coverPictureUrl)}
+                      onError={(event) =>
+                        fallbackPublicPortfolioImage(event.currentTarget, p.coverPictureUrl)
+                      }
                       alt=""
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
@@ -1523,11 +1541,17 @@ export default function Lookbook({
 
                 <div className="flex items-center justify-start gap-3 w-full px-4 pt-4">
                   {p.profilePictureUrl ? (
-                    <img loading="lazy" decoding="async"
+                    <img
+                      loading="lazy"
+                      decoding="async"
                       src={publicBusinessProfileSrc(p.profilePictureCdnUrl, p.profilePictureUrl)}
-                      onError={(event) => fallbackPublicBusinessProfileImage(
-                        event.currentTarget, p.profilePictureCdnUrl, p.profilePictureUrl
-                      )}
+                      onError={(event) =>
+                        fallbackPublicBusinessProfileImage(
+                          event.currentTarget,
+                          p.profilePictureCdnUrl,
+                          p.profilePictureUrl
+                        )
+                      }
                       alt={p.tailorName}
                       className="w-12 h-12 rounded-2xl object-cover flex-shrink-0 border border-[#ECE9F8]"
                     />
@@ -1613,11 +1637,7 @@ export default function Lookbook({
 
       <section
         className={`${
-          initialOpenSelected
-            ? 'w-full md:block'
-            : showMobilePreview
-              ? 'w-full'
-              : 'md:block hidden'
+          initialOpenSelected ? 'w-full md:block' : showMobilePreview ? 'w-full' : 'md:block hidden'
         } flex-1 border-0 md:border border-[#ECE9F8] rounded-none md:rounded-3xl md:p-5 p-0 bg-white h-fit ${
           initialOpenSelected ? 'md:max-h-none' : 'md:max-h-[calc(100vh-72px)]'
         } shadow-none md:shadow-[0_12px_34px_rgba(31,24,61,0.05)]`}
@@ -1664,11 +1684,15 @@ export default function Lookbook({
               resetProfilePullGesture();
             }}
             onScroll={(event) => {
-              if (!showMobilePreview || !isMobile) return;
+              if (!showMobilePreview || !isMobile) {
+                return;
+              }
 
               profilePendingScrollTopRef.current = event.currentTarget.scrollTop;
 
-              if (profileScrollRafRef.current !== null) return;
+              if (profileScrollRafRef.current !== null) {
+                return;
+              }
 
               profileScrollRafRef.current = window.requestAnimationFrame(() => {
                 const current = profilePendingScrollTopRef.current;
@@ -1682,9 +1706,13 @@ export default function Lookbook({
                   setBusinessHeaderCollapsed(false);
                 }
 
-                if (current < 16) onNavigationVisibilityChange?.(true);
-                else if (delta > 7) onNavigationVisibilityChange?.(false);
-                else if (delta < -4) onNavigationVisibilityChange?.(true);
+                if (current < 16) {
+                  onNavigationVisibilityChange?.(true);
+                } else if (delta > 7) {
+                  onNavigationVisibilityChange?.(false);
+                } else if (delta < -4) {
+                  onNavigationVisibilityChange?.(true);
+                }
 
                 profileLastScrollTopRef.current = current;
                 profileScrollRafRef.current = null;
@@ -1711,9 +1739,7 @@ export default function Lookbook({
 
             {detailError && (
               <div className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-2xl border border-[#F0DDE2] bg-[#FFF7F8] px-3.5 py-3 text-xs text-[#76545D] md:mx-0">
-                <span className="min-w-0 flex-1">
-                  Some business details could not be loaded.
-                </span>
+                <span className="min-w-0 flex-1">Some business details could not be loaded.</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1745,11 +1771,14 @@ export default function Lookbook({
                 {businessProfilePictureUrl ? (
                   <img
                     src={publicPortfolioImageSrc(businessProfilePictureUrl)}
-                      onError={(event) => fallbackPublicBusinessProfileImage(
-                      event.currentTarget,
-                      detail?.base_info?.profile_picture_cdn_url || selected?.profilePictureCdnUrl,
-                      businessProfileOriginalUrl
-                    )}
+                    onError={(event) =>
+                      fallbackPublicBusinessProfileImage(
+                        event.currentTarget,
+                        detail?.base_info?.profile_picture_cdn_url ||
+                          selected?.profilePictureCdnUrl,
+                        businessProfileOriginalUrl
+                      )
+                    }
                     alt=""
                     loading="eager"
                     decoding="async"
@@ -1762,9 +1791,11 @@ export default function Lookbook({
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <div className="truncate text-sm font-extrabold text-[#25223A]">{selected.tailorName}</div>
+                    <div className="truncate text-sm font-extrabold text-[#25223A]">
+                      {selected.tailorName}
+                    </div>
                     {trustedBusiness && <TrustedBusinessBadge size={13} />}
-                     {preferredBusiness && <DarzeePreferredBadge compact />}
+                    {preferredBusiness && <DarzeePreferredBadge compact />}
                   </div>
                   <div className="truncate text-[11px] text-[#8E8A9E]">@{selected.userName}</div>
                 </div>
@@ -1775,7 +1806,13 @@ export default function Lookbook({
                     className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F2F6] text-[#5F3055]"
                     aria-label="Filter businesses"
                   >
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
                       <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
                     </svg>
                     {businessFilterCount > 0 && (
@@ -1785,7 +1822,12 @@ export default function Lookbook({
                     )}
                   </button>
                 )}
-                <button type="button" onClick={handleShareClick} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F2F6]" aria-label="Share business">
+                <button
+                  type="button"
+                  onClick={handleShareClick}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F2F6]"
+                  aria-label="Share business"
+                >
                   <img src={share} alt="" className="h-4 w-4 object-contain" />
                 </button>
               </div>
@@ -1831,14 +1873,18 @@ export default function Lookbook({
                       loading={imageIndex < 2 ? 'eager' : 'lazy'}
                       decoding="async"
                       onError={(event) => {
-                        if (!event.currentTarget.dataset.portfolioCdnFallback &&
-                            publicPortfolioImageSrc(imageUrl) !== imageUrl) {
+                        if (
+                          !event.currentTarget.dataset.portfolioCdnFallback &&
+                          publicPortfolioImageSrc(imageUrl) !== imageUrl
+                        ) {
                           fallbackPublicPortfolioImage(event.currentTarget, imageUrl);
 
                           return;
                         }
 
-                        setBusinessHeroImages((current) => current.filter((url) => url !== imageUrl));
+                        setBusinessHeroImages((current) =>
+                          current.filter((url) => url !== imageUrl)
+                        );
                       }}
                       className={`absolute inset-0 w-full h-full object-cover rounded-b-3xl ${
                         imageIndex === businessHeroIndex
@@ -1853,7 +1899,7 @@ export default function Lookbook({
                     className="pointer-events-none absolute inset-x-0 top-0 z-[25] h-24 bg-gradient-to-b from-black/20 via-black/[0.06] to-transparent"
                     aria-hidden="true"
                   />
-                                    {businessHeroImages.length > 1 && (
+                  {businessHeroImages.length > 1 && (
                     <div className="absolute bottom-[112px] left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/18 px-2.5 py-1.5 backdrop-blur-sm">
                       {businessHeroImages.map((imageUrl, imageIndex) => (
                         <button
@@ -1880,11 +1926,14 @@ export default function Lookbook({
                     {businessProfilePictureUrl ? (
                       <img
                         src={publicPortfolioImageSrc(businessProfilePictureUrl)}
-                      onError={(event) => fallbackPublicBusinessProfileImage(
-                      event.currentTarget,
-                      detail?.base_info?.profile_picture_cdn_url || selected?.profilePictureCdnUrl,
-                      businessProfileOriginalUrl
-                    )}
+                        onError={(event) =>
+                          fallbackPublicBusinessProfileImage(
+                            event.currentTarget,
+                            detail?.base_info?.profile_picture_cdn_url ||
+                              selected?.profilePictureCdnUrl,
+                            businessProfileOriginalUrl
+                          )
+                        }
                         alt=""
                         loading="eager"
                         decoding="async"
@@ -1903,7 +1952,7 @@ export default function Lookbook({
                         <div className="flex items-center gap-1.5 font-bold text-[#25223A] w-full leading-5">
                           <span className="min-w-0 break-words">{selected.tailorName}</span>
                           {trustedBusiness && <TrustedBusinessBadge size={15} />}
-                     {preferredBusiness && <DarzeePreferredBadge compact />}
+                          {preferredBusiness && <DarzeePreferredBadge compact />}
                         </div>
                         <div className="text-xs text-[#8E8A9E] break-words mt-1">
                           @{selected.userName}
@@ -1921,7 +1970,9 @@ export default function Lookbook({
                           type="button"
                           onClick={toggleBusinessFavorite}
                           className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F8F5F8] text-[#6B315B] active:scale-[0.96] transition"
-                          aria-label={detail?.fav ? 'Remove business from favorites' : 'Favorite business'}
+                          aria-label={
+                            detail?.fav ? 'Remove business from favorites' : 'Favorite business'
+                          }
                         >
                           {detail?.fav ? <FaHeart size={18} /> : <FaRegHeart size={18} />}
                         </button>
@@ -1932,7 +1983,13 @@ export default function Lookbook({
                             className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-[#F8F5F8] text-[#5F3055] active:scale-[0.96] transition"
                             aria-label="Filter businesses"
                           >
-                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="h-4 w-4"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
                               <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
                             </svg>
                             {businessFilterCount > 0 && (
@@ -2007,9 +2064,7 @@ export default function Lookbook({
                         src={insta}
                         alt="instagram"
                         className="h-5 w-5 object-contain cursor-pointer"
-                        onClick={() =>
-                          window.open(socialHandlers.instagram, '_blank')
-                        }
+                        onClick={() => window.open(socialHandlers.instagram, '_blank')}
                       />
                     )}
                     {socialHandlers?.whatsapp && (
@@ -2070,8 +2125,16 @@ export default function Lookbook({
                         type="button"
                         onClick={() => {
                           let phoneNumber = String(socialHandlers.whatsapp).replace(/\D/g, '');
-                          if (phoneNumber.length === 10) phoneNumber = '91' + phoneNumber;
-                          window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent('Hi, I found your business on Fiza AI by Darzee.')}`, '_blank');
+
+                          if (phoneNumber.length === 10) {
+                            phoneNumber = '91' + phoneNumber;
+                          }
+                          window.open(
+                            `https://wa.me/${phoneNumber}?text=${encodeURIComponent(
+                              'Hi, I found your business on Fiza AI by Darzee.'
+                            )}`,
+                            '_blank'
+                          );
                         }}
                         className="rounded-2xl border border-[#E6DEE9] bg-white py-3 text-sm font-extrabold text-[#5F3055]"
                       >
@@ -2100,7 +2163,9 @@ export default function Lookbook({
                       <span>
                         {hasSeenBusinessSwipe
                           ? `${Math.max(0, getSelectedBusinessIndex()) + 1} of ${portfolios.length}`
-                          : `Swipe to browse businesses · ${Math.max(0, getSelectedBusinessIndex()) + 1} of ${portfolios.length}`}
+                          : `Swipe to browse businesses · ${
+                              Math.max(0, getSelectedBusinessIndex()) + 1
+                            } of ${portfolios.length}`}
                       </span>
                     </div>
                   )}
@@ -2138,17 +2203,26 @@ export default function Lookbook({
                       <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-[#5F3055]" />
                     )}
                   </button>
-                  <button type="button" onClick={() => setViewStage('REVIEWS')}
-                    className={viewStage === 'REVIEWS'
-                      ? 'relative px-4 py-3 text-sm font-extrabold text-[#5F3055]'
-                      : 'relative px-4 py-3 text-sm font-extrabold text-[#8E8A9E]'}>
+                  <button
+                    type="button"
+                    onClick={() => setViewStage('REVIEWS')}
+                    className={
+                      viewStage === 'REVIEWS'
+                        ? 'relative px-4 py-3 text-sm font-extrabold text-[#5F3055]'
+                        : 'relative px-4 py-3 text-sm font-extrabold text-[#8E8A9E]'
+                    }
+                  >
                     Reviews
-                    {viewStage === 'REVIEWS' && <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-[#5F3055]" />}
+                    {viewStage === 'REVIEWS' && (
+                      <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-[#5F3055]" />
+                    )}
                   </button>
                 </div>
                 {viewStage !== 'REVIEWS' && (
                   <div className="rounded-2xl border border-[#EDE5EF] bg-white p-3">
-                    <p className="mb-2 text-xs font-bold text-[#807385]">Verified business rating</p>
+                    <p className="mb-2 text-xs font-bold text-[#807385]">
+                      Verified business rating
+                    </p>
                     <PublicCommerceReviews username={commerceBusiness.username} />
                   </div>
                 )}
@@ -2391,11 +2465,14 @@ export default function Lookbook({
               <section className="min-w-0 flex-1 rounded-3xl border border-[#EAE2ED] bg-white p-5">
                 <h2 className="text-xl font-extrabold text-[#312638]">Customer reviews</h2>
                 <p className="mt-1 mb-4 text-sm text-[#807486]">
-                  Genuine feedback from verified customers. Business and purchased-item ratings are separate.
+                  Genuine feedback from verified customers. Business and purchased-item ratings are
+                  separate.
                 </p>
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-[#EDE5EF] p-4">
-                    <h3 className="text-sm font-extrabold text-[#35283B]">Overall business reviews</h3>
+                    <h3 className="text-sm font-extrabold text-[#35283B]">
+                      Overall business reviews
+                    </h3>
                     <p className="my-1 text-xs text-[#807486]">
                       Ratings from completed customer orders, not individual items.
                     </p>
@@ -2409,8 +2486,8 @@ export default function Lookbook({
                       Reviews of purchased products & services
                     </h3>
                     <p className="my-1 text-xs text-[#807486]">
-                      Includes verified offline purchases even when the order was not linked to an online catalog item.
-                      These reviews do not affect the overall business rating.
+                      Includes verified offline purchases even when the order was not linked to an
+                      online catalog item. These reviews do not affect the overall business rating.
                     </p>
                     <PublicCommerceReviews
                       username={commerceBusiness.username}
@@ -2436,7 +2513,9 @@ export default function Lookbook({
                           <img
                             key={`desktop-hero-${imageUrl}`}
                             src={publicPortfolioImageSrc(imageUrl)}
-                            onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, imageUrl)}
+                            onError={(event) =>
+                              fallbackPublicPortfolioImage(event.currentTarget, imageUrl)
+                            }
                             alt={`${selected.tailorName} business`}
                             loading={imageIndex < 2 ? 'eager' : 'lazy'}
                             decoding="async"
@@ -2490,10 +2569,14 @@ export default function Lookbook({
                       {/* <div className="text-xs text-gray-500 mb-1">Gallery</div> */}
                       <div className="grid grid-cols-3 gap-3 mt-[1rem]">
                         {detail?.images.map((imgUrl: string, idx: number) => (
-                          <img loading="lazy" decoding="async"
+                          <img
+                            loading="lazy"
+                            decoding="async"
                             key={idx}
                             src={publicPortfolioImageSrc(imgUrl)}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, imgUrl)}
+                            onError={(event) =>
+                              fallbackPublicPortfolioImage(event.currentTarget, imgUrl)
+                            }
                             className="w-full h-[8rem] object-cover rounded-md"
                             alt=""
                           />
@@ -2507,9 +2590,7 @@ export default function Lookbook({
             ) : (
               <>
                 <div className="md:w-[60%] w-full h-full ">
-                  <div
-                    className="h-auto w-full md:max-h-none md:overflow-visible"
-                  >
+                  <div className="h-auto w-full md:max-h-none md:overflow-visible">
                     <div className="w-full h-fit rounded-lg md:overflow-hidden p-2">
                       {/* Outfit Type Filter Buttons */}
                       <div data-horizontal-swipe-lock="true" className="flex gap-2 mb-6 flex-wrap">
@@ -2634,72 +2715,76 @@ export default function Lookbook({
                       </div>
 
                       <div data-horizontal-swipe-lock="true">
-                      {visiblePortfolioGroups.length > 0 ? (
-                        visiblePortfolioGroups.map((outfit) => (
-                          <div key={outfit.outfit_type} className="mb-6">
-                            <h4 className="font-semibold mb-2">{outfit.outfit_type}</h4>
+                        {visiblePortfolioGroups.length > 0 ? (
+                          visiblePortfolioGroups.map((outfit) => (
+                            <div key={outfit.outfit_type} className="mb-6">
+                              <h4 className="font-semibold mb-2">{outfit.outfit_type}</h4>
 
-                            <div className="grid grid-cols-2 gap-3">
-                              {outfit?.portfolio_outfits.map((item) => (
-                                <button
-                                  key={item.id}
-                                  type="button"
-                                  onClick={() =>
-                                    setPortfolioGallery({
-                                      item,
-                                      outfitType: outfit.outfit_type,
-                                      index: 0,
-                                    })
-                                  }
-                                  className="group touch-manipulation overflow-hidden rounded-[20px] border border-[#ECE9F8] bg-white text-left shadow-[0_6px_18px_rgba(41,20,35,0.05)] active:scale-[0.995] transition-transform"
-                                >
-                                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F6F4F7]">
-                                    {item.image_url?.[0] && (
-                                      <img
-                                        src={publicPortfolioImageSrc(item.image_url[0])}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, item.image_url[0])}
-                                        alt={item.title}
-                                        loading="lazy"
-                                        decoding="async"
-                                        className="h-full w-full object-cover transition-transform duration-200 group-active:scale-[0.99]"
-                                      />
-                                    )}
-                                    {item.image_url?.length > 1 && (
-                                      <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-1 text-[10px] font-bold text-white">
-                                        {item.image_url.length} photos
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="p-3">
-                                    <div className="line-clamp-2 text-sm font-extrabold leading-5 text-[#25223A]">
-                                      {item.title || outfit.outfit_type}
+                              <div className="grid grid-cols-2 gap-3">
+                                {outfit?.portfolio_outfits.map((item) => (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setPortfolioGallery({
+                                        item,
+                                        outfitType: outfit.outfit_type,
+                                        index: 0,
+                                      })
+                                    }
+                                    className="group touch-manipulation overflow-hidden rounded-[20px] border border-[#ECE9F8] bg-white text-left shadow-[0_6px_18px_rgba(41,20,35,0.05)] active:scale-[0.995] transition-transform"
+                                  >
+                                    <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F6F4F7]">
+                                      {item.image_url?.[0] && (
+                                        <img
+                                          src={publicPortfolioImageSrc(item.image_url[0])}
+                                          onError={(event) =>
+                                            fallbackPublicPortfolioImage(
+                                              event.currentTarget,
+                                              item.image_url[0]
+                                            )
+                                          }
+                                          alt={item.title}
+                                          loading="lazy"
+                                          decoding="async"
+                                          className="h-full w-full object-cover transition-transform duration-200 group-active:scale-[0.99]"
+                                        />
+                                      )}
+                                      {item.image_url?.length > 1 && (
+                                        <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-1 text-[10px] font-bold text-white">
+                                          {item.image_url.length} photos
+                                        </span>
+                                      )}
                                     </div>
-                                    <div className="mt-1 truncate text-[11px] font-medium text-[#827785]">
-                                      {item.sub_outfit_name || outfit.outfit_type}
+                                    <div className="p-3">
+                                      <div className="line-clamp-2 text-sm font-extrabold leading-5 text-[#25223A]">
+                                        {item.title || outfit.outfit_type}
+                                      </div>
+                                      <div className="mt-1 truncate text-[11px] font-medium text-[#827785]">
+                                        {item.sub_outfit_name || outfit.outfit_type}
+                                      </div>
                                     </div>
-                                  </div>
-                                </button>
-                              ))}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
+                          ))
+                        ) : (
+                          <div className="text-gray-400 text-center py-8">
+                            No portfolio work added yet.
                           </div>
-                        ))
-                      ) : (
-                        <div className="text-gray-400 text-center py-8">
-                          No portfolio work added yet.
-                        </div>
-                      )}
+                        )}
 
-                      {portfolioRenderLimit < totalPortfolioWorkItems && (
-                        <div
-                          ref={portfolioLoadMoreRef}
-                          className="flex min-h-14 items-center justify-center gap-2 py-3 text-xs font-bold text-[#756A78]"
-                          aria-label="Load more portfolio work"
-                        >
-                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#D8CEDA] border-t-[#5F3055]" />
-                          Loading more work…
-                        </div>
-                      )}
-
+                        {portfolioRenderLimit < totalPortfolioWorkItems && (
+                          <div
+                            ref={portfolioLoadMoreRef}
+                            className="flex min-h-14 items-center justify-center gap-2 py-3 text-xs font-bold text-[#756A78]"
+                            aria-label="Load more portfolio work"
+                          >
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#D8CEDA] border-t-[#5F3055]" />
+                            Loading more work…
+                          </div>
+                        )}
                       </div>
                       <div className="h-[80px] w-full md:hidden" aria-hidden="true" />
                     </div>
@@ -2747,7 +2832,9 @@ export default function Lookbook({
                 <img
                   key={activePortfolioGalleryImage}
                   src={publicPortfolioImageSrc(activePortfolioGalleryImage)}
-                      onError={(event) => fallbackPublicPortfolioImage(event.currentTarget, activePortfolioGalleryImage)}
+                  onError={(event) =>
+                    fallbackPublicPortfolioImage(event.currentTarget, activePortfolioGalleryImage)
+                  }
                   alt={portfolioGallery.item?.title || 'Portfolio work'}
                   loading="eager"
                   decoding="async"
@@ -2822,21 +2909,21 @@ export default function Lookbook({
             <div className="fixed inset-0 z-[180] grid place-items-center bg-white">
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#E5DDE7] border-t-[#5B5FEC]" />
-                <span className="text-xs font-bold text-[#756B78]">
-                  Opening item…
-                </span>
+                <span className="text-xs font-bold text-[#756B78]">Opening item…</span>
               </div>
             </div>
           }
         >
           <FizaCommerceItemSheet
-            key={String(selectedShopItem?.backendId || selectedShopItem?.id || selectedShopItem?.title || 'commerce-item')}
+            key={String(
+              selectedShopItem?.backendId ||
+                selectedShopItem?.id ||
+                selectedShopItem?.title ||
+                'commerce-item'
+            )}
             item={selectedShopItem}
             businessName={
-              detail?.base_info?.tailor_name ||
-              selected?.tailorName ||
-              selected?.userName ||
-              ''
+              detail?.base_info?.tailor_name || selected?.tailorName || selected?.userName || ''
             }
             previewEnabled={commercePreviewEnabled}
             merchant={{

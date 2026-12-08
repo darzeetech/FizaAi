@@ -34,10 +34,7 @@ interface UserProfileProps {
   setShowProfile: (val: boolean) => void;
 }
 
-const UserProfile: React.FC<UserProfileProps> = ({
-  showProfile,
-  setShowProfile,
-}) => {
+const UserProfile: React.FC<UserProfileProps> = ({ showProfile, setShowProfile }) => {
   // docs/fiza-profile-onboarding-impact.md: never reuse a previous phone's cached profile.
   const verifiedPhone = getVerifiedFizaPhone();
   const matchedProfile = verifiedPhone ? matchingCachedFizaProfile(verifiedPhone) : null;
@@ -85,7 +82,8 @@ const UserProfile: React.FC<UserProfileProps> = ({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState('');
   const [showOrders, setShowOrders] = useState(
-    () => typeof window !== 'undefined' &&
+    () =>
+      typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('fiza_panel') === 'orders'
   );
   const [showAddresses, setShowAddresses] = useState(false);
@@ -94,6 +92,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
   useEffect(() => {
     const showReviewOrder = () => setShowOrders(true);
     window.addEventListener('fiza:focus-order', showReviewOrder);
+
     return () => window.removeEventListener('fiza:focus-order', showReviewOrder);
   }, []);
 
@@ -151,9 +150,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
         if (colors?.status && Array.isArray(colors.data)) {
           setSkinColors(colors.data);
         }
+
         if (heights?.status && Array.isArray(heights.data)) {
           setHeightUnits(heights.data.map((unit: { heightUnit: string }) => unit.heightUnit));
         }
+
         if (weights?.status && Array.isArray(weights.data)) {
           setWeightUnits(weights.data.map((unit: { weightUnit: string }) => unit.weightUnit));
         }
@@ -164,6 +165,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
     };
 
     void fetchOptions();
+
     return () => {
       cancelled = true;
     };
@@ -172,23 +174,25 @@ const UserProfile: React.FC<UserProfileProps> = ({
   useEffect(() => {
     if (!editingProfile || !profileDraft.gender) {
       setBodyTypes([]);
+
       return;
     }
 
     let cancelled = false;
     const genderId = profileDraft.gender === 'male' ? 1 : 2;
 
-    void api.getRequest(`master-data/body-types/gender?genderId=${genderId}`).then(
-      (response: any) => {
+    void api
+      .getRequest(`master-data/body-types/gender?genderId=${genderId}`)
+      .then((response: any) => {
         if (!cancelled && response?.status && Array.isArray(response.data)) {
           setBodyTypes(response.data);
         }
-      }
-    ).catch(() => {
-      if (!cancelled) {
-        setBodyTypes([]);
-      }
-    });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBodyTypes([]);
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -211,10 +215,13 @@ const UserProfile: React.FC<UserProfileProps> = ({
 
     if (!phoneNumber) {
       setProfileSaveError('Please sign in again to verify your phone number.');
+
       return;
     }
+
     if (!profileDraft.first_name.trim()) {
       setProfileSaveError('First name is required.');
+
       return;
     }
 
@@ -231,9 +238,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
       bodyType: profileDraft.bodyType || '',
       colorCode: profileDraft.colorCode || '',
       profilePicture:
-        profileDraft.profilePicture?.[0]?.short_lived_url ||
-        storedPreference?.profilePicture ||
-        '',
+        profileDraft.profilePicture?.[0]?.short_lived_url || storedPreference?.profilePicture || '',
     };
 
     try {
@@ -254,10 +259,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
         throw new Error(response?.message || 'Could not save profile');
       }
 
-      localStorage.setItem(
-        'fizaaiuser',
-        JSON.stringify({ ...parsedStoredUser, ...response.data })
-      );
+      localStorage.setItem('fizaaiuser', JSON.stringify({ ...parsedStoredUser, ...response.data }));
       window.dispatchEvent(new Event('fiza:profile-refreshed'));
       setEditingProfile(false);
     } catch (error: any) {
@@ -326,7 +328,9 @@ const UserProfile: React.FC<UserProfileProps> = ({
             <div className="flex-1 overflow-y-auto px-4 py-5 pb-28">
               <div className="mx-auto max-w-md space-y-5">
                 <div>
-                  <label className="mb-2 block text-sm font-bold text-[#3A303C]">Profile picture</label>
+                  <label className="mb-2 block text-sm font-bold text-[#3A303C]">
+                    Profile picture
+                  </label>
                   <BulkImageUploadFieldp
                     label="Upload Profile Picture"
                     placeholder="Upload Profile Picture"
@@ -409,11 +413,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
                   />
                 </label>
 
-
                 {/* docs/fiza-profile-onboarding-impact.md: appearance inputs are optional. */}
                 <div className="border-t border-[#ECE9F8] pt-5">
                   <div className="mb-1 text-sm font-extrabold text-[#3A303C]">
-                    Appearance details <span className="font-normal text-[#8B7F8E]">(optional)</span>
+                    Appearance details{' '}
+                    <span className="font-normal text-[#8B7F8E]">(optional)</span>
                   </div>
                   <p className="mb-4 text-xs text-[#8B7F8E]">
                     Add these only if you want them used as references for personalized designs.
@@ -451,7 +455,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         >
                           {Array.from(new Set([profileDraft.heightUnit, ...heightUnits]))
                             .filter(Boolean)
-                            .map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                            .map((unit) => (
+                              <option key={unit} value={unit}>
+                                {unit}
+                              </option>
+                            ))}
                         </select>
                       </div>
                     </label>
@@ -486,7 +494,11 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         >
                           {Array.from(new Set([profileDraft.weightUnit, ...weightUnits]))
                             .filter(Boolean)
-                            .map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                            .map((unit) => (
+                              <option key={unit} value={unit}>
+                                {unit}
+                              </option>
+                            ))}
                         </select>
                       </div>
                     </label>
@@ -499,7 +511,9 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         <button
                           type="button"
                           className="text-xs font-semibold text-[#5F3055]"
-                          onClick={() => setProfileDraft((current) => ({ ...current, bodyType: '' }))}
+                          onClick={() =>
+                            setProfileDraft((current) => ({ ...current, bodyType: '' }))
+                          }
                         >
                           Clear
                         </button>
@@ -512,10 +526,12 @@ const UserProfile: React.FC<UserProfileProps> = ({
                             key={option.id}
                             type="button"
                             aria-pressed={profileDraft.bodyType === option.bodyType}
-                            onClick={() => setProfileDraft((current) => ({
-                              ...current,
-                              bodyType: option.bodyType,
-                            }))}
+                            onClick={() =>
+                              setProfileDraft((current) => ({
+                                ...current,
+                                bodyType: option.bodyType,
+                              }))
+                            }
                             className={`flex min-w-[110px] flex-col items-center gap-2 rounded-2xl border p-2 text-xs text-[#3A303C] ${
                               profileDraft.bodyType === option.bodyType
                                 ? 'border-[#5F3055] bg-[#F7F0F8]'
@@ -547,7 +563,9 @@ const UserProfile: React.FC<UserProfileProps> = ({
                         <button
                           type="button"
                           className="text-xs font-semibold text-[#5F3055]"
-                          onClick={() => setProfileDraft((current) => ({ ...current, colorCode: '' }))}
+                          onClick={() =>
+                            setProfileDraft((current) => ({ ...current, colorCode: '' }))
+                          }
                         >
                           Clear
                         </button>
@@ -560,10 +578,12 @@ const UserProfile: React.FC<UserProfileProps> = ({
                           type="button"
                           aria-label={`Skin tone ${color.id}`}
                           aria-pressed={profileDraft.colorCode === color.colorCode}
-                          onClick={() => setProfileDraft((current) => ({
-                            ...current,
-                            colorCode: color.colorCode,
-                          }))}
+                          onClick={() =>
+                            setProfileDraft((current) => ({
+                              ...current,
+                              colorCode: color.colorCode,
+                            }))
+                          }
                           className={`h-10 w-10 shrink-0 rounded-full border-2 ${
                             profileDraft.colorCode === color.colorCode
                               ? 'border-[#5F3055] ring-2 ring-[#5F3055] ring-offset-2'
@@ -597,7 +617,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
           </div>
         )}
 
-                {/* Account shortcuts: visual placeholders only until commerce APIs are connected. */}
+        {/* Account shortcuts: visual placeholders only until commerce APIs are connected. */}
         <div className="px-5 pt-5 pb-2">
           <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9B97A8] mb-3">
             Your Fiza
@@ -733,7 +753,7 @@ const UserProfile: React.FC<UserProfileProps> = ({
       <FizaOrdersPanel open={showOrders} onClose={() => setShowOrders(false)} />
       <FizaAddressesPanel open={showAddresses} onClose={() => setShowAddresses(false)} />
 
-            {/* YouTube Modal */}
+      {/* YouTube Modal */}
       {showYouTubeModal && (
         <div className="fixed w-screen h-[100vh] inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden relative shadow-2xl">

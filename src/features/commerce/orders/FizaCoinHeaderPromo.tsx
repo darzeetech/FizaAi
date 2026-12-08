@@ -25,10 +25,7 @@ export default function FizaCoinHeaderPromo({
   compact = false,
   minimal = false,
 }: Props) {
-  const available = Boolean(
-    opportunities?.earning_enabled &&
-    opportunities.max_earnable_coins > 0
-  );
+  const available = Boolean(opportunities?.earning_enabled && opportunities.max_earnable_coins > 0);
   const potential = available ? opportunities!.max_earnable_coins : 0;
   const [creditedNow, setCreditedNow] = useState(0);
 
@@ -36,13 +33,17 @@ export default function FizaCoinHeaderPromo({
     let timeout: number | undefined;
     const onCredited = (event: Event) => {
       const credit = Number((event as CustomEvent<{ amount: number }>).detail?.amount || 0);
-      if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 10) return;
+
+      if (!Number.isSafeInteger(credit) || credit <= 0 || credit > 10) {
+        return;
+      }
       setCreditedNow(credit);
       window.clearTimeout(timeout);
       timeout = window.setTimeout(() => setCreditedNow(0), 2100);
     };
 
     window.addEventListener('fiza:review-coins-credited', onCredited);
+
     return () => {
       window.clearTimeout(timeout);
       window.removeEventListener('fiza:review-coins-credited', onCredited);
@@ -60,12 +61,20 @@ export default function FizaCoinHeaderPromo({
         ' relative flex shrink-0 items-center rounded-full border border-[#ECE9F8] bg-[#FBFAFE]'
       }
     >
-      <img src={coinImage} alt="" className={minimal || compact ? 'h-4 w-4 object-contain' : 'h-5 w-5 object-contain'} />
+      <img
+        src={coinImage}
+        alt=""
+        className={minimal || compact ? 'h-4 w-4 object-contain' : 'h-5 w-5 object-contain'}
+      />
       <span className="text-xs font-bold tabular-nums text-[#3E3141]">{balance}</span>
       <button
         type="button"
         onClick={onTopUp}
-        aria-label={available ? `Open wallet; earn up to ${potential} Fiza AI Coins` : 'Open Fiza AI coin wallet'}
+        aria-label={
+          available
+            ? `Open wallet; earn up to ${potential} Fiza AI Coins`
+            : 'Open Fiza AI coin wallet'
+        }
         className={
           minimal
             ? 'relative grid h-6 w-6 place-items-center rounded-full bg-[#5F3055] text-sm font-bold text-white'

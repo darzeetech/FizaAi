@@ -12,6 +12,7 @@ export type CommerceBusinessResolution = {
 
 function toPositiveNumber(value: unknown): number | null {
   const parsed = Number(value);
+
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
@@ -63,8 +64,7 @@ export function resolveCommerceBusiness(
       currency: normalizedBusinessCurrency(detail?.commerce?.currency),
       commerceEnabled: detail?.commerce?.enabled === true,
       customerSafe:
-        detail?.commerce?.customer_safe === true ||
-        detail?.commerce?.customerSafe === true,
+        detail?.commerce?.customer_safe === true || detail?.commerce?.customerSafe === true,
       source: 'embedded-commerce',
     };
   }

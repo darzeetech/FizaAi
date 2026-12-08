@@ -10,7 +10,10 @@ export default function FizaMeasurementReference({ url = '', name }: Props) {
     setBroken(false);
     setOpen(false);
   }, [url]);
-  if (!image || broken) return null;
+
+  if (!image || broken) {
+    return null;
+  }
 
   return (
     <>
@@ -38,14 +41,22 @@ export default function FizaMeasurementReference({ url = '', name }: Props) {
           <div className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <strong className="text-base text-[#25223A]">{name}</strong>
-              <button type="button" onClick={() => setOpen(false)}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
                 aria-label="Close measurement diagram"
-                className="grid h-10 w-10 place-items-center rounded-full bg-[#F5F2F6] text-xl">×</button>
+                className="grid h-10 w-10 place-items-center rounded-full bg-[#F5F2F6] text-xl"
+              >
+                ×
+              </button>
             </div>
             <img
               src={image}
               alt={`${name} measurement diagram`}
-              onError={() => { setBroken(true); setOpen(false); }}
+              onError={() => {
+                setBroken(true);
+                setOpen(false);
+              }}
               className="max-h-[65dvh] w-full object-contain"
             />
           </div>

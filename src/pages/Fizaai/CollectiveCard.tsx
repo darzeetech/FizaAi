@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
 import { canonicalFizaShareLink } from './publicShareLinks';
 import { resolvePublicPortfolioCdnUrl } from './publicPortfolioCdn';
-import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from './publicBusinessProfileCdn';
+import {
+  publicBusinessProfileSrc,
+  fallbackPublicBusinessProfileImage,
+} from './publicBusinessProfileCdn';
 import { createPortal } from 'react-dom';
 import {
   collectiveDesignMediaHeight,
@@ -31,14 +34,12 @@ import {
   type FreeDesignReference,
 } from '../../features/studio/business/collectiveDesignRouting';
 import { isTrustedBusiness } from '../../features/fiza-business/trustedBusiness';
-import {
-  isImageReady,
-  markImageReady,
-  warmImages,
-} from '../../features/fiza-data/imagePreload';
+import { isImageReady, markImageReady, warmImages } from '../../features/fiza-data/imagePreload';
 import GlassMediaLoader from '../../features/fiza-media/GlassMediaLoader';
 import CollectiveCommentsSheet from '../../features/commerce/collective/CollectiveCommentsSheet';
-import CollectivePostFooter, { CollectivePostSocialActions } from '../../features/commerce/collective/CollectivePostFooter';
+import CollectivePostFooter, {
+  CollectivePostSocialActions,
+} from '../../features/commerce/collective/CollectivePostFooter';
 import PublicCommerceReviews from '../../features/commerce/reviews/PublicCommerceReviews';
 import { usePublicBusinessStudioService } from '../../features/studio/business/usePublicBusinessStudioService';
 import what from '../../assets/icons/whatt.png';
@@ -205,19 +206,17 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   const usePublishedPreview =
     failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
   const usePortfolioCdn =
-    !usePublishedPreview &&
-    failedPortfolioCdnKey !== previewKey &&
-    Boolean(publicPortfolioUrl);
-  const currentMediaUrl = (
-    usePublishedPreview
+    !usePublishedPreview && failedPortfolioCdnKey !== previewKey && Boolean(publicPortfolioUrl);
+  const currentMediaUrl =
+    (usePublishedPreview
       ? thumbnailUrl || displayUrl
       : usePortfolioCdn
         ? publicPortfolioUrl
-        : originalMediaUrl
-  ) || '';
-  const previewSrcSet = usePublishedPreview && thumbnailUrl && displayUrl
-    ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
-    : undefined;
+        : originalMediaUrl) || '';
+  const previewSrcSet =
+    usePublishedPreview && thumbnailUrl && displayUrl
+      ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
+      : undefined;
   const [mediaLoaded, setMediaLoaded] = useState(() => isImageReady(currentMediaUrl));
   const [mediaFailed, setMediaFailed] = useState(false);
   const [favorited, setFavorited] = useState(item.addedToFav ?? false);
@@ -233,7 +232,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   const linkedService = usePublicBusinessStudioService(
     businessCreation?.username,
     businessCreation?.serviceId,
-    nearViewport && Boolean(businessCreation),
+    nearViewport && Boolean(businessCreation)
   );
 
   const serverLikedRef = React.useRef(item.likeByCurrentUser);
@@ -252,13 +251,16 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   }, [currentMediaUrl, revealMedia]);
 
   useEffect(() => {
-    if (priority || nearViewport) return;
+    if (priority || nearViewport) {
+      return;
+    }
 
     const target = mediaRef.current;
     const root = document.querySelector('[data-collective-scroll="true"]');
 
     if (!target || !('IntersectionObserver' in window)) {
       setNearViewport(true);
+
       return;
     }
 
@@ -281,17 +283,30 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   }, [nearViewport, priority]);
 
   useEffect(() => {
-    if (!nearViewport || totalImages < 2) return;
+    if (!nearViewport || totalImages < 2) {
+      return;
+    }
 
     const nextIndex = currentImageIndex + 1;
-    const nextUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[nextIndex], apiBase)
-      || resolvePublishedPreviewUrl(item.displayUrls?.[nextIndex], apiBase)
-      || item.images[nextIndex];
+    const nextUrl =
+      resolvePublishedPreviewUrl(item.thumbnailUrls?.[nextIndex], apiBase) ||
+      resolvePublishedPreviewUrl(item.displayUrls?.[nextIndex], apiBase) ||
+      item.images[nextIndex];
 
-    if (!nextUrl) return;
+    if (!nextUrl) {
+      return;
+    }
 
     return warmImages([nextUrl], { concurrency: 1 });
-  }, [apiBase, currentImageIndex, item.images, item.thumbnailUrls, item.displayUrls, nearViewport, totalImages]);
+  }, [
+    apiBase,
+    currentImageIndex,
+    item.images,
+    item.thumbnailUrls,
+    item.displayUrls,
+    nearViewport,
+    totalImages,
+  ]);
 
   const openMobileDetails = () => {
     setShowMobileDetails(true);
@@ -383,7 +398,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   }, [item.addedToFav, item.favCount]);
 
   const syncFavoriteState = async () => {
-    if (favoriteSyncingRef.current) return;
+    if (favoriteSyncingRef.current) {
+      return;
+    }
 
     favoriteSyncingRef.current = true;
 
@@ -400,25 +417,23 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
           if (desiredFavoritedRef.current === target) {
             desiredFavoritedRef.current = serverFavoritedRef.current;
             setFavorited(serverFavoritedRef.current);
-            setFavCount((prev) =>
-              Math.max(prev + (serverFavoritedRef.current ? 1 : -1), 0)
-            );
+            setFavCount((prev) => Math.max(prev + (serverFavoritedRef.current ? 1 : -1), 0));
           }
 
           break;
         }
 
         serverFavoritedRef.current = target;
-        window.dispatchEvent(new CustomEvent('fiza:favorites-changed', {
-          detail: { kind: 'post', id: item.id, saved: target },
-        }));
+        window.dispatchEvent(
+          new CustomEvent('fiza:favorites-changed', {
+            detail: { kind: 'post', id: item.id, saved: target },
+          })
+        );
       }
     } catch (err) {
       desiredFavoritedRef.current = serverFavoritedRef.current;
       setFavorited(serverFavoritedRef.current);
-      setFavCount((prev) =>
-        Math.max(prev + (serverFavoritedRef.current ? 1 : -1), 0)
-      );
+      setFavCount((prev) => Math.max(prev + (serverFavoritedRef.current ? 1 : -1), 0));
       // eslint-disable-next-line no-console
       console.error('Error toggling favorite', err);
     } finally {
@@ -441,7 +456,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   };
 
   const syncLikeState = async () => {
-    if (likeSyncingRef.current) return;
+    if (likeSyncingRef.current) {
+      return;
+    }
 
     likeSyncingRef.current = true;
 
@@ -458,9 +475,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
           if (desiredLikedRef.current === target) {
             desiredLikedRef.current = serverLikedRef.current;
             setLiked(serverLikedRef.current);
-            setLikeCount((prev) =>
-              Math.max(prev + (serverLikedRef.current ? 1 : -1), 0)
-            );
+            setLikeCount((prev) => Math.max(prev + (serverLikedRef.current ? 1 : -1), 0));
           }
 
           break;
@@ -554,7 +569,9 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
   };
 
   const handleOpenDesigner = (username: unknown) => {
-    if (!username || !onOpenDesigner) return;
+    if (!username || !onOpenDesigner) {
+      return;
+    }
 
     onOpenDesigner(String(username));
   };
@@ -568,14 +585,14 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
       {/* Mobile media stays unobstructed; profile and actions live below the image. */}
 
       {/* Left side */}
-      <motion.div
-        className="flex w-full flex-col items-center p-0 md:p-[10px]"
-      >
+      <motion.div className="flex w-full flex-col items-center p-0 md:p-[10px]">
         <div
           ref={setMediaNode}
           onClick={() => {
             // docs/fiza-public-share-navigation-qa-20261118.md: swipes navigate images only.
-            if (Date.now() - lastMediaSwipeAt.current > 450) openMobileDetails();
+            if (Date.now() - lastMediaSwipeAt.current > 450) {
+              openMobileDetails();
+            }
           }}
           className={`relative flex w-full items-center justify-center overflow-hidden bg-[#F8F9FB] md:rounded-[26px] md:border md:border-[#F0EEF7] ${
             currentMediaUrl && !mediaFailed
@@ -627,12 +644,16 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                   }}
                   onError={() => {
                     setMediaLoaded(false);
+
                     if (usePublishedPreview) {
-                      console.warn('[Fiza CDN] optimized preview failed; trying public portfolio CDN', {
-                        postId: item.id,
-                        imageIndex: currentImageIndex,
-                        hasPortfolioCdn: Boolean(publicPortfolioUrl),
-                      });
+                      console.warn(
+                        '[Fiza CDN] optimized preview failed; trying public portfolio CDN',
+                        {
+                          postId: item.id,
+                          imageIndex: currentImageIndex,
+                          hasPortfolioCdn: Boolean(publicPortfolioUrl),
+                        }
+                      );
                       setFailedPreviewKey(previewKey);
                     } else if (usePortfolioCdn) {
                       console.warn('[Fiza CDN] public portfolio CDN failed; using original', {
@@ -671,9 +692,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                   }}
                   aria-label={`Show image ${index + 1}`}
                   className={`rounded-full shadow-sm ${
-                    index === currentImageIndex
-                      ? 'w-2 h-2 bg-white'
-                      : 'w-1.5 h-1.5 bg-white/60'
+                    index === currentImageIndex ? 'w-2 h-2 bg-white' : 'w-1.5 h-1.5 bg-white/60'
                   }`}
                 />
               ))}
@@ -710,8 +729,12 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
             <span className="font-medium ">{favCount}</span>
           </button>
 
-          <button type="button" onClick={() => setCommentsOpen(true)}
-            className="text-xs font-bold text-[#5F3055]" aria-label="Comments on this post">
+          <button
+            type="button"
+            onClick={() => setCommentsOpen(true)}
+            className="text-xs font-bold text-[#5F3055]"
+            aria-label="Comments on this post"
+          >
             Comments{item.commentsCount ? ` · ${item.commentsCount}` : ''}
           </button>
           <>
@@ -792,8 +815,8 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                   Created with @{businessCreation.username}.
                   {businessCreation.pieceNames.length > 0
                     ? ` Pieces: ${businessCreation.pieceNames.join(', ')}.`
-                    : ''}
-                  {' '}The business confirms pricing, options and availability.
+                    : ''}{' '}
+                  The business confirms pricing, options and availability.
                 </p>
                 {businessCreation.optionLabels.length > 0 && (
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[#625565]">
@@ -804,14 +827,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
                 )}
                 {businessCreation.materials.length > 0 && (
                   <div className="mt-2 border-t border-[#E6DBE7] pt-2">
-                    <p className="text-xs font-bold text-[#5F3055]">
-                      Saved material choices
-                    </p>
+                    <p className="text-xs font-bold text-[#5F3055]">Saved material choices</p>
                     {businessCreation.materials.map((material, index) => (
-                      <p key={`${material.productId}:${index}`}
-                        className="mt-1 text-xs text-[#716575]">
+                      <p
+                        key={`${material.productId}:${index}`}
+                        className="mt-1 text-xs text-[#716575]"
+                      >
                         {material.productName} · {material.variantLabel || 'Variant not selected'}
-                        {' · '}{materialPlacementSummary(material)}
+                        {' · '}
+                        {materialPlacementSummary(material)}
                       </p>
                     ))}
                     <p className="mt-2 text-[11px] text-[#8D7485]">
@@ -850,8 +874,8 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
           )}
           {designRoute.kind === 'business-unavailable' && (
             <p role="status" className="rounded-xl bg-[#FFF6F5] p-3 text-xs text-[#925750]">
-              Original business details are unavailable. This design cannot be
-              moved to a different business.
+              Original business details are unavailable. This design cannot be moved to a different
+              business.
             </p>
           )}
           {designRoute.kind === 'unknown' && item.platForm !== 'DARZEE' && (
@@ -868,224 +892,249 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
         createPortal(
           <AnimatePresence>
             {showMobileDetails && (
-          <motion.div
-            className="fixed inset-0 z-[120] flex items-end bg-black/35 md:items-stretch md:justify-end"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
-            onClick={closeMobileDetails}
-          >
-            <motion.div
-              className="w-full max-h-[78dvh] overflow-y-auto rounded-t-[28px] bg-white px-5 pt-4 pb-8 shadow-2xl md:h-full md:max-h-full md:max-w-[440px] md:rounded-none"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="w-10 h-1 rounded-full bg-[#D8D1DA] mx-auto mb-4" />
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="text-xl font-extrabold text-[#18111C]">{outfitName}</h2>
-                  <div className="flex items-center gap-2 mt-2">
-                    <img
-                      src={getProfilePic()}
-                onError={(event) => {
-                  if (item.platForm === 'DARZEE') {
-                    fallbackPublicBusinessProfileImage(
-                      event.currentTarget,
-                      item.userInfo?.profilePictureCdnUrl,
-                      item.userInfo?.profilePicture
-                    );
-                  }
-                }}
-                      alt=""
-                      className="w-7 h-7 rounded-full object-cover"
-                    />
-                    <span className="text-sm font-bold text-[#5F3055] truncate">
-                      {designerName}
-                    </span>
-                    {trustedBusiness && <TrustedBusinessBadge size={16} />}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeMobileDetails}
-                  aria-label="Close"
-                  className="w-10 h-10 rounded-full bg-[#F5F2F6] text-xl font-bold"
+              <motion.div
+                className="fixed inset-0 z-[120] flex items-end bg-black/35 md:items-stretch md:justify-end"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                onClick={closeMobileDetails}
+              >
+                <motion.div
+                  className="w-full max-h-[78dvh] overflow-y-auto rounded-t-[28px] bg-white px-5 pt-4 pb-8 shadow-2xl md:h-full md:max-h-full md:max-w-[440px] md:rounded-none"
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                  onClick={(event) => event.stopPropagation()}
                 >
-                  ×
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
-                <button
-                  type="button"
-                  onClick={handleLikeToggle}
-                  className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm flex items-center justify-center gap-2"
-                >
-                  <img src={liked ? like : notlike} alt="" className="h-5" /> {likeCount}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleFavoriteToggle}
-                  className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm flex items-center justify-center gap-2"
-                >
-                  <img src={favorited ? favorite : notfavorite} alt="" className="h-5" /> {favCount}
-                </button>
-                <button type="button" onClick={() => setCommentsOpen(true)}
-                  className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm">Comments</button>
-                <button
-                  type="button"
-                  onClick={handleeWhatsAppClick}
-                  className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm flex items-center justify-center gap-2"
-                >
-                  <img src={what} alt="" className="h-5" /> Share
-                </button>
-              </div>
-
-              <div className="mt-5 rounded-2xl bg-[#F8F9FB] border border-[#ECE9F0] p-4">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#8A808D]">Details</p>
-                <p className="mt-2 text-sm text-[#4F4651]">
-                  {formatTimeline(item.createdAt, item.platForm)}
-                </p>
-                <p className="mt-1 text-sm text-[#4F4651]">{formatAddress(item.address)}</p>
-              </div>
-
-              {businessCreation && (
-                <div className="mt-4 space-y-3">
-                  {linkedService && (
-                    <section className="rounded-2xl border border-[#E7DFEA] bg-white p-3">
-                      <h3 className="text-xs font-extrabold text-[#5F3055]">Merchant service</h3>
-                      <p className="mt-1 text-xs text-[#6E6375]">
-                        {linkedService.priceRangeLabel
-                          ? `Catalog range: ${linkedService.priceRangeLabel}`
-                          : linkedService.priceLabel
-                            ? `Catalog price: ${linkedService.priceLabel}`
-                            : 'Price confirmed during configuration'}
-                        {' · '}Final price may change with selected options and materials.
-                      </p>
-                      <div className="mt-2">
-                        <PublicCommerceReviews
-                          username={businessCreation.username}
-                          type="service"
-                          itemId={businessCreation.serviceId}
-                          compact
-                          allowLocalSampleToggle={false}
+                  <div className="w-10 h-1 rounded-full bg-[#D8D1DA] mx-auto mb-4" />
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="text-xl font-extrabold text-[#18111C]">{outfitName}</h2>
+                      <div className="flex items-center gap-2 mt-2">
+                        <img
+                          src={getProfilePic()}
+                          onError={(event) => {
+                            if (item.platForm === 'DARZEE') {
+                              fallbackPublicBusinessProfileImage(
+                                event.currentTarget,
+                                item.userInfo?.profilePictureCdnUrl,
+                                item.userInfo?.profilePicture
+                              );
+                            }
+                          }}
+                          alt=""
+                          className="w-7 h-7 rounded-full object-cover"
                         />
+                        <span className="text-sm font-bold text-[#5F3055] truncate">
+                          {designerName}
+                        </span>
+                        {trustedBusiness && <TrustedBusinessBadge size={16} />}
                       </div>
-                    </section>
-                  )}
-                  <details className="rounded-2xl border border-[#ECE3EC] bg-[#FAF7FA] p-3">
-                    <summary className="cursor-pointer text-sm font-bold text-[#5F3055]">
-                      Design details · {businessCreation.serviceName}
-                    </summary>
-                    <p className="mt-2 text-xs text-[#6B5F6E]">
-                      Originally designed with @{businessCreation.username}.
-                      {businessCreation.pieceNames.length > 0
-                        ? ` Pieces: ${businessCreation.pieceNames.join(', ')}.` : ''}
-                      {' '}Real options and final pricing must be reviewed with the business.
-                      Customer measurements and private instructions are not public.
-                    </p>
-                    {businessCreation.optionLabels.length > 0 && (
-                      <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#625565]">
-                        {businessCreation.optionLabels.map((label, index) => (
-                          <li key={index}>{label}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {businessCreation.materials.length > 0 && (
-                      <div className="mt-3 border-t border-[#E6DBE7] pt-2">
-                        <p className="text-xs font-bold text-[#5F3055]">
-                          Catalog items chosen by the creator
-                        </p>
-                        <div className="mt-2 space-y-2">
-                          {businessCreation.materials.map((material, index) => (
-                            <div key={`${material.productId}:${index}`} className="text-xs">
-                              <p className="font-semibold">{material.productName}</p>
-                              <p className="text-[#716575]">
-                                {material.variantLabel || 'Variant not selected'}
-                                {' · '}{materialPlacementSummary(material)}
-                                {material.mode === 'order'
-                                  ? ` · Quantity ${material.quantity}` : ' · Visual reference'}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="mt-2 text-[11px] text-[#8D7485]">
-                          This is a saved design recipe, not merchant approval or verified stock.
-                          Material changes require customizing a new version.
-                          This image is not an approved merchant listing.
-                        </p>
-                      </div>
-                    )}
-                  </details>
-                  <button type="button" onClick={() => {
-                    closeMobileDetails();
-                    onOpenBusinessCreation?.(businessCreation, 'shop');
-                  }}
-                    className="w-full rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-extrabold text-white">
-                    Review design with this business
-                  </button>
-                  <button type="button" onClick={() => {
-                    closeMobileDetails();
-                    onOpenBusinessCreation?.(businessCreation, 'customize');
-                  }}
-                    className="w-full rounded-2xl border border-[#D4C5D5] px-4 py-3 text-sm font-extrabold text-[#5F3055]">
-                    Customize this design
-                  </button>
-                  <p className="rounded-xl bg-[#F6F0F6] px-3 py-2 text-xs text-[#6A5570]">
-                    This design can only be bought from @{businessCreation.username}.
-                    For a different business, start a new design independently.
-                  </p>
-                </div>
-              )}
-              {freeReference && onFindBusinesses && (
-                <button type="button" onClick={() => {
-                  closeMobileDetails();
-                  onFindBusinesses(freeReference);
-                }}
-                  className="mt-4 w-full rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white">
-                  Find businesses for this design
-                </button>
-              )}
-              {designRoute.kind === 'business-unavailable' && (
-                <p role="status" className="mt-4 rounded-xl bg-[#FFF6F5] p-3 text-xs text-[#8F5954]">
-                  This design belongs to its original business, but the public
-                  business details are not available yet. Shopping with another
-                  business is not permitted.
-                </p>
-              )}
-              {designRoute.kind === 'unknown' && item.platForm !== 'DARZEE' && (
-                <p role="status" className="mt-4 rounded-xl bg-[#F7F3F7] p-3 text-xs text-[#716378]">
-                  Fiza is verifying whether this design was created freely or
-                  with a business. Business search is unavailable until verified.
-                </p>
-              )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={closeMobileDetails}
+                      aria-label="Close"
+                      className="w-10 h-10 rounded-full bg-[#F5F2F6] text-xl font-bold"
+                    >
+                      ×
+                    </button>
+                  </div>
 
-              {item.platForm === 'DARZEE' && (
-                <div className="grid grid-cols-2 gap-3 mt-4">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDesigner(item?.portfolioUserName)}
-                    className="rounded-2xl bg-[#F5EEF6] text-[#5F3055] py-3 font-extrabold"
-                  >
-                    View business
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleWhatsAppClick(item.socialMedia?.whatsapp || '')
-                    }
-                    className="rounded-2xl bg-[#238C5A] text-white py-3 font-extrabold"
-                  >
-                    WhatsApp
-                  </button>
-                </div>
-              )}
-            </motion.div>
-          </motion.div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
+                    <button
+                      type="button"
+                      onClick={handleLikeToggle}
+                      className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm flex items-center justify-center gap-2"
+                    >
+                      <img src={liked ? like : notlike} alt="" className="h-5" /> {likeCount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleFavoriteToggle}
+                      className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm flex items-center justify-center gap-2"
+                    >
+                      <img src={favorited ? favorite : notfavorite} alt="" className="h-5" />{' '}
+                      {favCount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCommentsOpen(true)}
+                      className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm"
+                    >
+                      Comments
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleeWhatsAppClick}
+                      className="rounded-2xl border border-[#E8E2EA] py-3 font-bold text-sm flex items-center justify-center gap-2"
+                    >
+                      <img src={what} alt="" className="h-5" /> Share
+                    </button>
+                  </div>
+
+                  <div className="mt-5 rounded-2xl bg-[#F8F9FB] border border-[#ECE9F0] p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#8A808D]">
+                      Details
+                    </p>
+                    <p className="mt-2 text-sm text-[#4F4651]">
+                      {formatTimeline(item.createdAt, item.platForm)}
+                    </p>
+                    <p className="mt-1 text-sm text-[#4F4651]">{formatAddress(item.address)}</p>
+                  </div>
+
+                  {businessCreation && (
+                    <div className="mt-4 space-y-3">
+                      {linkedService && (
+                        <section className="rounded-2xl border border-[#E7DFEA] bg-white p-3">
+                          <h3 className="text-xs font-extrabold text-[#5F3055]">
+                            Merchant service
+                          </h3>
+                          <p className="mt-1 text-xs text-[#6E6375]">
+                            {linkedService.priceRangeLabel
+                              ? `Catalog range: ${linkedService.priceRangeLabel}`
+                              : linkedService.priceLabel
+                                ? `Catalog price: ${linkedService.priceLabel}`
+                                : 'Price confirmed during configuration'}
+                            {' · '}Final price may change with selected options and materials.
+                          </p>
+                          <div className="mt-2">
+                            <PublicCommerceReviews
+                              username={businessCreation.username}
+                              type="service"
+                              itemId={businessCreation.serviceId}
+                              compact
+                              allowLocalSampleToggle={false}
+                            />
+                          </div>
+                        </section>
+                      )}
+                      <details className="rounded-2xl border border-[#ECE3EC] bg-[#FAF7FA] p-3">
+                        <summary className="cursor-pointer text-sm font-bold text-[#5F3055]">
+                          Design details · {businessCreation.serviceName}
+                        </summary>
+                        <p className="mt-2 text-xs text-[#6B5F6E]">
+                          Originally designed with @{businessCreation.username}.
+                          {businessCreation.pieceNames.length > 0
+                            ? ` Pieces: ${businessCreation.pieceNames.join(', ')}.`
+                            : ''}{' '}
+                          Real options and final pricing must be reviewed with the business.
+                          Customer measurements and private instructions are not public.
+                        </p>
+                        {businessCreation.optionLabels.length > 0 && (
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#625565]">
+                            {businessCreation.optionLabels.map((label, index) => (
+                              <li key={index}>{label}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {businessCreation.materials.length > 0 && (
+                          <div className="mt-3 border-t border-[#E6DBE7] pt-2">
+                            <p className="text-xs font-bold text-[#5F3055]">
+                              Catalog items chosen by the creator
+                            </p>
+                            <div className="mt-2 space-y-2">
+                              {businessCreation.materials.map((material, index) => (
+                                <div key={`${material.productId}:${index}`} className="text-xs">
+                                  <p className="font-semibold">{material.productName}</p>
+                                  <p className="text-[#716575]">
+                                    {material.variantLabel || 'Variant not selected'}
+                                    {' · '}
+                                    {materialPlacementSummary(material)}
+                                    {material.mode === 'order'
+                                      ? ` · Quantity ${material.quantity}`
+                                      : ' · Visual reference'}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                            <p className="mt-2 text-[11px] text-[#8D7485]">
+                              This is a saved design recipe, not merchant approval or verified
+                              stock. Material changes require customizing a new version. This image
+                              is not an approved merchant listing.
+                            </p>
+                          </div>
+                        )}
+                      </details>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeMobileDetails();
+                          onOpenBusinessCreation?.(businessCreation, 'shop');
+                        }}
+                        className="w-full rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-extrabold text-white"
+                      >
+                        Review design with this business
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeMobileDetails();
+                          onOpenBusinessCreation?.(businessCreation, 'customize');
+                        }}
+                        className="w-full rounded-2xl border border-[#D4C5D5] px-4 py-3 text-sm font-extrabold text-[#5F3055]"
+                      >
+                        Customize this design
+                      </button>
+                      <p className="rounded-xl bg-[#F6F0F6] px-3 py-2 text-xs text-[#6A5570]">
+                        This design can only be bought from @{businessCreation.username}. For a
+                        different business, start a new design independently.
+                      </p>
+                    </div>
+                  )}
+                  {freeReference && onFindBusinesses && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMobileDetails();
+                        onFindBusinesses(freeReference);
+                      }}
+                      className="mt-4 w-full rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white"
+                    >
+                      Find businesses for this design
+                    </button>
+                  )}
+                  {designRoute.kind === 'business-unavailable' && (
+                    <p
+                      role="status"
+                      className="mt-4 rounded-xl bg-[#FFF6F5] p-3 text-xs text-[#8F5954]"
+                    >
+                      This design belongs to its original business, but the public business details
+                      are not available yet. Shopping with another business is not permitted.
+                    </p>
+                  )}
+                  {designRoute.kind === 'unknown' && item.platForm !== 'DARZEE' && (
+                    <p
+                      role="status"
+                      className="mt-4 rounded-xl bg-[#F7F3F7] p-3 text-xs text-[#716378]"
+                    >
+                      Fiza is verifying whether this design was created freely or with a business.
+                      Business search is unavailable until verified.
+                    </p>
+                  )}
+
+                  {item.platForm === 'DARZEE' && (
+                    <div className="grid grid-cols-2 gap-3 mt-4">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDesigner(item?.portfolioUserName)}
+                        className="rounded-2xl bg-[#F5EEF6] text-[#5F3055] py-3 font-extrabold"
+                      >
+                        View business
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleWhatsAppClick(item.socialMedia?.whatsapp || '')}
+                        className="rounded-2xl bg-[#238C5A] text-white py-3 font-extrabold"
+                      >
+                        WhatsApp
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              </motion.div>
             )}
           </AnimatePresence>,
           document.body
@@ -1117,15 +1166,17 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
             shareDisabled={whatsAppLoading}
           />
         }
-        reviews={businessCreation && linkedService ? (
-          <PublicCommerceReviews
-            username={businessCreation.username}
-            type="service"
-            itemId={businessCreation.serviceId}
-            compact
-            allowLocalSampleToggle={false}
-          />
-        ) : undefined}
+        reviews={
+          businessCreation && linkedService ? (
+            <PublicCommerceReviews
+              username={businessCreation.username}
+              type="service"
+              itemId={businessCreation.serviceId}
+              compact
+              allowLocalSampleToggle={false}
+            />
+          ) : undefined
+        }
         commerce={
           businessCreation
             ? {
@@ -1144,10 +1195,11 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
               : undefined
         }
       />
-      {commentsOpen && createPortal(
-        <CollectiveCommentsSheet postId={item.id} onClose={() => setCommentsOpen(false)} />,
-        document.body
-      )}
+      {commentsOpen &&
+        createPortal(
+          <CollectiveCommentsSheet postId={item.id} onClose={() => setCommentsOpen(false)} />,
+          document.body
+        )}
     </motion.div>
   );
 };

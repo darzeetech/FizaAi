@@ -14,6 +14,7 @@ jest.mock('./aifiza', () => {
 
       React.useEffect(() => {
         mockFizaMount();
+
         return () => mockFizaUnmount();
       }, []);
 
@@ -28,6 +29,7 @@ jest.mock('./aifiza', () => {
 
 jest.mock('../../features/commerce', () => {
   const React = require('react');
+
   return {
     FizaCartProvider: ({ children }: { children: React.ReactNode }) =>
       React.createElement(React.Fragment, null, children),
@@ -36,9 +38,14 @@ jest.mock('../../features/commerce', () => {
 
 jest.mock('../../features/notifications/MarketplaceInboxContext', () => {
   const React = require('react');
+
   return {
     MarketplaceInboxProvider: ({ owner, children }: { owner: string; children: React.ReactNode }) =>
-      React.createElement('section', { 'data-testid': 'inbox-owner', 'data-owner': owner }, children),
+      React.createElement(
+        'section',
+        { 'data-testid': 'inbox-owner', 'data-owner': owner },
+        children
+      ),
   };
 });
 
@@ -53,10 +60,13 @@ jest.mock('../../features/commerce/preview/previewCommerce', () => ({
 
 function tokenFor(sub: string) {
   const header = window.btoa(JSON.stringify({ alg: 'none' }));
-  const payload = window.btoa(JSON.stringify({
-    sub,
-    exp: Math.floor(Date.now() / 1000) + 3600,
-  }));
+  const payload = window.btoa(
+    JSON.stringify({
+      sub,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    })
+  );
+
   return `${header}.${payload}.test-only-signature`;
 }
 
@@ -83,8 +93,7 @@ describe('Fiza AI auth-owner lifecycle', () => {
       'data-owner',
       'verified:qa-account-a'
     );
-    expect(screen.getByRole('textbox', { name: 'Studio draft' }))
-      .toHaveValue('in-progress-design');
+    expect(screen.getByRole('textbox', { name: 'Studio draft' })).toHaveValue('in-progress-design');
     expect(mockFizaMount).toHaveBeenCalledTimes(1);
     expect(mockFizaUnmount).not.toHaveBeenCalled();
   });
@@ -103,8 +112,7 @@ describe('Fiza AI auth-owner lifecycle', () => {
       'data-owner',
       'verified:qa-account-b'
     );
-    expect(screen.getByRole('textbox', { name: 'Studio draft' }))
-      .toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Studio draft' })).toHaveValue('');
     expect(mockFizaMount).toHaveBeenCalledTimes(2);
     expect(mockFizaUnmount).toHaveBeenCalledTimes(1);
   });

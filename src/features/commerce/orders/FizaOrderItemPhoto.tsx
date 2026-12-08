@@ -13,17 +13,18 @@ const asObject = (value: unknown): Record<string, unknown> =>
     : {};
 
 const safeUrl = (value: unknown): string => {
-  if (typeof value !== 'string') return '';
+  if (typeof value !== 'string') {
+    return '';
+  }
   const url = value.trim();
+
   return /^https:\/\//i.test(url) || /^\/[^/]/.test(url) ? url : '';
 };
 
 export function orderItemPhotoSources(item: CustomerOrderItem): string[] {
   const ready = asObject(item.ready_made_outfit_meta);
   const custom = asObject(item.custom_outfit_meta);
-  const cloth = Array.isArray(item.cloth_image_file_details)
-    ? item.cloth_image_file_details
-    : [];
+  const cloth = Array.isArray(item.cloth_image_file_details) ? item.cloth_image_file_details : [];
 
   const candidates = [
     ready.image_url,
@@ -31,6 +32,7 @@ export function orderItemPhotoSources(item: CustomerOrderItem): string[] {
     item.outfit_type_image_link,
     ...cloth.map((entry) => {
       const file = asObject(entry);
+
       return typeof entry === 'string'
         ? entry
         : file.short_lived_url || file.url || file.file_url || file.link;
@@ -76,7 +78,9 @@ export default function FizaOrderItemPhoto({
       loading="lazy"
       className="h-16 w-16 shrink-0 rounded-xl object-cover"
       onError={() => {
-        if (index + 1 >= sources.length) onAllFailed?.();
+        if (index + 1 >= sources.length) {
+          onAllFailed?.();
+        }
         setIndex((current) => Math.min(sources.length, current + 1));
       }}
     />

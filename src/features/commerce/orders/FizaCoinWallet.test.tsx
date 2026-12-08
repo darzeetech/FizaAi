@@ -18,16 +18,18 @@ const opportunities: ReviewRewardOpportunities = {
   max_coins_per_item: 10,
   earned_review_coins: 5,
   rewardable_coins_total: 40,
-  items: [{
-    order_id: 4112,
-    item_id: 10,
-    boutique_order_id: 1608,
-    business_name: 'Example Boutique',
-    business_username: 'example',
-    item_name: 'Kurta',
-    remaining_coins: 5,
-    previously_awarded_coins: 5,
-  }],
+  items: [
+    {
+      order_id: 4112,
+      item_id: 10,
+      boutique_order_id: 1608,
+      business_name: 'Example Boutique',
+      business_username: 'example',
+      item_name: 'Kurta',
+      remaining_coins: 5,
+      previously_awarded_coins: 5,
+    },
+  ],
 };
 
 describe('Fiza Earn and Buy Coins wallet', () => {
@@ -42,7 +44,10 @@ describe('Fiza Earn and Buy Coins wallet', () => {
         onReviewOrder={onReviewOrder}
       />
     );
-    expect(screen.getByRole('tab', { name: 'Earn Coins' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Earn Coins' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
     expect(screen.getByText('300 Coins')).toBeTruthy();
     expect(screen.getByText('35 Coins')).toBeTruthy();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '40');

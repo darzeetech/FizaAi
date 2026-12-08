@@ -12,7 +12,8 @@ describe('Offline merchant phone linking message', () => {
   });
   it('does not invent a merchant contact number', () => {
     expect(businessMessagingLinks('', 'Please link my order')).toEqual({
-      whatsapp:null, sms:null,
+      whatsapp: null,
+      sms: null,
     });
   });
 });

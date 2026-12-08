@@ -1,16 +1,25 @@
 import { createFizaCartDraft } from '../cart/createFizaCartDraft';
-import { buildCustomerCheckoutItems, buildCustomerCheckoutPrepareBody } from './customerCheckoutApi';
+import {
+  buildCustomerCheckoutItems,
+  buildCustomerCheckoutPrepareBody,
+} from './customerCheckoutApi';
 
 describe('Fiza multi-merchant customer checkout payload', () => {
   it('opts into quote-first without providing browser amounts or merchant ownership', () => {
     const line = createFizaCartDraft({
-      boutiqueId: 121, portfolioId: null, username: 'backend12345',
-      item: { id: 190, name: 'Suit', type: 'service' }, configuration: {},
+      boutiqueId: 121,
+      portfolioId: null,
+      username: 'backend12345',
+      item: { id: 190, name: 'Suit', type: 'service' },
+      configuration: {},
     });
     const payload = buildCustomerCheckoutPrepareBody({
-      username: 'backend12345', idempotencyKey: 'unique-original',
-      provider: 'RAZORPAY', fulfillment: 'pickup', addressId: null,
-      customer: {first_name: 'Verified', last_name: 'Customer'},
+      username: 'backend12345',
+      idempotencyKey: 'unique-original',
+      provider: 'RAZORPAY',
+      fulfillment: 'pickup',
+      addressId: null,
+      customer: { first_name: 'Verified', last_name: 'Customer' },
       items: [line],
     });
     expect(payload).toMatchObject({
@@ -19,7 +28,9 @@ describe('Fiza multi-merchant customer checkout payload', () => {
       defer_gateway_initialization: true,
       checkout_source: 'FIZA_AI',
     });
-    expect(JSON.stringify(payload)).not.toMatch(/razorpay_order_id|payment_intent_id|boutique_id|customer_id|shipping_charge/i);
+    expect(JSON.stringify(payload)).not.toMatch(
+      /razorpay_order_id|payment_intent_id|boutique_id|customer_id|shipping_charge/i
+    );
   });
   it('submits only the selected real product/variant IDs and quantity', () => {
     const draft = createFizaCartDraft({
@@ -68,10 +79,7 @@ describe('Fiza multi-merchant customer checkout payload', () => {
                 id: 45,
                 key: 'Lapel',
                 type: 'SINGLE_SELECT',
-                values: [
-                  { field_label: 'Peak' },
-                  { field_label: 'Notched' },
-                ],
+                values: [{ field_label: 'Peak' }, { field_label: 'Notched' }],
               },
             ],
           },
@@ -79,12 +87,14 @@ describe('Fiza multi-merchant customer checkout payload', () => {
             id: 19,
             name: 'Waistcoat',
             measurements: [{ id: 10, name: 'Waist' }],
-            optionGroups: [{
-              id: 88,
-              key: 'Lapel',
-              type: 'SINGLE_SELECT',
-              values: [{ field_label: 'Notched' }],
-            }],
+            optionGroups: [
+              {
+                id: 88,
+                key: 'Lapel',
+                type: 'SINGLE_SELECT',
+                values: [{ field_label: 'Notched' }],
+              },
+            ],
           },
         ],
       },
@@ -101,17 +111,23 @@ describe('Fiza multi-merchant customer checkout payload', () => {
         single_select: [
           { origin_id: 45, label: 'Lapel', values: ['Peak'], number_of_selection: 1 },
         ],
-        multi_select: [], input_number: [], multi_line_text: [],
+        multi_select: [],
+        input_number: [],
+        multi_line_text: [],
       },
       {
         atomic_outfit_id: 19,
         single_select: [
           { origin_id: 88, label: 'Lapel', values: ['Notched'], number_of_selection: 1 },
         ],
-        multi_select: [], input_number: [], multi_line_text: [],
+        multi_select: [],
+        input_number: [],
+        multi_line_text: [],
       },
     ]);
-    expect(JSON.stringify(body)).not.toMatch(/boutique_id|customer_id|amount|payment_provider|shipping_charge/i);
+    expect(JSON.stringify(body)).not.toMatch(
+      /boutique_id|customer_id|amount|payment_provider|shipping_charge/i
+    );
   });
 
   it('rejects a selected variant without backend ID', () => {
@@ -122,8 +138,7 @@ describe('Fiza multi-merchant customer checkout payload', () => {
       item: { id: 755, name: 'Shirt', type: 'product' },
       configuration: { variants: { size: 'L' } },
     });
-    expect(() => buildCustomerCheckoutItems([draft]))
-      .toThrow('Select a valid variant');
+    expect(() => buildCustomerCheckoutItems([draft])).toThrow('Select a valid variant');
   });
 
   it('allows services with no measurements or options selected', () => {
@@ -143,63 +158,77 @@ describe('Fiza multi-merchant customer checkout payload', () => {
   it('shows a Fiza AI image in cart but excludes it from the Darzee checkout write payload', () => {
     const imageUrl = 'https://images.example.test/customer-ai-suit.png';
     const draft = createFizaCartDraft({
-      boutiqueId: 121, portfolioId: null, username: 'backend12345',
+      boutiqueId: 121,
+      portfolioId: null,
+      username: 'backend12345',
       item: { id: 190, name: '3 Piece Mens Suit', type: 'service' },
       configuration: { notes: 'Tailored suit', measurements: {}, options: {} },
       display: {
         imageUrl,
         aiDesignImageUrl: imageUrl,
         originalItemImageUrl: 'https://images.example.test/merchant-suit.jpg',
-        basePrice: 8200, unitPrice: 8200, currency: 'INR',
+        basePrice: 8200,
+        unitPrice: 8200,
+        currency: 'INR',
       },
     });
     expect(draft.display?.imageUrl).toBe(imageUrl);
     const [body] = buildCustomerCheckoutItems([draft]);
     expect(body.origin_type).toBe('SERVICE');
     expect(body.custom_outfit_id).toBe(190);
-    expect(JSON.stringify(body)).not.toMatch(/customer-ai-suit|merchant-suit|imageUrl|image_url|designImage|8200/);
+    expect(JSON.stringify(body)).not.toMatch(
+      /customer-ai-suit|merchant-suit|imageUrl|image_url|designImage|8200/
+    );
   });
   it('forwards selected AI version IDs without browser image URLs', () => {
     const draft = createFizaCartDraft({
-      boutiqueId: 11, portfolioId: null, username: 'shop-a',
-      item: {id: 190, type: 'service', name: 'Suit'},
-      quantity: 1, configuration: {},
+      boutiqueId: 11,
+      portfolioId: null,
+      username: 'shop-a',
+      item: { id: 190, type: 'service', name: 'Suit' },
+      quantity: 1,
+      configuration: {},
       serviceImageSources: [
-        {type: 'AI_VERSION', imageVersionId: 72},
-        {type: 'AI_VERSION', imageVersionId: 73},
+        { type: 'AI_VERSION', imageVersionId: 72 },
+        { type: 'AI_VERSION', imageVersionId: 73 },
       ],
       display: {
         imageUrl: 'https://image.test/preview.png',
         aiDesignImageUrl: 'https://image.test/preview.png',
-        basePrice: 7000, unitPrice: 7000, currency: 'INR',
+        basePrice: 7000,
+        unitPrice: 7000,
+        currency: 'INR',
       },
     });
     const [body] = buildCustomerCheckoutItems([draft]);
     expect(body.service_image_sources).toEqual([
-      {type: 'AI_VERSION', image_version_id: 72},
-      {type: 'AI_VERSION', image_version_id: 73},
+      { type: 'AI_VERSION', image_version_id: 72 },
+      { type: 'AI_VERSION', image_version_id: 73 },
     ]);
     expect(JSON.stringify(body)).not.toMatch(/preview.png|image_url|7000/);
   });
 
   it('forwards service review photo IDs, not product-review images', () => {
     const service = createFizaCartDraft({
-      boutiqueId: 11, portfolioId: null, username: 'shop-a',
-      item: {id: 190, type: 'service', name: 'Haircut'},
+      boutiqueId: 11,
+      portfolioId: null,
+      username: 'shop-a',
+      item: { id: 190, type: 'service', name: 'Haircut' },
       configuration: {},
-      serviceImageSources: [{type: 'REVIEW_PHOTO', reviewId: 8, mediaId: 14}],
+      serviceImageSources: [{ type: 'REVIEW_PHOTO', reviewId: 8, mediaId: 14 }],
     });
     expect(buildCustomerCheckoutItems([service])[0].service_image_sources).toEqual([
-      {type: 'REVIEW_PHOTO', review_id: 8, media_id: 14},
+      { type: 'REVIEW_PHOTO', review_id: 8, media_id: 14 },
     ]);
     const product = createFizaCartDraft({
-      boutiqueId: 11, portfolioId: null, username: 'shop-a',
-      item: {id: 755, type: 'product', name: 'Shirt'},
-      configuration: {backendVariantId: 920},
-      serviceImageSources: [{type: 'REVIEW_PHOTO', reviewId: 8, mediaId: 14}],
+      boutiqueId: 11,
+      portfolioId: null,
+      username: 'shop-a',
+      item: { id: 755, type: 'product', name: 'Shirt' },
+      configuration: { backendVariantId: 920 },
+      serviceImageSources: [{ type: 'REVIEW_PHOTO', reviewId: 8, mediaId: 14 }],
     });
     expect(product.serviceImageSources).toBeUndefined();
     expect(buildCustomerCheckoutItems([product])[0]).not.toHaveProperty('service_image_sources');
   });
-
 });

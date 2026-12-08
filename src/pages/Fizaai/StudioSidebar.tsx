@@ -12,16 +12,17 @@ import star from '../../assets/images/star.png';
 import './sidebar.css';
 import { FaChevronDown } from 'react-icons/fa';
 import { FiPlus, FiSearch, FiSidebar, FiX } from 'react-icons/fi';
-import {readStudioExtraViews, saveStudioExtraView} from '../../features/studio/business/studioGeneratedViews';
-import {splitStudioHistoryChildren} from '../../features/studio/business/studioHistoryGroups';
-import type {StudioViewVersion} from '../../features/studio/business/studioViewVersionModel';
+import {
+  readStudioExtraViews,
+  saveStudioExtraView,
+} from '../../features/studio/business/studioGeneratedViews';
+import { splitStudioHistoryChildren } from '../../features/studio/business/studioHistoryGroups';
+import type { StudioViewVersion } from '../../features/studio/business/studioViewVersionModel';
 
 interface StudioSidebarProps {
   setShowStudio: (val: boolean) => void;
   generatedImageUrl: string | null;
-  onVersionSelect: (
-    entry: VersionData, focus?: {viewKey: string; imageId: string}
-  ) => void;
+  onVersionSelect: (entry: VersionData, focus?: { viewKey: string; imageId: string }) => void;
   items: VersionData[];
   onNewOutfit: () => void;
   selectedTab: 'studio' | 'lookbook';
@@ -85,7 +86,9 @@ function groupVersionsByDateAndParent(data: VersionData[]) {
 let studioHistoryScrollTop = 0;
 
 function formatOutfit(outfit: string): string {
-  if (!outfit) return '';
+  if (!outfit) {
+    return '';
+  }
 
   return outfit
     .split('_')
@@ -117,16 +120,25 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
 
   const openMainVersion = (parent: VersionData) => {
     onVersionSelect(parent);
-    if (window.innerWidth < 768) setShowStudio(false);
+
+    if (window.innerWidth < 768) {
+      setShowStudio(false);
+    }
   };
   const openSubversion = (parent: VersionData, version: StudioViewVersion) => {
     // Keep view image under its real root; never grant ownership from public data.
     saveStudioExtraView(parent.id, {
-      id: version.id, viewKey: version.viewKey, label: version.label,
-      imageUrl: version.imageUrl, backendVersion: version.backendVersion,
+      id: version.id,
+      viewKey: version.viewKey,
+      label: version.label,
+      imageUrl: version.imageUrl,
+      backendVersion: version.backendVersion,
     });
-    onVersionSelect(parent, {viewKey: version.viewKey, imageId: version.id});
-    if (window.innerWidth < 768) setShowStudio(false);
+    onVersionSelect(parent, { viewKey: version.viewKey, imageId: version.id });
+
+    if (window.innerWidth < 768) {
+      setShowStudio(false);
+    }
   };
 
   const filteredGroupedItems = useMemo(() => {
@@ -168,7 +180,9 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
   };
 
   useEffect(() => {
-    if (selectedTab !== 'studio') return;
+    if (selectedTab !== 'studio') {
+      return;
+    }
 
     const frame = window.requestAnimationFrame(() => {
       if (historyScrollRef.current) {
@@ -182,7 +196,7 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
   return (
     <div className="w-full min-w-0 h-[100dvh] bg-white/95 backdrop-blur-xl border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] fixed left-0 top-0 z-40 flex flex-col">
       {/* FIZA_PDP_CONTEXT_AI_FINAL_QA.md: shared, icon-based history header. */}
-      {(
+      {
         <div className="sticky top-0 z-10 border-b border-[#ECE5EE] bg-white/95 px-3 py-3 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-1.5">
             {searchMode ? (
@@ -255,7 +269,7 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
             </button>
           </div>
         </div>
-      )}
+      }
 
       {/* Body */}
 
@@ -316,139 +330,178 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
               </div>
             )}
 
-            {!loadingVersions && items.length > 0 && Object.keys(filteredGroupedItems).length === 0 && (
-              <div className="rounded-[20px] border border-[#EEEAF7] bg-[#FBF9FC] p-5 text-center text-xs font-semibold text-[#837886]">
-                No designs match “{searchQuery}”.
-              </div>
-            )}
+            {!loadingVersions &&
+              items.length > 0 &&
+              Object.keys(filteredGroupedItems).length === 0 && (
+                <div className="rounded-[20px] border border-[#EEEAF7] bg-[#FBF9FC] p-5 text-center text-xs font-semibold text-[#837886]">
+                  No designs match “{searchQuery}”.
+                </div>
+              )}
 
-            {items.length > 0 && Object.entries(filteredGroupedItems).map(([dateLabel, versionGroups]) => (
-              <div key={dateLabel}>
-                {versionGroups.map((group) => {
-                  const parent = group[0];
-                  let parentData: Record<string, any> = {};
-                  try {
-                    parentData = JSON.parse(parent.data || '{}') || {};
-                  } catch {
-                    // Older invalid data must still allow opening the root image.
-                  }
-                  const outfit = parentData?.businessStudio?.serviceName ||
-                    parentData?.selectedOutfit || 'Saved design';
-                  const {viewGroups, legacyChildren} = splitStudioHistoryChildren(
-                    parent.id, group.slice(1)
-                  );
-                  const selectedImages = readStudioExtraViews(parent.id);
+            {items.length > 0 &&
+              Object.entries(filteredGroupedItems).map(([dateLabel, versionGroups]) => (
+                <div key={dateLabel}>
+                  {versionGroups.map((group) => {
+                    const parent = group[0];
+                    let parentData: Record<string, any> = {};
+                    try {
+                      parentData = JSON.parse(parent.data || '{}') || {};
+                    } catch {
+                      // Older invalid data must still allow opening the root image.
+                    }
+                    const outfit =
+                      parentData?.businessStudio?.serviceName ||
+                      parentData?.selectedOutfit ||
+                      'Saved design';
+                    const { viewGroups, legacyChildren } = splitStudioHistoryChildren(
+                      parent.id,
+                      group.slice(1)
+                    );
+                    const selectedImages = readStudioExtraViews(parent.id);
 
-                  return (
-                    <div
-                      key={parent.id}
-                      className="mb-3 rounded-[20px] border border-[#EEEAF7] bg-white p-3.5 shadow-[0_8px_24px_rgba(31,24,61,0.05)]"
-                    >
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F3EFF5]">
-                          {parent.imageUrl ? (
-                            <img loading="lazy" decoding="async"
-                              src={parent.imageUrl}
-                              alt=""
-                              className="h-full w-full object-cover"
-                              onError={(event) => {
-                                event.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          ) : null}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-extrabold text-[#25223A]">
-                            {formatOutfit(outfit)}
-                          </p>
-                          <p className="mt-1 text-[11px] font-semibold text-[#8B7F8E]">
-                            {dateLabel}
-                          </p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="text-[11px] font-extrabold text-[#5F3055]">
-                            {group.length} {group.length === 1 ? 'image' : 'images'}
-                          </p>
-                          <p className="mt-1 text-[10px] font-semibold text-[#918694]">
-                            {viewGroups.length} {viewGroups.length === 1 ? 'view' : 'views'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button type="button" onClick={() => openMainVersion(parent)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                          generatedImageUrl === parent.imageUrl
-                            ? 'bg-[#F1E8F1] text-[#5F3055]'
-                            : 'bg-[#FAF8FB] text-[#514256]'
-                        }`}>
-                        <span>Main design · V{parent.version || 1}</span>
-                        <span className="text-[10px] font-medium text-[#8B7E8B]">
-                          Original image
-                        </span>
-                      </button>
-                      {viewGroups.map(viewGroup => {
-                        const expandKey = parent.id + ':' + viewGroup.key;
-                        const expanded = expandedHistory[expandKey] ?? true;
-                        return (
-                          <div key={viewGroup.key}
-                            className="mt-2 rounded-xl border border-[#EEE6EF] p-2">
-                            <button type="button" aria-expanded={expanded}
-                              onClick={() => setExpandedHistory(current => ({
-                                ...current, [expandKey]: !expanded,
-                              }))}
-                              className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs font-bold text-[#604C63]">
-                              <span>{viewGroup.label}</span>
-                              <span className="flex items-center gap-2 text-[10px] text-[#897B8B]">
-                                {viewGroup.versions.length} versions
-                                <FaChevronDown className={expanded ? 'rotate-180' : ''}/>
-                              </span>
-                            </button>
-                            {expanded && (
-                              <div role="group" aria-label={viewGroup.label + ' subversions'}
-                                className="mt-2 grid grid-cols-2 gap-2">
-                                {viewGroup.versions.map(version => {
-                                  const selected = selectedImages.some(image =>
-                                    image.id === version.id &&
-                                    image.viewKey === viewGroup.key);
-                                  return (
-                                    <button type="button" key={version.id}
-                                      aria-pressed={selected}
-                                      onClick={() => openSubversion(parent, version)}
-                                      className={`flex min-w-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left text-[11px] font-bold ${
-                                        selected
-                                          ? 'border-[#785174] bg-[#F1E8F1] text-[#5F3055]'
-                                          : 'border-[#EAE2EB] bg-white text-[#66586A]'
-                                      }`}>
-                                      <img src={version.imageUrl} alt="" loading="lazy" decoding="async"
-                                        className="h-10 w-8 shrink-0 rounded-md object-contain"/>
-                                      <span className="truncate">V{version.ordinal}{selected ? ' ✓' : ''}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
+                    return (
+                      <div
+                        key={parent.id}
+                        className="mb-3 rounded-[20px] border border-[#EEEAF7] bg-white p-3.5 shadow-[0_8px_24px_rgba(31,24,61,0.05)]"
+                      >
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F3EFF5]">
+                            {parent.imageUrl ? (
+                              <img
+                                loading="lazy"
+                                decoding="async"
+                                src={parent.imageUrl}
+                                alt=""
+                                className="h-full w-full object-cover"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none';
+                                }}
+                              />
+                            ) : null}
                           </div>
-                        );
-                      })}
-                      {legacyChildren.length > 0 && (
-                        <details className="mt-2 rounded-xl border border-[#EEE6EF] p-2">
-                          <summary className="cursor-pointer text-xs font-bold text-[#604C63]">
-                            Earlier edits · {legacyChildren.length}
-                          </summary>
-                          {legacyChildren.map((entry, index) => (
-                            <button key={entry.id} type="button"
-                              onClick={() => onVersionSelect(entry)}
-                              className="mt-2 block w-full rounded-lg px-3 py-2 text-left text-xs text-[#64546A] hover:bg-[#F8F3F8]">
-                              Previous image {index + 1}
-                            </button>
-                          ))}
-                        </details>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-extrabold text-[#25223A]">
+                              {formatOutfit(outfit)}
+                            </p>
+                            <p className="mt-1 text-[11px] font-semibold text-[#8B7F8E]">
+                              {dateLabel}
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="text-[11px] font-extrabold text-[#5F3055]">
+                              {group.length} {group.length === 1 ? 'image' : 'images'}
+                            </p>
+                            <p className="mt-1 text-[10px] font-semibold text-[#918694]">
+                              {viewGroups.length} {viewGroups.length === 1 ? 'view' : 'views'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openMainVersion(parent)}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            generatedImageUrl === parent.imageUrl
+                              ? 'bg-[#F1E8F1] text-[#5F3055]'
+                              : 'bg-[#FAF8FB] text-[#514256]'
+                          }`}
+                        >
+                          <span>Main design · V{parent.version || 1}</span>
+                          <span className="text-[10px] font-medium text-[#8B7E8B]">
+                            Original image
+                          </span>
+                        </button>
+                        {viewGroups.map((viewGroup) => {
+                          const expandKey = parent.id + ':' + viewGroup.key;
+                          const expanded = expandedHistory[expandKey] ?? true;
+
+                          return (
+                            <div
+                              key={viewGroup.key}
+                              className="mt-2 rounded-xl border border-[#EEE6EF] p-2"
+                            >
+                              <button
+                                type="button"
+                                aria-expanded={expanded}
+                                onClick={() =>
+                                  setExpandedHistory((current) => ({
+                                    ...current,
+                                    [expandKey]: !expanded,
+                                  }))
+                                }
+                                className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs font-bold text-[#604C63]"
+                              >
+                                <span>{viewGroup.label}</span>
+                                <span className="flex items-center gap-2 text-[10px] text-[#897B8B]">
+                                  {viewGroup.versions.length} versions
+                                  <FaChevronDown className={expanded ? 'rotate-180' : ''} />
+                                </span>
+                              </button>
+                              {expanded && (
+                                <div
+                                  role="group"
+                                  aria-label={viewGroup.label + ' subversions'}
+                                  className="mt-2 grid grid-cols-2 gap-2"
+                                >
+                                  {viewGroup.versions.map((version) => {
+                                    const selected = selectedImages.some(
+                                      (image) =>
+                                        image.id === version.id && image.viewKey === viewGroup.key
+                                    );
+
+                                    return (
+                                      <button
+                                        type="button"
+                                        key={version.id}
+                                        aria-pressed={selected}
+                                        onClick={() => openSubversion(parent, version)}
+                                        className={`flex min-w-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left text-[11px] font-bold ${
+                                          selected
+                                            ? 'border-[#785174] bg-[#F1E8F1] text-[#5F3055]'
+                                            : 'border-[#EAE2EB] bg-white text-[#66586A]'
+                                        }`}
+                                      >
+                                        <img
+                                          src={version.imageUrl}
+                                          alt=""
+                                          loading="lazy"
+                                          decoding="async"
+                                          className="h-10 w-8 shrink-0 rounded-md object-contain"
+                                        />
+                                        <span className="truncate">
+                                          V{version.ordinal}
+                                          {selected ? ' ✓' : ''}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                        {legacyChildren.length > 0 && (
+                          <details className="mt-2 rounded-xl border border-[#EEE6EF] p-2">
+                            <summary className="cursor-pointer text-xs font-bold text-[#604C63]">
+                              Earlier edits · {legacyChildren.length}
+                            </summary>
+                            {legacyChildren.map((entry, index) => (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                onClick={() => onVersionSelect(entry)}
+                                className="mt-2 block w-full rounded-lg px-3 py-2 text-left text-xs text-[#64546A] hover:bg-[#F8F3F8]"
+                              >
+                                Previous image {index + 1}
+                              </button>
+                            ))}
+                          </details>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             {hasOlderVersions && onLoadOlderVersions && (
               <button
                 type="button"
@@ -566,8 +619,6 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
           </div>
         </div>
       ) : null}
-
-
     </div>
   );
 };

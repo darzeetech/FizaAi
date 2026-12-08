@@ -1,13 +1,5 @@
 import React from 'react';
-import {
-  FaChair,
-  FaGem,
-  FaHome,
-  FaMagic,
-  FaMugHot,
-  FaShoppingBag,
-  FaTshirt,
-} from 'react-icons/fa';
+import { FaChair, FaGem, FaHome, FaMagic, FaMugHot, FaShoppingBag, FaTshirt } from 'react-icons/fa';
 import type { StudioIconKey } from './catalog';
 
 type Props = {

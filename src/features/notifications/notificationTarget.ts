@@ -29,12 +29,19 @@ export async function resolveNotificationDestination(
     return null;
   }
   const owner = readFizaCheckoutOwner();
-  if (!owner?.startsWith('verified:')) return null;
+
+  if (!owner?.startsWith('verified:')) {
+    return null;
+  }
 
   try {
     const response = await api.getRequest(`customer/marketplace-design-history/${approvalId}`);
-    if (readFizaCheckoutOwner() !== owner || !response?.status) return null;
+
+    if (readFizaCheckoutOwner() !== owner || !response?.status) {
+      return null;
+    }
     const entry = response.data;
+
     // Defend the UI from stale, mismatched or unexpected server records.
     if (
       Number(entry?.approvalId) !== approvalId ||
@@ -44,7 +51,11 @@ export async function resolveNotificationDestination(
     }
     const orderId = Number(entry?.completedOrderId);
     const username = String(entry?.businessUsername || '');
-    if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) return null;
+
+    if (!/^[a-zA-Z0-9._-]{1,90}$/.test(username)) {
+      return null;
+    }
+
     return {
       kind: 'approval',
       username,

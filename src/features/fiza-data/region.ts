@@ -13,11 +13,16 @@ export type FizaIpRegion = {
 };
 
 function readStoredRegion(): FizaIpRegion | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') {
+    return null;
+  }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
+
+    if (!raw) {
+      return null;
+    }
 
     const parsed = JSON.parse(raw) as FizaIpRegion;
     const cachedAt = Number(parsed?.[CACHE_TIME_KEY]);
@@ -40,7 +45,10 @@ function readStoredRegion(): FizaIpRegion | null {
  */
 export async function getIpRegion(): Promise<FizaIpRegion | null> {
   const stored = readStoredRegion();
-  if (stored) return stored;
+
+  if (stored) {
+    return stored;
+  }
 
   return requestWithCache(
     'public:ip-region',
@@ -48,7 +56,9 @@ export async function getIpRegion(): Promise<FizaIpRegion | null> {
       try {
         const response = await fetch('https://ipapi.co/json/');
 
-        if (!response.ok) return null;
+        if (!response.ok) {
+          return null;
+        }
 
         const payload = (await response.json()) as FizaIpRegion;
         const value = {

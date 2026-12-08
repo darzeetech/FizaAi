@@ -51,7 +51,10 @@ export default function FizaOrderReviewSheet({
     catalogItemType?: 'product' | 'service' | null;
     catalogItemId?: number | null;
   }) => {
-    if (review.catalogItemType === undefined) return;
+    if (review.catalogItemType === undefined) {
+      return;
+    }
+
     if (review.catalogItemType && review.catalogItemId && review.catalogItemId > 0) {
       setCatalogLink({ type: review.catalogItemType, id: review.catalogItemId });
     } else {
@@ -252,6 +255,7 @@ export default function FizaOrderReviewSheet({
         const summary = await getItemReviewMedia(username, saved.id);
         setExistingMedia(summary.media);
         setTotalEarned(summary.totalRewardCoins);
+
         // A partial upload can earn Coins: animate only the confirmed amount.
         if (credited > 0) {
           window.dispatchEvent(
@@ -286,12 +290,14 @@ export default function FizaOrderReviewSheet({
               ? 'Your verified purchased-item review was saved.'
               : 'Your verified overall order review was saved.'
       );
+
       // docs/fiza-earned-coin-wallet-v1.md: animate only verified backend credits.
       if (credited > 0) {
         window.dispatchEvent(
           new CustomEvent('fiza:review-coins-credited', { detail: { amount: credited } })
         );
       }
+
       if (photosUploaded > 0 || videoUploaded) {
         window.dispatchEvent(
           new CustomEvent('fiza:reviews-updated', {

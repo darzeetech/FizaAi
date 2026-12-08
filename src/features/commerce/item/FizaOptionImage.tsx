@@ -4,8 +4,14 @@ type Props = { url: string; label: string };
 
 export default function FizaOptionImage({ url, label }: Props) {
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [url]);
-  if (!url || failed) return null;
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  if (!url || failed) {
+    return null;
+  }
+
   return (
     <img
       src={url}

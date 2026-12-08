@@ -1,4 +1,8 @@
-import { parseCollectiveReviewPage, verifiedReviewSortParam, getVerifiedCollectiveReviews } from './collectiveVerifiedReviews';
+import {
+  parseCollectiveReviewPage,
+  verifiedReviewSortParam,
+  getVerifiedCollectiveReviews,
+} from './collectiveVerifiedReviews';
 
 const base = 'https://backend.stage.darzeeapp.com';
 const valid = {
@@ -14,8 +18,8 @@ const valid = {
   catalog_item_type: 'service',
   catalog_item_id: 190,
   media: [
-    {id: 7, type: 'PHOTO', url: '/customer/commerce/reviews/media/7'},
-    {id: 8, type: 'VIDEO', url: '/customer/commerce/reviews/media/8'},
+    { id: 7, type: 'PHOTO', url: '/customer/commerce/reviews/media/7' },
+    { id: 8, type: 'VIDEO', url: '/customer/commerce/reviews/media/8' },
   ],
 };
 
@@ -29,7 +33,8 @@ describe('Verified review feed is public, media-safe and single-sourced', () => 
     const previousUrl = process.env.REACT_APP_BASE_API_URL;
     process.env.REACT_APP_BASE_API_URL = 'https://backend.stage.darzeeapp.com';
     (global as any).fetch = jest.fn(async () => ({
-      ok: true, json: async () => ({content: [], number: 1, last: true, totalElements: 0}),
+      ok: true,
+      json: async () => ({ content: [], number: 1, last: true, totalElements: 0 }),
     }));
     try {
       const result = await getVerifiedCollectiveReviews(false, 1, 'popular');
@@ -39,17 +44,27 @@ describe('Verified review feed is public, media-safe and single-sourced', () => 
       expect(url).toContain('videosOnly=false');
     } finally {
       global.fetch = originalFetch;
-      if (previousUrl === undefined) delete process.env.REACT_APP_BASE_API_URL;
-      else process.env.REACT_APP_BASE_API_URL = previousUrl;
+
+      if (previousUrl === undefined) {
+        delete process.env.REACT_APP_BASE_API_URL;
+      } else {
+        process.env.REACT_APP_BASE_API_URL = previousUrl;
+      }
     }
   });
 
   it('normalizes the same public review into verified photo and video views', () => {
-    const page = parseCollectiveReviewPage({
-      content: [valid], number: 0, last: true, totalElements: 1,
-    }, base);
+    const page = parseCollectiveReviewPage(
+      {
+        content: [valid],
+        number: 0,
+        last: true,
+        totalElements: 1,
+      },
+      base
+    );
     expect(page.content).toHaveLength(1);
-    expect(page.content[0].media.map(m => m.type)).toEqual(['PHOTO', 'VIDEO']);
+    expect(page.content[0].media.map((m) => m.type)).toEqual(['PHOTO', 'VIDEO']);
     expect(page.content[0].media[1].url).toBe(
       'https://backend.stage.darzeeapp.com/customer/commerce/reviews/media/8'
     );
@@ -59,20 +74,39 @@ describe('Verified review feed is public, media-safe and single-sourced', () => 
   });
 
   it('rejects arbitrary origins, mismatched merchants, unapproved URL shapes', () => {
-    const page = parseCollectiveReviewPage({content: [
-      {...valid, media: [{id: 8, type: 'VIDEO', url: 'https://attacker.example/video.mp4'}]},
-      {...valid, id: 322, media: [{id: 8, type: 'VIDEO', url: '/customer/commerce/other/reviews/media/8'}]},
-      {...valid, id: 323, business_username: '../secret'},
-      valid,
-    ]}, base);
+    const page = parseCollectiveReviewPage(
+      {
+        content: [
+          {
+            ...valid,
+            media: [{ id: 8, type: 'VIDEO', url: 'https://attacker.example/video.mp4' }],
+          },
+          {
+            ...valid,
+            id: 322,
+            media: [{ id: 8, type: 'VIDEO', url: '/customer/commerce/other/reviews/media/8' }],
+          },
+          { ...valid, id: 323, business_username: '../secret' },
+          valid,
+        ],
+      },
+      base
+    );
     expect(page.content).toHaveLength(1);
     expect(page.content[0].id).toBe(321);
   });
 
   it('never promotes item reviews without currently public media', () => {
-    expect(parseCollectiveReviewPage({content: [
-      {...valid, media: []},
-      {...valid, id: 322, media: [{id: 42, type: 'PROCESSING', url: 'x'}]},
-    ]}, base).content).toHaveLength(0);
+    expect(
+      parseCollectiveReviewPage(
+        {
+          content: [
+            { ...valid, media: [] },
+            { ...valid, id: 322, media: [{ id: 42, type: 'PROCESSING', url: 'x' }] },
+          ],
+        },
+        base
+      ).content
+    ).toHaveLength(0);
   });
 });

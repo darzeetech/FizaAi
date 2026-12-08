@@ -39,7 +39,9 @@ type FizaCartContextValue = {
   closeQuickCheckout: () => void;
   addItem: (draft: FizaCartDraft) => string;
   addStudioBundle: (
-    service: FizaCartDraft, materials: FizaCartDraft[], serviceLineId?: string
+    service: FizaCartDraft,
+    materials: FizaCartDraft[],
+    serviceLineId?: string
   ) => string;
   replaceItem: (lineId: string, draft: FizaCartDraft) => void;
   removeItem: (lineId: string) => void;
@@ -70,7 +72,6 @@ function createLineId() {
   return `fiza-cart-${Date.now()}-${fallbackLineCounter}`;
 }
 
-
 /**
  * Session-only cart recovery lets Fiza keep selected items through OTP and a
  * page refresh. Sensitive customer measurements are not persisted long-term.
@@ -81,22 +82,41 @@ function cartStorageKey(owner: string) {
   return `${CART_STORAGE_PREFIX}${encodeURIComponent(owner)}`;
 }
 function restoreSessionCart(owner: string): FizaCartLine[] {
-  if (typeof window === 'undefined') return [];
+  if (typeof window === 'undefined') {
+    return [];
+  }
   try {
     const stored = window.sessionStorage.getItem(cartStorageKey(owner));
-    if (!stored) return [];
+
+    if (!stored) {
+      return [];
+    }
     const parsed = JSON.parse(stored);
-    if (parsed.owner !== owner || !Array.isArray(parsed.items)) return [];
-    return parsed.items.filter((item: any) =>
-      item?.version === 1 && item?.channel === 'fiza' &&
-      typeof item?.lineId === 'string' &&
-      typeof item?.merchant?.username === 'string' &&
-      item?.item?.id != null && Number(item?.quantity) > 0);
-  } catch { return []; }
+
+    if (parsed.owner !== owner || !Array.isArray(parsed.items)) {
+      return [];
+    }
+
+    return parsed.items.filter(
+      (item: any) =>
+        item?.version === 1 &&
+        item?.channel === 'fiza' &&
+        typeof item?.lineId === 'string' &&
+        typeof item?.merchant?.username === 'string' &&
+        item?.item?.id != null &&
+        Number(item?.quantity) > 0
+    );
+  } catch {
+    return [];
+  }
 }
 
-export function FizaCartProvider({children, owner = currentCartOwner()}: {
-  children: ReactNode; owner?: string;
+export function FizaCartProvider({
+  children,
+  owner = currentCartOwner(),
+}: {
+  children: ReactNode;
+  owner?: string;
 }) {
   const [ownerOfItems, setOwnerOfItems] = useState(owner);
   const [items, setItems] = useState<FizaCartLine[]>(() => restoreSessionCart(owner));
@@ -104,21 +124,28 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
   const [isOpen, setIsOpen] = useState(false);
   const [quickCheckout, setQuickCheckout] = useState<FizaCartLine[] | null>(null);
 
-  const startQuickCheckout = useCallback((
-    draft: FizaCartDraft, materials: FizaCartDraft[] = []
-  ) => {
-    const now = Date.now();
-    const selection = validStudioBundle(draft, materials);
-    setIsOpen(false);
-    setQuickCheckout(selection.map(item => ({
-      ...item, lineId: createLineId(), addedAt: now,
-    })));
-  }, []);
+  const startQuickCheckout = useCallback(
+    (draft: FizaCartDraft, materials: FizaCartDraft[] = []) => {
+      const now = Date.now();
+      const selection = validStudioBundle(draft, materials);
+      setIsOpen(false);
+      setQuickCheckout(
+        selection.map((item) => ({
+          ...item,
+          lineId: createLineId(),
+          addedAt: now,
+        }))
+      );
+    },
+    []
+  );
   const closeQuickCheckout = useCallback(() => setQuickCheckout(null), []);
 
   // Same-tab account switch: no stale in-memory items, quick checkout or cart.
   useLayoutEffect(() => {
-    if (ownerOfItems === owner) return;
+    if (ownerOfItems === owner) {
+      return;
+    }
     setItems(restoreSessionCart(owner));
     setOwnerOfItems(owner);
     setIsOpen(false);
@@ -127,9 +154,11 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
 
   // Do not overwrite B's snapshot with A's items during React transition.
   useEffect(() => {
-    if (ownerOfItems !== owner) return;
+    if (ownerOfItems !== owner) {
+      return;
+    }
     try {
-      window.sessionStorage.setItem(cartStorageKey(owner), JSON.stringify({owner, items}));
+      window.sessionStorage.setItem(cartStorageKey(owner), JSON.stringify({ owner, items }));
     } catch {
       // Session storage optional; in-memory cart remains.
     }
@@ -150,39 +179,48 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
     return lineId;
   }, []);
 
-  const addStudioBundle = useCallback((
-    service: FizaCartDraft, materials: FizaCartDraft[], serviceLineId?: string
-  ) => {
-    const selection = validStudioBundle(service, materials);
-    const lineId = serviceLineId || createLineId();
-    const now = Date.now();
-    setItems(current => {
-      // One atomic cart change. On Update, replace only previously linked
-      // materials; never remove a separately selected merchant product.
-      const remaining = current.filter(line =>
-        line.lineId !== lineId && line.bundleOwnerId !== lineId
-      );
-      const previous = current.find(line => line.lineId === lineId);
-      const known = new Set(
-        remaining.filter(line => line.item.type === 'product').map(materialIdentity)
-      );
-      const newMaterials: FizaCartLine[] = [];
-      for (const material of selection.slice(1)) {
-        const identity = materialIdentity(material);
-        if (known.has(identity)) continue;
-        known.add(identity);
-        newMaterials.push({
-          ...material, lineId: createLineId(), addedAt: now, bundleOwnerId: lineId,
-        });
-      }
-      return [
-        ...remaining,
-        {...selection[0], lineId, addedAt: previous?.addedAt || now},
-        ...newMaterials,
-      ];
-    });
-    return lineId;
-  }, []);
+  const addStudioBundle = useCallback(
+    (service: FizaCartDraft, materials: FizaCartDraft[], serviceLineId?: string) => {
+      const selection = validStudioBundle(service, materials);
+      const lineId = serviceLineId || createLineId();
+      const now = Date.now();
+      setItems((current) => {
+        // One atomic cart change. On Update, replace only previously linked
+        // materials; never remove a separately selected merchant product.
+        const remaining = current.filter(
+          (line) => line.lineId !== lineId && line.bundleOwnerId !== lineId
+        );
+        const previous = current.find((line) => line.lineId === lineId);
+        const known = new Set(
+          remaining.filter((line) => line.item.type === 'product').map(materialIdentity)
+        );
+        const newMaterials: FizaCartLine[] = [];
+        for (const material of selection.slice(1)) {
+          const identity = materialIdentity(material);
+
+          if (known.has(identity)) {
+            continue;
+          }
+          known.add(identity);
+          newMaterials.push({
+            ...material,
+            lineId: createLineId(),
+            addedAt: now,
+            bundleOwnerId: lineId,
+          });
+        }
+
+        return [
+          ...remaining,
+          { ...selection[0], lineId, addedAt: previous?.addedAt || now },
+          ...newMaterials,
+        ];
+      });
+
+      return lineId;
+    },
+    []
+  );
 
   const replaceItem = useCallback((lineId: string, draft: FizaCartDraft) => {
     setItems((current) =>
@@ -199,9 +237,9 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
   }, []);
 
   const removeItem = useCallback((lineId: string) => {
-    setItems(current => current.filter(line =>
-      line.lineId !== lineId && line.bundleOwnerId !== lineId
-    ));
+    setItems((current) =>
+      current.filter((line) => line.lineId !== lineId && line.bundleOwnerId !== lineId)
+    );
   }, []);
 
   const removeItems = useCallback((lineIds: string[]) => {
@@ -238,6 +276,7 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
 
       if (current) {
         current.items.push(item);
+
         return;
       }
 
@@ -254,9 +293,7 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
   }, [visibleItems]);
 
   const clearMerchant = useCallback((merchantKey: string) => {
-    setItems((current) =>
-      current.filter((item) => getFizaMerchantKey(item) !== merchantKey)
-    );
+    setItems((current) => current.filter((item) => getFizaMerchantKey(item) !== merchantKey));
   }, []);
 
   const value = useMemo<FizaCartContextValue>(
@@ -299,11 +336,7 @@ export function FizaCartProvider({children, owner = currentCartOwner()}: {
     ]
   );
 
-  return (
-    <FizaCartContext.Provider value={value}>
-      {children}
-    </FizaCartContext.Provider>
-  );
+  return <FizaCartContext.Provider value={value}>{children}</FizaCartContext.Provider>;
 }
 
 export function useFizaCart() {

@@ -182,11 +182,7 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
       if (!username && order.order_source !== 'FIZA_AI') {
         throw new Error('This business has not connected its public Storefront username yet.');
       }
-      const details = await loadCustomerOrderDetail(
-        username,
-        order.order_id,
-        order.order_source
-      );
+      const details = await loadCustomerOrderDetail(username, order.order_id, order.order_source);
 
       if (
         details.order?.order_id != null &&
@@ -214,7 +210,9 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
    * expired short-lived URLs without exposing raw private object paths.
    */
   const refreshOrderImages = useCallback(async () => {
-    if (!selectedOrder || refreshedImageOrders.current.has(selectedOrder.order_id)) return;
+    if (!selectedOrder || refreshedImageOrders.current.has(selectedOrder.order_id)) {
+      return;
+    }
     const order = selectedOrder;
     refreshedImageOrders.current.add(order.order_id);
     const activeRequest = detailRequestSeq.current;
@@ -224,9 +222,17 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
         order.order_id,
         order.order_source
       );
-      if (activeRequest !== detailRequestSeq.current) return;
-      if (latest.order?.order_id != null &&
-          String(latest.order.order_id) !== String(order.order_id)) return;
+
+      if (activeRequest !== detailRequestSeq.current) {
+        return;
+      }
+
+      if (
+        latest.order?.order_id != null &&
+        String(latest.order.order_id) !== String(order.order_id)
+      ) {
+        return;
+      }
       setSelectedDetail(latest);
     } catch {
       // Keep authorized order details visible even when media refresh fails.
@@ -316,6 +322,7 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
   useEffect(() => {
     if (!open || !REAL_REVIEWS_ENABLED || !selectedOrder || !selectedDetail) {
       setSavedReviews({});
+
       return;
     }
 
@@ -357,7 +364,9 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
         const batch = entries.slice(i, i + 4);
         const outcomes = await Promise.allSettled(batch.map(([, request]) => request()));
 
-        if (reviewLookupSequence.current !== sequence) return;
+        if (reviewLookupSequence.current !== sequence) {
+          return;
+        }
 
         outcomes.forEach((result, index) => {
           next[batch[index][0]] =
@@ -922,7 +931,8 @@ const FizaOrdersPanel: React.FC<Props> = ({ open, onClose }) => {
                 ) && (
                   <p className="rounded-xl border border-[#E6D6E7] bg-[#FBF6FC] px-4 py-3 text-xs leading-5 text-[#593052]">
                     <strong>Review your delivered items.</strong> Qualifying photos or videos may
-                    earn Fiza AI Coins. Check the Earn Coins tab for your verified remaining rewards.
+                    earn Fiza AI Coins. Check the Earn Coins tab for your verified remaining
+                    rewards.
                   </p>
                 )}
               {selectedDetail && !detailLoading && (

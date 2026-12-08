@@ -101,15 +101,23 @@ export default function FizaOrderDetailsContent({
     let cancelled = false;
     setManualOptions(null);
     setManualUnavailable(false);
-    if (pending <= 0.009 || !merchantUsername) return undefined;
+
+    if (pending <= 0.009 || !merchantUsername) {
+      return undefined;
+    }
     loadExistingOrderManualMethods(merchantUsername, order.order_id)
       .then((result) => {
-        if (!cancelled) setManualOptions(result);
+        if (!cancelled) {
+          setManualOptions(result);
+        }
       })
       .catch(() => {
         // Read-only enhancement: existing order details remain usable offline.
-        if (!cancelled) setManualUnavailable(true);
+        if (!cancelled) {
+          setManualUnavailable(true);
+        }
       });
+
     return () => {
       cancelled = true;
     };
@@ -224,8 +232,8 @@ export default function FizaOrderDetailsContent({
                   item.id > 0 &&
                   str(item.status).toUpperCase() === 'DELIVERED' && (
                     <p className="mt-2 text-xs font-semibold text-[#67395F]">
-                      Eligible photo or video reviews may earn Fiza AI Coins.
-                      Check your Coin wallet for any remaining rewards.
+                      Eligible photo or video reviews may earn Fiza AI Coins. Check your Coin wallet
+                      for any remaining rewards.
                     </p>
                   )}
                 {(variants.length > 0 ||

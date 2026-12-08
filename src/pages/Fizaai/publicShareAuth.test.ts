@@ -25,10 +25,12 @@ describe('Fiza public-share signup and links', () => {
   });
 
   it('preserves existing Collective and merchant identifiers on the current host', () => {
-    expect(canonicalFizaShareLink('https://app.fizaai.com/collective/post-123'))
-      .toBe(window.location.origin + '/collective/post-123');
-    expect(canonicalFizaShareLink('https://fizaai.com/designer/diamondjewellery'))
-      .toBe(window.location.origin + '/designer/diamondjewellery');
+    expect(canonicalFizaShareLink('https://app.fizaai.com/collective/post-123')).toBe(
+      window.location.origin + '/collective/post-123'
+    );
+    expect(canonicalFizaShareLink('https://fizaai.com/designer/diamondjewellery')).toBe(
+      window.location.origin + '/designer/diamondjewellery'
+    );
   });
 
   it('never produces raw media, unknown hosts or private storage share links', () => {

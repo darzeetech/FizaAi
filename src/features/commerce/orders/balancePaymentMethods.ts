@@ -31,37 +31,55 @@ export async function loadExistingOrderManualMethods(
   if (!username.trim() || !Number.isSafeInteger(orderId) || orderId <= 0) {
     return null;
   }
-  const saved = getValueFromLocalStorage('userToken') ||
-    getValueFromLocalStorage('token');
+  const saved = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
   const token = typeof saved === 'string' ? saved.trim() : '';
-  if (!token) return null;
+
+  if (!token) {
+    return null;
+  }
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(base) ||
-      new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
+
+  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
     return null;
   }
 
   const response = await fetch(
-    `${base}/customer/commerce/${encodeURIComponent(username)}/orders/${orderId}/balance-payment/methods`,
+    `${base}/customer/commerce/${encodeURIComponent(
+      username
+    )}/orders/${orderId}/balance-payment/methods`,
     {
       method: 'GET',
       cache: 'no-store',
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     }
   );
+
   // Existing staging can lag the optional backend contract. Never display
   // unverified payment instructions or fall back to merchant-only endpoints.
-  if (response.status === 404 || response.status === 401 || response.status === 403 ||
-      response.status === 409) {
+  if (
+    response.status === 404 ||
+    response.status === 401 ||
+    response.status === 403 ||
+    response.status === 409
+  ) {
     return null;
   }
-  if (!response.ok) throw new Error('Receiving methods are temporarily unavailable.');
+
+  if (!response.ok) {
+    throw new Error('Receiving methods are temporarily unavailable.');
+  }
   const data = await response.json();
-  if (!data || data.order_id !== orderId ||
-      !Array.isArray(data.manual_methods) || !Number.isFinite(Number(data.balance_due)) ||
-      data.requires_merchant_confirmation !== true) {
+
+  if (
+    !data ||
+    data.order_id !== orderId ||
+    !Array.isArray(data.manual_methods) ||
+    !Number.isFinite(Number(data.balance_due)) ||
+    data.requires_merchant_confirmation !== true
+  ) {
     return null;
   }
+
   return data as ExistingOrderManualMethods;
 }

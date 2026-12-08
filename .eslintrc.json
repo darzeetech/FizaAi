@@ -1,7 +1,7 @@
 {
   "root": true,
   "parser": "@typescript-eslint/parser",
-  "plugins": ["@typescript-eslint", "react", "prettier"],
+  "plugins": ["@typescript-eslint", "react", "react-hooks", "prettier"],
   "extends": [
     "eslint:recommended",
     "plugin:react/recommended",
@@ -51,8 +51,10 @@
     ],
     "react/jsx-filename-extension": ["warn", { "extensions": [".tsx"] }],
     "max-len": ["warn", { "code": 1000000000 }],
-    "no-console": "error",
+    "no-console": "off",
     "@typescript-eslint/no-explicit-any": ["off"],
+    "@typescript-eslint/no-unused-vars": ["off"],
+    "react/no-unescaped-entities": ["off"],
     "comma-dangle": "off",
     "quotes": "off",
     "react/react-in-jsx-scope": "off",

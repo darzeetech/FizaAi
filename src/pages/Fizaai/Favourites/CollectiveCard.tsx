@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
+import {
+  publicBusinessProfileSrc,
+  fallbackPublicBusinessProfileImage,
+} from '../publicBusinessProfileCdn';
 import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
@@ -140,12 +143,11 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
   const thumbnailUrl = resolvePublishedPreviewUrl(item.thumbnailUrls?.[currentImageIndex], apiBase);
   const displayUrl = resolvePublishedPreviewUrl(item.displayUrls?.[currentImageIndex], apiBase);
   const usePreview = failedPreviewKey !== previewKey && Boolean(thumbnailUrl || displayUrl);
-  const displayImageUrl = usePreview
-    ? thumbnailUrl || displayUrl
-    : item.images[currentImageIndex];
-  const previewSrcSet = usePreview && thumbnailUrl && displayUrl
-    ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
-    : undefined;
+  const displayImageUrl = usePreview ? thumbnailUrl || displayUrl : item.images[currentImageIndex];
+  const previewSrcSet =
+    usePreview && thumbnailUrl && displayUrl
+      ? `${thumbnailUrl} 480w, ${displayUrl} 960w`
+      : undefined;
   const [favorited, setFavorited] = useState(item.addedToFav ?? false);
   const [favCount, setFavCount] = useState(item.favCount ?? 0);
   const [whatsAppLoading, setWhatsAppLoading] = useState(false);
@@ -239,10 +241,14 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
 
   const handlers = useSwipeable({
     onSwipedLeft: ({ absX, absY }) => {
-      if (absX > absY * 1.25 && absX >= 50) handleNextImage();
+      if (absX > absY * 1.25 && absX >= 50) {
+        handleNextImage();
+      }
     },
     onSwipedRight: ({ absX, absY }) => {
-      if (absX > absY * 1.25 && absX >= 50) handlePrevImage();
+      if (absX > absY * 1.25 && absX >= 50) {
+        handlePrevImage();
+      }
     },
     delta: 10,
     preventScrollOnSwipe: false,
@@ -593,15 +599,15 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({ item, onShowInfoChange,
             <div className="flex items-center gap-2 mt-1">
               <img
                 src={getProfilePic()}
-                  onError={(event) => {
-                    if (item.platForm === 'DARZEE') {
-                      fallbackPublicBusinessProfileImage(
-                        event.currentTarget,
-                        item.userInfo?.profilePictureCdnUrl,
-                        item.userInfo?.profilePicture
-                      );
-                    }
-                  }}
+                onError={(event) => {
+                  if (item.platForm === 'DARZEE') {
+                    fallbackPublicBusinessProfileImage(
+                      event.currentTarget,
+                      item.userInfo?.profilePictureCdnUrl,
+                      item.userInfo?.profilePicture
+                    );
+                  }
+                }}
                 alt="Profile"
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover"
               />

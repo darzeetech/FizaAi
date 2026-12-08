@@ -15,7 +15,10 @@ export function catalogItemDescription(item: any): string {
     item?.shortDescription,
     item?.details,
   ];
-  return candidates.find((value): value is string =>
-    typeof value === 'string' && Boolean(value.trim())
-  )?.trim() || '';
+
+  return (
+    candidates
+      .find((value): value is string => typeof value === 'string' && Boolean(value.trim()))
+      ?.trim() || ''
+  );
 }

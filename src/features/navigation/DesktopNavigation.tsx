@@ -24,7 +24,10 @@ export default function DesktopNavigation({
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <div className="flex shrink-0 items-center gap-2 pr-3">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#5F3055] text-xl font-bold text-white" aria-hidden="true">
+        <span
+          className="grid h-9 w-9 place-items-center rounded-xl bg-[#5F3055] text-xl font-bold text-white"
+          aria-hidden="true"
+        >
           ✦
         </span>
         <span className="hidden text-base font-extrabold text-[#281E2D] lg:block">Fiza AI</span>

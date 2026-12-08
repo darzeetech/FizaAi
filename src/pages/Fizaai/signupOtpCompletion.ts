@@ -14,7 +14,10 @@ type BackendLoginResult = {
 export function matchingCachedFizaProfile(phone: string) {
   try {
     const raw = window.localStorage.getItem('fizaaiuser');
-    if (!raw) return null;
+
+    if (!raw) {
+      return null;
+    }
 
     const parsed = JSON.parse(raw);
     const storedDigits = String(parsed?.user?.phoneNumber || '').replace(/\D/g, '');
@@ -51,7 +54,9 @@ export function finishVerifiedOtpSignup({
 }) {
   const cached = matchingCachedFizaProfile(phone);
 
-  if (!cached) window.localStorage.removeItem('fizaaiuser');
+  if (!cached) {
+    window.localStorage.removeItem('fizaaiuser');
+  }
 
   onPhoneVerified?.(phone);
   // docs/fiza-profile-onboarding-impact.md: Explore is available regardless of profile completion.
@@ -66,10 +71,13 @@ export function finishVerifiedOtpSignup({
   return lookup
     .then((result) => {
       // A late response must not restore a previous signed-in user's profile.
-      if (readAuthToken() !== authToken) return;
+      if (readAuthToken() !== authToken) {
+        return;
+      }
 
       if (!result?.status || !result.data?.user) {
         console.debug('FIZA_SIGNUP_PROFILE_UNAVAILABLE');
+
         return;
       }
 

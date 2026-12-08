@@ -44,6 +44,7 @@ export default function FizaApprovalUpdates({
     const handleResize = () => setDesktop(window.innerWidth >= 768);
 
     window.addEventListener('resize', handleResize);
+
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
@@ -143,7 +144,10 @@ export default function FizaApprovalUpdates({
     // Resolve directly from this verified customer's historical approval,
     // and show the exact request in the existing modal without navigation.
     const destination = await resolveNotificationDestination(entry.approvalId, entry.boutiqueId);
-    if (!destination || readFizaCheckoutOwner() !== owner) return false;
+
+    if (!destination || readFizaCheckoutOwner() !== owner) {
+      return false;
+    }
 
     setRequestId(destination.approvalId);
     setDetailBusiness({
@@ -152,6 +156,7 @@ export default function FizaApprovalUpdates({
     });
     setExpanded(false);
     setDetailOpen(true);
+
     return true;
   };
 

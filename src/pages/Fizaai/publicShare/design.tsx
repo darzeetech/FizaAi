@@ -36,7 +36,6 @@ const ExplorePage: React.FC = () => {
     }
   };
 
-
   useEffect(() => {
     fetchLocation();
   }, []);
@@ -103,7 +102,9 @@ const ExplorePage: React.FC = () => {
           setSelectedPortfolio((current) =>
             current && content.some((entry: Portfolio) => entry.userName === current.userName)
               ? current
-              : content.length > 0 ? content[0] : null
+              : content.length > 0
+                ? content[0]
+                : null
           );
         }
         setPortfoliosPage(currentPage);
@@ -156,7 +157,7 @@ const ExplorePage: React.FC = () => {
         onSelect={setSelectedPortfolio}
         openBusinessUsername={openBusinessUsername}
         onBusinessOpenChange={(open, username) => {
-          setOpenBusinessUsername(open ? (username || selectedPortfolio?.userName || null) : null);
+          setOpenBusinessUsername(open ? username || selectedPortfolio?.userName || null : null);
         }}
         onRefresh={() => fetchPortfolios(0, false)}
         onLoadMore={handleLoadMore}
@@ -165,7 +166,10 @@ const ExplorePage: React.FC = () => {
         searchTerm={searchTerm}
         onSearchChange={(value) => {
           setSearchTerm(value);
-          if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+
+          if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+          }
           searchDebounceRef.current = setTimeout(() => {
             void fetchPortfolios(0, false, value);
           }, 300);

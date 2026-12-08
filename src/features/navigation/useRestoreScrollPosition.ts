@@ -22,12 +22,16 @@ export function useRestoreScrollPosition({
 
     // Loaded page counts can change repeatedly while infinite-scrolling.
     // Once restoration is done, never reset document/viewport scroll again.
-    if (!element || !restorePendingRef.current) return;
+    if (!element || !restorePendingRef.current) {
+      return;
+    }
 
     if (keepDocumentAtTop && typeof window !== 'undefined') {
       const root = document.scrollingElement || document.documentElement;
 
-      if (root) root.scrollTop = 0;
+      if (root) {
+        root.scrollTop = 0;
+      }
       window.scrollTo(0, 0);
     }
 
@@ -40,13 +44,7 @@ export function useRestoreScrollPosition({
     if (savedScrollTop <= maxScroll + 2) {
       restorePendingRef.current = false;
     }
-  }, [
-    contentKey,
-    keepDocumentAtTop,
-    onScrollTopChange,
-    savedScrollTop,
-    scrollRef,
-  ]);
+  }, [contentKey, keepDocumentAtTop, onScrollTopChange, savedScrollTop, scrollRef]);
 
   return restorePendingRef;
 }

@@ -172,6 +172,7 @@ function SmoothBusinessImage({
           if (fallbackSrc && activeSrc !== fallbackSrc) {
             setActiveSrc(fallbackSrc);
             setLoaded(false);
+
             return;
           }
 
@@ -245,7 +246,9 @@ function portfolioContentScore(portfolio: Portfolio) {
 
   const nestedOutfitCount = Array.isArray(raw.outfit_details)
     ? raw.outfit_details.reduce((total: number, group: any) => {
-        if (!Array.isArray(group?.portfolio_outfits)) return total;
+        if (!Array.isArray(group?.portfolio_outfits)) {
+          return total;
+        }
 
         return (
           total +
@@ -315,11 +318,11 @@ export default function MarketplaceExplore({
 }: Props) {
   // Public shared pages scroll inside the standalone public-layout viewport;
   // the authenticated Fiza dashboard retains its original window semantics.
-  const findDesktopScrollRoot = () => publicScrollRoot
-    ? document.querySelector<HTMLElement>('[data-public-explore-scroll-root="true"]')
-    : null;
-  const readDesktopScrollTop = () =>
-    findDesktopScrollRoot()?.scrollTop ?? window.scrollY;
+  const findDesktopScrollRoot = () =>
+    publicScrollRoot
+      ? document.querySelector<HTMLElement>('[data-public-explore-scroll-root="true"]')
+      : null;
+  const readDesktopScrollTop = () => findDesktopScrollRoot()?.scrollTop ?? window.scrollY;
 
   const [activeFilter, setActiveFilter] = useState<ExploreFilter>('All');
   const businessOpen = Boolean(openBusinessUsername && selected);
@@ -342,6 +345,7 @@ export default function MarketplaceExplore({
       setRatingsRevision((revision) => revision + 1);
     };
     window.addEventListener('fiza:reviews-updated', onReviewSaved);
+
     return () => window.removeEventListener('fiza:reviews-updated', onReviewSaved);
   }, []);
 
@@ -357,23 +361,29 @@ export default function MarketplaceExplore({
     let active = true;
     const usernames = allRatingNames ? allRatingNames.split(',') : [];
     const apiBase = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
+
     if (!usernames.length || !apiBase) {
       setRatingsByUsername({});
       setRatingsLoading(false);
+
       return;
     }
     const cached = freshBusinessRatings(usernames, ratingCacheRef.current, Date.now());
     setRatingsByUsername(cached);
     const missing = missingBusinessRatings(usernames, ratingCacheRef.current, Date.now());
+
     if (missing.length === 0) {
       setRatingsLoading(false);
       setRatingsError(false);
+
       return;
     }
     setRatingsLoading(true);
     setRatingsError(false);
     const chunks: string[][] = [];
-    for (let i = 0; i < missing.length; i += 50) chunks.push(missing.slice(i, i + 50));
+    for (let i = 0; i < missing.length; i += 50) {
+      chunks.push(missing.slice(i, i + 50));
+    }
     void Promise.all(
       chunks.map(async (chunk) => {
         const query = chunk.map(encodeURIComponent).join(',');
@@ -381,16 +391,23 @@ export default function MarketplaceExplore({
           `${apiBase}/customer/commerce/reviews/business/ratings?usernames=${query}`,
           { headers: { Accept: 'application/json' } }
         );
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
         return response.json() as Promise<Record<string, ReviewRating>>;
       })
     )
       .then((parts) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         const received = Object.assign({}, ...parts) as Record<string, ReviewRating>;
         const until = Date.now() + RATING_TTL_MS;
         for (const name of missing) {
           const summary = received[name];
+
           if (summary && Number.isSafeInteger(summary.count)) {
             ratingCacheRef.current.set(name, { value: summary, expiresAt: until });
           }
@@ -398,11 +415,16 @@ export default function MarketplaceExplore({
         setRatingsByUsername(freshBusinessRatings(usernames, ratingCacheRef.current, Date.now()));
       })
       .catch(() => {
-        if (active) setRatingsError(true);
+        if (active) {
+          setRatingsError(true);
+        }
       })
       .finally(() => {
-        if (active) setRatingsLoading(false);
+        if (active) {
+          setRatingsLoading(false);
+        }
       });
+
     return () => {
       active = false;
     };
@@ -425,7 +447,9 @@ export default function MarketplaceExplore({
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    if (!businessOpen || !selected?.userName) return;
+    if (!businessOpen || !selected?.userName) {
+      return;
+    }
 
     onBusinessOpenChange?.(true, selected.userName);
   }, [businessOpen, selected?.userName, onBusinessOpenChange]);
@@ -447,9 +471,7 @@ export default function MarketplaceExplore({
       Array.from(
         new Set(
           portfolios
-            .filter(
-              (portfolio) => matchesExploreLocation(portfolio.country, selectedCountry)
-            )
+            .filter((portfolio) => matchesExploreLocation(portfolio.country, selectedCountry))
             .map((portfolio) => portfolio.city?.trim())
             .filter((city): city is string => Boolean(city))
         )
@@ -472,10 +494,17 @@ export default function MarketplaceExplore({
       if (!matchesExploreLocation(portfolio.city, selectedCity)) {
         return false;
       }
+
       if (reviewFilter !== 'any') {
         const summary = ratingsByUsername[portfolio.userName];
-        if (!summary || summary.count < 1 || summary.average == null) return false;
-        if (reviewFilter === '4plus' && summary.average < 4) return false;
+
+        if (!summary || summary.count < 1 || summary.average == null) {
+          return false;
+        }
+
+        if (reviewFilter === '4plus' && summary.average < 4) {
+          return false;
+        }
       }
 
       if (!query) {
@@ -582,7 +611,9 @@ export default function MarketplaceExplore({
       lastRequestedPage: filterPageRequestedRef.current,
     });
 
-    if (!shouldLoad || !onLoadMore) return;
+    if (!shouldLoad || !onLoadMore) {
+      return;
+    }
 
     const timeout = window.setTimeout(() => {
       filterPageRequestedRef.current = currentPage;
@@ -693,13 +724,21 @@ export default function MarketplaceExplore({
   };
 
   useLayoutEffect(() => {
-    if (businessOpen) return;
+    if (businessOpen) {
+      return;
+    }
 
     const scroller = exploreListRef.current;
-    if (!scroller) return;
+
+    if (!scroller) {
+      return;
+    }
 
     const returningFromBusiness = restoreExploreScrollRef.current;
-    if (!returningFromBusiness && !restoreSectionScrollRef.current) return;
+
+    if (!returningFromBusiness && !restoreSectionScrollRef.current) {
+      return;
+    }
 
     const desktop = window.innerWidth >= 768;
     const anchor = returningFromBusiness ? exploreAnchorRef.current : null;
@@ -710,15 +749,23 @@ export default function MarketplaceExplore({
     const restoreTop = (top: number) => {
       if (desktop) {
         const publicRoot = findDesktopScrollRoot();
-        if (publicRoot) publicRoot.scrollTop = top;
-        else window.scrollTo(0, top);
-      } else scroller.scrollTop = top;
+
+        if (publicRoot) {
+          publicRoot.scrollTop = top;
+        } else {
+          window.scrollTo(0, top);
+        }
+      } else {
+        scroller.scrollTop = top;
+      }
     };
     restoreTop(fallbackTop);
 
     let finalTop = fallbackTop;
+
     if (anchor) {
       const card = businessCardRefs.current.get(anchor.username);
+
       if (card) {
         const delta = card.getBoundingClientRect().top - anchor.viewportTop;
         finalTop = Math.max(0, fallbackTop + delta);
@@ -733,23 +780,31 @@ export default function MarketplaceExplore({
   }, [businessOpen, savedScrollTop, visiblePortfolios.length, onScrollTopChange, publicScrollRoot]);
 
   useEffect(() => {
-    if (businessOpen || window.innerWidth < 768) return;
+    if (businessOpen || window.innerWidth < 768) {
+      return;
+    }
     // docs/fiza-public-scroll-modern-share-qa-20261118.md: listen to the
     // actual public scroll container rather than window when shared.
     const root = findDesktopScrollRoot();
     const target = root || window;
     const onDesktopScroll = () => {
       const top = root ? root.scrollTop : window.scrollY;
-      if (top > 96) setHasScrolledForPaging(true);
+
+      if (top > 96) {
+        setHasScrolledForPaging(true);
+      }
       exploreScrollTopRef.current = top;
       onScrollTopChange?.(top);
     };
     target.addEventListener('scroll', onDesktopScroll, { passive: true });
+
     return () => target.removeEventListener('scroll', onDesktopScroll);
   }, [businessOpen, onScrollTopChange, publicScrollRoot]);
 
   useEffect(() => {
-    if (!businessOpen || !selected || !hasActiveFilters) return;
+    if (!businessOpen || !selected || !hasActiveFilters) {
+      return;
+    }
 
     const stillMatches = visiblePortfolios.some(
       (portfolio) => portfolio.userName === selected.userName
@@ -810,7 +865,9 @@ export default function MarketplaceExplore({
 
         <div className="mt-5">
           <div className="text-xs font-extrabold text-[#4B414E]">Country</div>
-          <input type="search" list="fiza-explore-country-options"
+          <input
+            type="search"
+            list="fiza-explore-country-options"
             value={selectedCountry}
             onChange={(event) => {
               setSelectedCountry(event.target.value);
@@ -820,20 +877,26 @@ export default function MarketplaceExplore({
             className="mt-2 w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm text-[#2B232D] outline-none focus:border-[#A58AA0] focus:ring-2 focus:ring-[#5F3055]/10"
           />
           <datalist id="fiza-explore-country-options">
-            {countryOptions.map((country) => <option key={country} value={country}/>)}
+            {countryOptions.map((country) => (
+              <option key={country} value={country} />
+            ))}
           </datalist>
         </div>
 
         <div className="mt-4">
           <div className="text-xs font-extrabold text-[#4B414E]">City</div>
-          <input type="search" list="fiza-explore-city-options"
+          <input
+            type="search"
+            list="fiza-explore-city-options"
             value={selectedCity}
             onChange={(event) => setSelectedCity(event.target.value)}
             placeholder="All cities · type to filter"
             className="mt-2 w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm text-[#2B232D] outline-none focus:border-[#A58AA0] focus:ring-2 focus:ring-[#5F3055]/10"
           />
           <datalist id="fiza-explore-city-options">
-            {cityOptions.map((city) => <option key={city} value={city}/>)}
+            {cityOptions.map((city) => (
+              <option key={city} value={city} />
+            ))}
           </datalist>
         </div>
 
@@ -932,6 +995,7 @@ export default function MarketplaceExplore({
 
     if (scrollTop > 2 || isRefreshing || businessOpen) {
       pullStartYRef.current = null;
+
       return;
     }
 
@@ -945,6 +1009,7 @@ export default function MarketplaceExplore({
 
     if (startY === null || currentY === undefined || scrollTop > 2 || businessOpen) {
       setPullDistance(0);
+
       return;
     }
 
@@ -957,7 +1022,9 @@ export default function MarketplaceExplore({
     pullStartYRef.current = null;
     setPullDistance(0);
 
-    if (!shouldRefresh) return;
+    if (!shouldRefresh) {
+      return;
+    }
 
     setIsRefreshing(true);
 
@@ -972,9 +1039,14 @@ export default function MarketplaceExplore({
     <div
       ref={exploreListRef}
       onScroll={(event) => {
-        if (window.innerWidth >= 768) return;
+        if (window.innerWidth >= 768) {
+          return;
+        }
         const current = event.currentTarget.scrollTop;
-        if (current > 96) setHasScrolledForPaging(true);
+
+        if (current > 96) {
+          setHasScrolledForPaging(true);
+        }
         exploreScrollTopRef.current = current;
         onScrollTopChange?.(current);
       }}
@@ -1233,8 +1305,11 @@ export default function MarketplaceExplore({
                   tabIndex={0}
                   key={portfolio.id}
                   ref={(node) => {
-                    if (node) businessCardRefs.current.set(portfolio.userName, node);
-                    else businessCardRefs.current.delete(portfolio.userName);
+                    if (node) {
+                      businessCardRefs.current.set(portfolio.userName, node);
+                    } else {
+                      businessCardRefs.current.delete(portfolio.userName);
+                    }
                   }}
                   data-business-username={portfolio.userName}
                   onPointerDown={() => {

@@ -29,9 +29,21 @@ export function shouldPrefetchExploreDirectoryPage({
   totalPages,
   lastRequestedPage,
 }: ExploreDirectoryPagingState): boolean {
-  if (!activeFilters && !searchText.trim()) return false;
-  if (ratingsPending || loading || loadingMore || !canLoadMore) return false;
-  if (displayedCount >= 8 || currentPage < 0 || currentPage >= 7) return false;
-  if (currentPage + 1 >= totalPages || lastRequestedPage === currentPage) return false;
+  if (!activeFilters && !searchText.trim()) {
+    return false;
+  }
+
+  if (ratingsPending || loading || loadingMore || !canLoadMore) {
+    return false;
+  }
+
+  if (displayedCount >= 8 || currentPage < 0 || currentPage >= 7) {
+    return false;
+  }
+
+  if (currentPage + 1 >= totalPages || lastRequestedPage === currentPage) {
+    return false;
+  }
+
   return true;
 }

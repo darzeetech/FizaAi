@@ -9,14 +9,15 @@ import PublicShareHeader from '../PublicShareHeader';
  */
 export default function PublicShareLayout() {
   const { pathname } = useLocation();
-  const section = pathname.startsWith('/explore')
-    ? 'Explore businesses'
-    : 'Collective';
+  const section = pathname.startsWith('/explore') ? 'Explore businesses' : 'Collective';
 
   return (
     <div className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[#F8F9FB] text-[#302339]">
       <PublicShareHeader section={section} />
-      <main data-public-explore-scroll-root="true" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar">
+      <main
+        data-public-explore-scroll-root="true"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar"
+      >
         <Outlet />
       </main>
     </div>

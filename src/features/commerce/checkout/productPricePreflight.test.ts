@@ -34,7 +34,9 @@ it('rejects zero selected SKU price even when parent and stale bag show 2000', a
 
 it('accepts current matching positive SKU price, with one read per product', async () => {
   response(2000);
-  await expect(validateCurrentProductPrices('diamond', [product, product])).resolves.toBeUndefined();
+  await expect(
+    validateCurrentProductPrices('diamond', [product, product])
+  ).resolves.toBeUndefined();
   expect(read).toHaveBeenCalledTimes(1);
   expect(read).toHaveBeenCalledWith('public/commerce/diamond/products/10?channel=COLLECTIVE');
 });

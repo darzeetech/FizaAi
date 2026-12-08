@@ -4,9 +4,9 @@ const base = 'https://backend.stage.darzeeapp.com/';
 
 describe('published feed preview URLs', () => {
   it('resolves only authorized-format relative backend media paths', () => {
-    expect(
-      resolvePublishedPreviewUrl('/fiza/collective/public-preview/15/0/480.jpg', base)
-    ).toBe('https://backend.stage.darzeeapp.com/fiza/collective/public-preview/15/0/480.jpg');
+    expect(resolvePublishedPreviewUrl('/fiza/collective/public-preview/15/0/480.jpg', base)).toBe(
+      'https://backend.stage.darzeeapp.com/fiza/collective/public-preview/15/0/480.jpg'
+    );
 
     expect(
       resolvePublishedPreviewUrl('/fiza/collective/public-preview/15/1/960.jpg', base)
@@ -27,8 +27,11 @@ describe('published feed preview URLs', () => {
   });
 
   it('fails closed without HTTPS API origin', () => {
-    expect(resolvePublishedPreviewUrl(
-      '/fiza/collective/public-preview/15/0/480.jpg', 'http://localhost:3000'
-    )).toBe('');
+    expect(
+      resolvePublishedPreviewUrl(
+        '/fiza/collective/public-preview/15/0/480.jpg',
+        'http://localhost:3000'
+      )
+    ).toBe('');
   });
 });

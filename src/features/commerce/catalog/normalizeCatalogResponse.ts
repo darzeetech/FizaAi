@@ -3,9 +3,18 @@ export type RawCommerceCatalogItem = Record<string, any> & {
 };
 
 function pageItems(page: any): any[] {
-  if (Array.isArray(page?.content)) return page.content;
-  if (Array.isArray(page?.items)) return page.items;
-  if (Array.isArray(page)) return page;
+  if (Array.isArray(page?.content)) {
+    return page.content;
+  }
+
+  if (Array.isArray(page?.items)) {
+    return page.items;
+  }
+
+  if (Array.isArray(page)) {
+    return page;
+  }
+
   return [];
 }
 

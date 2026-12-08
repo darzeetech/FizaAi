@@ -32,21 +32,38 @@ export default function MarketplaceNotificationPanel({
   useEffect(() => {
     let cancelled = false;
     setEarnableOrders({});
-    if (!deliveryKey) return () => { cancelled = true; };
-    const owner = readFizaCheckoutOwner();
-    if (!owner?.startsWith('verified:')) return () => { cancelled = true; };
 
-    void loadReviewRewardOpportunities().then((opportunities) => {
-      if (cancelled || readFizaCheckoutOwner() !== owner || !opportunities) return;
-      const available: Record<number, number> = {};
-      for (const item of opportunities.items) {
-        available[item.order_id] = (available[item.order_id] || 0) + item.remaining_coins;
-      }
-      setEarnableOrders(available);
-    }).catch(() => {
-      // The delivered event remains visible without any unsupported reward copy.
-    });
-    return () => { cancelled = true; };
+    if (!deliveryKey) {
+      return () => {
+        cancelled = true;
+      };
+    }
+    const owner = readFizaCheckoutOwner();
+
+    if (!owner?.startsWith('verified:')) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void loadReviewRewardOpportunities()
+      .then((opportunities) => {
+        if (cancelled || readFizaCheckoutOwner() !== owner || !opportunities) {
+          return;
+        }
+        const available: Record<number, number> = {};
+        for (const item of opportunities.items) {
+          available[item.order_id] = (available[item.order_id] || 0) + item.remaining_coins;
+        }
+        setEarnableOrders(available);
+      })
+      .catch(() => {
+        // The delivered event remains visible without any unsupported reward copy.
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [deliveryKey]);
 
   const open = async (entry: MarketplaceInboxEntry) => {
@@ -60,9 +77,12 @@ export default function MarketplaceNotificationPanel({
       // docs/fiza-notification-direct-approval-destination-qa-v1.md:
       // Both explicit orders and CHECKED_OUT approval notifications can navigate
       // immediately. Acknowledge the click before leaving this browser page.
-      if (!entry.readAt) await markRead(entry.id);
+      if (!entry.readAt) {
+        await markRead(entry.id);
+      }
 
       const opened = await onOpen(entry);
+
       if (!opened) {
         setOpenError('Could not open this update. Try Design history or Fiza AI My Orders.');
       }
@@ -144,7 +164,8 @@ export default function MarketplaceNotificationPanel({
                 entry.eventType.endsWith('_ITEM_DELIVERED') &&
                 earnableOrders[entry.orderId] > 0 && (
                   <span className="mt-2 block text-xs font-bold text-[#5F3055]">
-                    ✨ Eligible delivered items can earn up to +{earnableOrders[entry.orderId]} Coins with approved review media.
+                    ✨ Eligible delivered items can earn up to +{earnableOrders[entry.orderId]}{' '}
+                    Coins with approved review media.
                   </span>
                 )}
               {entry.orderId && (

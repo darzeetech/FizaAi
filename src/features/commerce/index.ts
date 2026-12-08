@@ -23,23 +23,14 @@ export type {
   ServiceConfiguration,
   ServiceMeasurementConfiguration,
 } from './configuration/types';
-export {
-  getFizaMerchantKey,
-  groupFizaCartByMerchant,
-} from './checkout/groupCartByMerchant';
-export type {
-  FizaMerchantCheckoutGroup,
-  FizaMerchantCheckoutResult,
-} from './checkout/types';
+export { getFizaMerchantKey, groupFizaCartByMerchant } from './checkout/groupCartByMerchant';
+export type { FizaMerchantCheckoutGroup, FizaMerchantCheckoutResult } from './checkout/types';
 export type {
   FizaCustomerIdentity,
   MerchantCustomerDirectory,
   MerchantCustomerLink,
 } from './identity/types';
-export type {
-  DarzeeMerchantOrderReference,
-  FizaCheckoutGroupReference,
-} from './orders/types';
+export type { DarzeeMerchantOrderReference, FizaCheckoutGroupReference } from './orders/types';
 
 export { normalizeCommerceCatalogResponse } from './catalog/normalizeCatalogResponse';
 export type { CommerceItemDetail } from './item/types';

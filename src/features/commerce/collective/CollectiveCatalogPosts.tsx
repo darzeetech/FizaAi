@@ -89,7 +89,11 @@ function cover(item: any): string {
     item?.image_urls?.[0] ||
     item?.images?.[0] ||
     '';
-  if (typeof url === 'string') return url.trim();
+
+  if (typeof url === 'string') {
+    return url.trim();
+  }
+
   return '';
 }
 function displayImages(item: any): string[] {
@@ -98,6 +102,7 @@ function displayImages(item: any): string[] {
     ...(Array.isArray(item?.image_urls) ? item.image_urls : []),
     ...(Array.isArray(item?.images) ? item.images : []),
   ];
+
   return Array.from(
     new Set(urls.filter((v): v is string => typeof v === 'string' && Boolean(v.trim())))
   );
@@ -107,16 +112,23 @@ const apiBase = () => String(process.env.REACT_APP_BASE_API_URL || '').replace(/
 
 async function readPublicProfile(username: string): Promise<ResolvedProfile> {
   const base = apiBase();
-  if (!base) throw new Error('Darzee staging API is not configured');
+
+  if (!base) {
+    throw new Error('Darzee staging API is not configured');
+  }
   // Use the same known working public profile API as Lookbook. Direct fetch
   // against a guessed base path can drop the API prefix and hide currency.
   const json = await api.getRequest(
     `portfolio/fetch-by-username?username=${encodeURIComponent(username)}`
   );
-  if (!json?.status) throw new Error(json?.message || 'Unable to resolve the merchant profile');
+
+  if (!json?.status) {
+    throw new Error(json?.message || 'Unable to resolve the merchant profile');
+  }
   const data = json?.data || json;
   const info = resolveCommerceBusiness(data, username);
   const picture = String(data?.base_info?.profile_picture_url || '').trim();
+
   return {
     info,
     name: String(
@@ -133,9 +145,12 @@ const SHOP_ADVANCED_FILTERS_ENABLED =
   process.env.REACT_APP_FIZA_SHOP_ADVANCED_FILTERS_ENABLED === 'true';
 
 export function previewCollectiveMerchantFromUrl(): string {
-  if (typeof window === 'undefined') return '';
+  if (typeof window === 'undefined') {
+    return '';
+  }
   const params = new URLSearchParams(window.location.search);
   const value = String(params.get('collectiveShopPreview') || '').trim();
+
   // Never form an uncontrolled cross-origin URL or make arbitrary auth calls.
   return /^[a-zA-Z0-9_-]{1,60}$/.test(value) ? value : '';
 }
@@ -210,19 +225,22 @@ export default function CollectiveCatalogPosts({
 
   useEffect(() => {
     const handle = window.setTimeout(() => setShopSearch(shopSearchInput.trim()), 250);
+
     return () => window.clearTimeout(handle);
   }, [shopSearchInput]);
 
   const loadPublished = useCallback(
     async (nextPage: number, append: boolean) => {
       const base = apiBase();
+
       if (
         !base ||
         invalidPriceRange ||
         priceNeedsCurrency ||
         (append && publishedPagingRef.current)
-      )
+      ) {
         return;
+      }
       const requestId = ++publishedRequestRef.current;
       publishedPagingRef.current = true;
       setPublishedLoading(true);
@@ -234,30 +252,56 @@ export default function CollectiveCatalogPosts({
           pageSize: String(browseAll ? 24 : 2),
           sortBy: effectiveShopSort,
         });
+
         if (browseAll) {
-          if (shopSearch) params.set('query', shopSearch);
-          if (shopItemType !== 'all') params.set('itemType', shopItemType);
-          if (shopCurrency) params.set('currency', shopCurrency);
-          if (shopMinPrice !== '') params.set('minPrice', shopMinPrice);
-          if (shopMaxPrice !== '') params.set('maxPrice', shopMaxPrice);
+          if (shopSearch) {
+            params.set('query', shopSearch);
+          }
+
+          if (shopItemType !== 'all') {
+            params.set('itemType', shopItemType);
+          }
+
+          if (shopCurrency) {
+            params.set('currency', shopCurrency);
+          }
+
+          if (shopMinPrice !== '') {
+            params.set('minPrice', shopMinPrice);
+          }
+
+          if (shopMaxPrice !== '') {
+            params.set('maxPrice', shopMaxPrice);
+          }
         }
         const res = await fetch(`${base}/fiza/collective/catalog_feed?${params.toString()}`, {
           method: 'GET',
           cache: 'no-store',
           headers: { Accept: 'application/json' },
         });
-        if (requestId !== publishedRequestRef.current) return;
+
+        if (requestId !== publishedRequestRef.current) {
+          return;
+        }
+
         if (res.status === 404) {
           // Catalog-post publication backend is a separate staging draft PR.
           // Missing route is expected; local preview still uses public catalog.
           setPublishedUnavailable(true);
           setPublishedMore(false);
+
           return;
         }
-        if (!res.ok) throw new Error(`Catalog feed unavailable: ${res.status}`);
+
+        if (!res.ok) {
+          throw new Error(`Catalog feed unavailable: ${res.status}`);
+        }
         setPublishedUnavailable(false);
         const body = await res.json();
-        if (requestId !== publishedRequestRef.current) return;
+
+        if (requestId !== publishedRequestRef.current) {
+          return;
+        }
         const content = body?.content || body?.data?.content || [];
         const items: PublishedCatalogPost[] = (Array.isArray(content) ? content : [])
           .filter(
@@ -293,6 +337,7 @@ export default function CollectiveCatalogPosts({
             (append ? current : []).map((item) => [item.id, item] as const)
           );
           items.forEach((item) => map.set(item.id, item));
+
           return Array.from(map.values());
         });
         setPublishedPage(nextPage);
@@ -300,6 +345,7 @@ export default function CollectiveCatalogPosts({
         // `lastPage`, while older endpoints returned `isLastPage`.
         const hasMore = publishedHasMorePages(body, nextPage);
         setPublishedMore(hasMore);
+
         if (window.location.hostname === 'qa.fizaai.com') {
           console.info('FIZA_SHOP_PAGE_LOADED', {
             page: nextPage,
@@ -343,7 +389,9 @@ export default function CollectiveCatalogPosts({
 
   const refreshPreview = useCallback(
     async (nextPage: number, append: boolean) => {
-      if (!previewUsername) return;
+      if (!previewUsername) {
+        return;
+      }
       setLoading(true);
       setError('');
       try {
@@ -372,6 +420,7 @@ export default function CollectiveCatalogPosts({
             previous.map((x) => [`${x.type}:${x.id}`, x] as const)
           );
           result.forEach((x) => map.set(`${x.type}:${x.id}`, x));
+
           return Array.from(map.values());
         });
         setPage(nextPage);
@@ -390,7 +439,10 @@ export default function CollectiveCatalogPosts({
     setPreview([]);
     setPage(1);
     setMore(false);
-    if (previewUsername) void refreshPreview(1, false);
+
+    if (previewUsername) {
+      void refreshPreview(1, false);
+    }
   }, [previewUsername, refreshPreview]);
 
   const rows = useMemo(() => {
@@ -444,6 +496,7 @@ export default function CollectiveCatalogPosts({
         feedId: null,
         post: null,
       }));
+
     return [...publishedRows, ...previewRows];
   }, [posts, published, preview, previewUsername, profiles, browseAll]);
 
@@ -459,11 +512,16 @@ export default function CollectiveCatalogPosts({
   );
 
   useEffect(() => {
-    if (!browseAll || !shopRatingKeys) return;
+    if (!browseAll || !shopRatingKeys) {
+      return;
+    }
     let active = true;
     void loadBatchedCatalogRatings(shopRatingKeys.split(',')).then((batch) => {
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       setShopRatings((current) => ({ ...current, ...batch.ratings }));
+
       if (batch.fallbackKeys.length > 0) {
         setShopRatingFallback((current) => ({
           ...current,
@@ -471,6 +529,7 @@ export default function CollectiveCatalogPosts({
         }));
       }
     });
+
     return () => {
       active = false;
     };
@@ -498,24 +557,32 @@ export default function CollectiveCatalogPosts({
       setShopRatingRevision((revision) => revision + 1);
     };
     window.addEventListener('fiza:reviews-updated', refresh);
+
     return () => window.removeEventListener('fiza:reviews-updated', refresh);
   }, []);
 
   // docs/fiza-shop-scroll-root-qa-v1.md: scrolling can belong to an outer
   // desktop/mobile container; capture real scroll activity from any ancestor.
   useEffect(() => {
-    if (!browseAll) return;
+    if (!browseAll) {
+      return;
+    }
     const markScroll = (event: Event) => {
       const target = event.target;
       const element = target instanceof HTMLElement ? target : document.scrollingElement;
-      if ((element?.scrollTop || window.scrollY) > 24) setShopScrollSeen(true);
+
+      if ((element?.scrollTop || window.scrollY) > 24) {
+        setShopScrollSeen(true);
+      }
     };
     document.addEventListener('scroll', markScroll, { capture: true, passive: true });
+
     return () => document.removeEventListener('scroll', markScroll, true);
   }, [browseAll]);
 
   useEffect(() => {
     const sentinel = publishedSentinelRef.current;
+
     if (
       !browseAll ||
       !sentinel ||
@@ -525,26 +592,31 @@ export default function CollectiveCatalogPosts({
       !rows.length ||
       error ||
       !('IntersectionObserver' in window)
-    )
+    ) {
       return;
+    }
 
     // Observe the actual scrollable parent of the sentinel, rather than
     // choosing a root using stale initial scroll measurements.
     let root: HTMLElement | null = sentinel.parentElement;
     while (root) {
       const overflow = window.getComputedStyle(root).overflowY;
+
       if (
         (overflow === 'auto' || overflow === 'scroll') &&
         root.scrollHeight > root.clientHeight + 1
-      )
+      ) {
         break;
+      }
       root = root.parentElement;
     }
 
     const activeRoot = root;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries[0]?.isIntersecting || publishedPagingRef.current) return;
+        if (!entries[0]?.isIntersecting || publishedPagingRef.current) {
+          return;
+        }
         // Read live scroll metrics at intersection time.
         const metrics = activeRoot
           ? {
@@ -558,6 +630,7 @@ export default function CollectiveCatalogPosts({
                 document.scrollingElement?.scrollHeight || document.documentElement.scrollHeight,
               clientHeight: window.innerHeight,
             };
+
         if (
           !canAutoPageCollective({
             visibleCount: rows.length,
@@ -565,14 +638,16 @@ export default function CollectiveCatalogPosts({
             page: publishedPage,
             previousAutoRequest: lastShopAutoRef.current,
           })
-        )
+        ) {
           return;
+        }
         lastShopAutoRef.current = { page: publishedPage, visibleCount: rows.length };
         void loadPublished(publishedPage + 1, true);
       },
       { root: activeRoot, rootMargin: '160px 0px' }
     );
     observer.observe(sentinel);
+
     return () => observer.disconnect();
   }, [
     browseAll,
@@ -587,9 +662,12 @@ export default function CollectiveCatalogPosts({
 
   const getProfile = useCallback(
     async (username: string) => {
-      if (profiles[username]) return profiles[username];
+      if (profiles[username]) {
+        return profiles[username];
+      }
       const profile = await readPublicProfile(username);
       setProfiles((current) => ({ ...current, [username]: profile }));
+
       return profile;
     },
     [profiles]
@@ -615,6 +693,7 @@ export default function CollectiveCatalogPosts({
         raw,
         row.type
       );
+
       if (requestId === activeOpenRequest.current) {
         setItemToOpen({
           item: { ...normalized, currency: profile.info.currency || row.currency || '' },
@@ -626,7 +705,9 @@ export default function CollectiveCatalogPosts({
         setError(reason?.message || 'Unable to open the actual Darzee item');
       }
     } finally {
-      if (requestId === activeOpenRequest.current) setOpening('');
+      if (requestId === activeOpenRequest.current) {
+        setOpening('');
+      }
     }
   };
 
@@ -671,11 +752,17 @@ export default function CollectiveCatalogPosts({
         {},
         false
       );
-      if (response?.status === false) throw new Error(response?.message || 'Action unavailable');
+
+      if (response?.status === false) {
+        throw new Error(response?.message || 'Action unavailable');
+      }
+
       if (action === 'saved') {
-        window.dispatchEvent(new CustomEvent('fiza:favorites-changed', {
-          detail: { kind: 'post', id: post.id, saved: wanted },
-        }));
+        window.dispatchEvent(
+          new CustomEvent('fiza:favorites-changed', {
+            detail: { kind: 'post', id: post.id, saved: wanted },
+          })
+        );
       }
     } catch {
       setEngagement((all) => ({ ...all, [post.id]: current }));
@@ -690,12 +777,19 @@ export default function CollectiveCatalogPosts({
         parameters: ['collective'],
       });
       const url = String(response?.data?.link || '');
-      if (!url) throw new Error('Share link unavailable');
-      if (navigator.share) await navigator.share({ title: post.name, url });
-      else if (navigator.clipboard) {
+
+      if (!url) {
+        throw new Error('Share link unavailable');
+      }
+
+      if (navigator.share) {
+        await navigator.share({ title: post.name, url });
+      } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(url);
         setFeedback('Collective post link copied');
-      } else setFeedback(url);
+      } else {
+        setFeedback(url);
+      }
     } catch {
       setFeedback('Unable to share this post yet.');
     }
@@ -710,6 +804,7 @@ export default function CollectiveCatalogPosts({
       likes: Number(selected.post.likeCount || 0),
       saves: Number(selected.post.favCount || 0),
     });
+
   return (
     <section className="space-y-4 px-2 py-3 md:px-0" aria-label="Darzee shoppable Collective posts">
       {browseAll && (
@@ -844,8 +939,10 @@ export default function CollectiveCatalogPosts({
               onSubmit={(event) => {
                 event.preventDefault();
                 const username = previewInput.trim();
+
                 if (!/^[a-zA-Z0-9_-]{1,60}$/.test(username)) {
                   setError('Enter a valid Darzee business username.');
+
                   return;
                 }
                 setError('');
@@ -854,7 +951,10 @@ export default function CollectiveCatalogPosts({
                 const url = new URL(window.location.href);
                 url.searchParams.set('collectiveShopPreview', username);
                 window.history.replaceState(window.history.state, '', url.toString());
-                if (username === previewUsername) void refreshPreview(1, false);
+
+                if (username === previewUsername) {
+                  void refreshPreview(1, false);
+                }
               }}
             >
               <input
@@ -938,13 +1038,19 @@ export default function CollectiveCatalogPosts({
               commentsCount={row.post?.commentsCount}
               onComments={() => setCommentsPostId(row.post?.id ?? null)}
               onShare={() => {
-                if (row.post) void sharePost(row.post);
+                if (row.post) {
+                  void sharePost(row.post);
+                }
               }}
               onLike={() => {
-                if (row.post) void toggle(row.post, 'liked');
+                if (row.post) {
+                  void toggle(row.post, 'liked');
+                }
               }}
               onSave={() => {
-                if (row.post) void toggle(row.post, 'saved');
+                if (row.post) {
+                  void toggle(row.post, 'saved');
+                }
               }}
               commentsDisabled={!row.post && !isLocalPreview}
               shareDisabled={!row.post}
@@ -952,6 +1058,7 @@ export default function CollectiveCatalogPosts({
               saveDisabled={!row.post}
             />
           );
+
           return (
             <article
               key={row.key}
@@ -1042,6 +1149,7 @@ export default function CollectiveCatalogPosts({
                   {(() => {
                     const key = catalogRatingKey(row.username, row.type, row.itemId);
                     const summary = shopRatings[key];
+
                     return summary || shopRatingFallback[key] ? (
                       <PublicCommerceReviews
                         username={row.username}

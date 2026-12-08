@@ -263,7 +263,6 @@ export async function uploadItemReviewMedia(
   const data = new FormData();
   data.append(photo ? 'photo' : 'video', file);
 
-
   const res = await fetch(
     `${base}/customer/commerce/${encodeURIComponent(username)}/reviews/${reviewId}/${
       photo ? 'photos' : 'videos'

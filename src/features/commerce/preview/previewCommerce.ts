@@ -13,23 +13,22 @@ type PreviewCatalogInput = {
 };
 
 const uniqueImages = (images: string[] = []) =>
-  Array.from(
-    new Set(
-      images
-        .map((image) => String(image || '').trim())
-        .filter(Boolean)
-    )
-  );
+  Array.from(new Set(images.map((image) => String(image || '').trim()).filter(Boolean)));
 
 export function isCommercePreviewEnabled() {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') {
+    return false;
+  }
 
   // Real, customer-safe Darzee catalog data is the default on every route.
   // Demo fixtures are strictly opt-in for local development and must not
   // reactivate when the router drops a query parameter during navigation.
-  if (process.env.NODE_ENV !== 'development') return false;
+  if (process.env.NODE_ENV !== 'development') {
+    return false;
+  }
 
   const params = new URLSearchParams(window.location.search);
+
   return params.get('commercePreview') === '1';
 }
 
@@ -172,10 +171,7 @@ export function getPreviewCommerceItemDetail(item: PreviewCommerceItem) {
   };
 }
 
-export function getPreviewServicePieceConfiguration(
-  pieceId = 'preview-jacket',
-  imageUrl = ''
-) {
+export function getPreviewServicePieceConfiguration(pieceId = 'preview-jacket', imageUrl = '') {
   const measurement = (id: string, name: string, sortIndex: number) => ({
     id: `${pieceId}-${id}`,
     name,

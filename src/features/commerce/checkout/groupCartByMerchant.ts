@@ -2,8 +2,14 @@ import type { FizaCartDraft } from '../cart/types';
 import type { FizaMerchantCheckoutGroup } from './types';
 
 export function getFizaMerchantKey(item: FizaCartDraft): string {
-  if (item.merchant.boutiqueId) return `boutique:${item.merchant.boutiqueId}`;
-  if (item.merchant.portfolioId) return `portfolio:${item.merchant.portfolioId}`;
+  if (item.merchant.boutiqueId) {
+    return `boutique:${item.merchant.boutiqueId}`;
+  }
+
+  if (item.merchant.portfolioId) {
+    return `portfolio:${item.merchant.portfolioId}`;
+  }
+
   return `username:${item.merchant.username || 'unresolved'}`;
 }
 
@@ -12,9 +18,7 @@ export function getFizaMerchantKey(item: FizaCartDraft): string {
  * This grouping is deterministic application logic; it must not be delegated
  * to an LLM/agent.
  */
-export function groupFizaCartByMerchant(
-  items: FizaCartDraft[]
-): FizaMerchantCheckoutGroup[] {
+export function groupFizaCartByMerchant(items: FizaCartDraft[]): FizaMerchantCheckoutGroup[] {
   const groups = new Map<string, FizaMerchantCheckoutGroup>();
 
   items.forEach((item) => {
@@ -23,6 +27,7 @@ export function groupFizaCartByMerchant(
 
     if (current) {
       current.items.push(item);
+
       return;
     }
 

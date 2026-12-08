@@ -41,7 +41,9 @@ safeBootstrapAuth();
 // helper later reads this session-scoped flag. It is development-only and
 // never authorizes Darzee commerce APIs or writes.
 const safeBootstrapCommercePreview = () => {
-  if (process.env.NODE_ENV !== 'development') return;
+  if (process.env.NODE_ENV !== 'development') {
+    return;
+  }
 
   try {
     const params = new URLSearchParams(window.location.search);

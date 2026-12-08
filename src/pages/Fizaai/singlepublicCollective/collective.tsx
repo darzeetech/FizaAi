@@ -23,26 +23,36 @@ export default function SinglePublicCollectivePost() {
 
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(hashedId)) {
       setStatus('error');
+
       return;
     }
 
-    void api.getRequest(
-      `collective_link_share/decode?hashedId=${encodeURIComponent(hashedId)}`
-    ).then((response) => {
-      if (!alive) return;
-      const decoded = response?.data;
-      if (!response?.status || !decoded || !Array.isArray(decoded.images) || !decoded.id) {
-        setStatus('error');
-        return;
-      }
-      setItem(decoded as CollectiveItem);
-      setStatus('ready');
-      console.debug('FIZA_PUBLIC_COLLECTIVE_POST_READY');
-    }).catch(() => {
-      if (alive) setStatus('error');
-    });
+    void api
+      .getRequest(`collective_link_share/decode?hashedId=${encodeURIComponent(hashedId)}`)
+      .then((response) => {
+        if (!alive) {
+          return;
+        }
+        const decoded = response?.data;
 
-    return () => { alive = false; };
+        if (!response?.status || !decoded || !Array.isArray(decoded.images) || !decoded.id) {
+          setStatus('error');
+
+          return;
+        }
+        setItem(decoded as CollectiveItem);
+        setStatus('ready');
+        console.debug('FIZA_PUBLIC_COLLECTIVE_POST_READY');
+      })
+      .catch(() => {
+        if (alive) {
+          setStatus('error');
+        }
+      });
+
+    return () => {
+      alive = false;
+    };
   }, [hashedId]);
 
   return (
@@ -58,8 +68,11 @@ export default function SinglePublicCollectivePost() {
           <div role="alert" className="w-full rounded-[24px] border bg-white p-8 text-center">
             <h1 className="text-xl font-bold">This shared design is unavailable</h1>
             <p className="mt-2 text-sm text-[#817785]">The link may no longer be active.</p>
-            <button type="button" onClick={() => navigate('/collective')}
-              className="mt-5 rounded-xl bg-[#5F3055] px-5 py-3 font-bold text-white">
+            <button
+              type="button"
+              onClick={() => navigate('/collective')}
+              className="mt-5 rounded-xl bg-[#5F3055] px-5 py-3 font-bold text-white"
+            >
               Explore Collective
             </button>
           </div>

@@ -15,7 +15,6 @@ export type DarzeeMerchantOrderReference = {
   paymentReference?: string;
 };
 
-
 export type ConsumerOrderBusiness = {
   /** Optional public shop image. Current /consumer/orders may omit it. */
   logo_url?: string | null;

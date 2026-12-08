@@ -31,8 +31,9 @@ describe('FizaHeaderCartButton', () => {
     mockItemCount = 3;
     render(<FizaHeaderCartButton compact />);
 
-    expect(screen.getByRole('button', { name: 'Open Fiza cart with 3 items' }))
-      .toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: 'Open Fiza cart with 3 items' })).toHaveTextContent(
+      '3'
+    );
   });
 
   it('preserves the desktop cart action', () => {

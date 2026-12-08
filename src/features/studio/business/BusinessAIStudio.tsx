@@ -200,9 +200,19 @@ function groupId(group: any, i: number) {
 }
 function groupType(group: any) {
   const type = String(group?.type || group?.inputType || '').toUpperCase();
-  if (type.includes('MULTI_LINE') || type === 'TEXT') return 'text';
-  if (type.includes('COUNTER') || type.includes('INPUT_NUMBER')) return 'counter';
-  if (type.includes('MULTI_SELECT')) return 'multi';
+
+  if (type.includes('MULTI_LINE') || type === 'TEXT') {
+    return 'text';
+  }
+
+  if (type.includes('COUNTER') || type.includes('INPUT_NUMBER')) {
+    return 'counter';
+  }
+
+  if (type.includes('MULTI_SELECT')) {
+    return 'multi';
+  }
+
   return 'single';
 }
 function valuesOf(group: any) {
@@ -334,11 +344,13 @@ export default function BusinessAIStudio({
   // Find eligible public businesses by partial name/username, with no API toast.
   useEffect(() => {
     const query = usernameInput.trim();
+
     if (query.length < 2) {
       setBusinessMatches([]);
       setBusinessHasMoreMatches(false);
       setBusinessSearchPending(false);
       setBusinessSearchMessage('');
+
       return;
     }
     let cancelled = false;
@@ -347,7 +359,10 @@ export default function BusinessAIStudio({
     const timer = window.setTimeout(async () => {
       try {
         const found = await findPublicStudioBusinesses(query);
-        if (cancelled) return;
+
+        if (cancelled) {
+          return;
+        }
         setBusinessMatches(found.businesses);
         setBusinessHasMoreMatches(found.hasMore);
         console.debug('FIZA_STUDIO_BUSINESS_MATCHES', {
@@ -363,9 +378,12 @@ export default function BusinessAIStudio({
           setBusinessSearchMessage('Business search is unavailable. Try again.');
         }
       } finally {
-        if (!cancelled) setBusinessSearchPending(false);
+        if (!cancelled) {
+          setBusinessSearchPending(false);
+        }
       }
     }, 280);
+
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -379,11 +397,16 @@ export default function BusinessAIStudio({
     setExtraViews(parentId ? readStudioExtraViews(parentId) : []);
     setViewHistories(parentId ? readStudioViewGroups(parentId) : []);
     setViewHistoryError('');
-    if (!parentId || generatedVersion?.isInspiration) return;
+
+    if (!parentId || generatedVersion?.isInspiration) {
+      return;
+    }
 
     void syncStudioViewsFromBackend(parentId)
       .then(() => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         setExtraViews(readStudioExtraViews(parentId));
         setViewHistories(readStudioViewGroups(parentId));
       })
@@ -392,6 +415,7 @@ export default function BusinessAIStudio({
           setViewHistoryError('Saved views could not refresh. Available views are still shown.');
         }
       });
+
     return () => {
       cancelled = true;
     };
@@ -399,13 +423,17 @@ export default function BusinessAIStudio({
 
   useEffect(() => {
     const parentId = generatedVersion?.versionId;
-    if (!parentId || !initialHistoryFocus) return;
+
+    if (!parentId || !initialHistoryFocus) {
+      return;
+    }
     setExtraViews(readStudioExtraViews(parentId));
     setViewHistories(readStudioViewGroups(parentId));
   }, [generatedVersion?.versionId, initialHistoryFocus?.imageId]);
 
   useEffect(() => {
     onResultVisibilityChange?.(step === 5 && Boolean(selectedService));
+
     return () => onResultVisibilityChange?.(false);
   }, [step, selectedService, onResultVisibilityChange]);
 
@@ -440,6 +468,7 @@ export default function BusinessAIStudio({
   );
   const pieceReferences = pieces.flatMap((piece) => {
     const imageUrl = pieceImages[piece.id]?.[0]?.short_lived_url || '';
+
     return /^https:\/\//i.test(imageUrl)
       ? [{ pieceId: piece.id, pieceName: piece.name, imageUrl }]
       : [];
@@ -526,14 +555,17 @@ export default function BusinessAIStudio({
   const estimatedPurchasedMaterials = orderProducts.reduce<number | null>((total, choice) => {
     const variant = selectedSellableVariant(choice.product, choice.variantId);
     const unit = Number(variant?.price ?? variant?.selling_price);
+
     if (
       total === null ||
       !variant ||
       !materialReadyForReview(choice.product, choice) ||
       !Number.isFinite(unit) ||
       unit <= 0
-    )
+    ) {
       return null;
+    }
+
     return total + unit * Number(choice.quantity || 1);
   }, 0);
   const estimatedBundleBeforeTax =
@@ -611,6 +643,7 @@ export default function BusinessAIStudio({
       );
       setServices((current) => {
         const all = reset ? [] : current;
+
         return Array.from(
           new Map(
             [...all, ...entries.filter((x) => x.type === 'service')].map(
@@ -621,6 +654,7 @@ export default function BusinessAIStudio({
       });
       setProducts((current) => {
         const all = reset ? [] : current;
+
         return Array.from(
           new Map(
             [...all, ...entries.filter((x) => x.type === 'product')].map(
@@ -641,7 +675,9 @@ export default function BusinessAIStudio({
   // A reopened saved creation loads only its service details, not a full
   // catalog. Fetch the rest lazily if the customer actually opens Materials.
   useEffect(() => {
-    if (step !== 3 || !username || catalogLoadedForRef.current === username) return;
+    if (step !== 3 || !username || catalogLoadedForRef.current === username) {
+      return;
+    }
     catalogLoadedForRef.current = username;
     void loadCatalog(username, 1, true);
   }, [step, username, loadCatalog]);
@@ -654,8 +690,10 @@ export default function BusinessAIStudio({
     collectiveAction: 'shop' | 'customize' = 'shop'
   ) => {
     const handle = raw.trim();
+
     if (!/^[a-zA-Z0-9_-]{1,60}$/.test(handle)) {
       setError('Enter the business username from its Darzee Store or Fiza profile.');
+
       return;
     }
     setError('');
@@ -667,9 +705,13 @@ export default function BusinessAIStudio({
         {},
         { silent: true }
       );
-      if (!response?.status) throw new Error(response?.message || 'Business not found');
+
+      if (!response?.status) {
+        throw new Error(response?.message || 'Business not found');
+      }
       const profile = response.data || response;
       const resolved = resolveCommerceBusiness(profile, handle);
+
       if (!resolved.username || !resolved.commerceEnabled) {
         throw new Error('This business has not enabled its public Darzee catalog yet.');
       }
@@ -682,9 +724,11 @@ export default function BusinessAIStudio({
       setProducts([]);
       setServices([]);
       catalogLoadedForRef.current = '';
+
       if (!creation && !discoveredService) {
         await loadCatalog(resolved.username, 1, true);
       }
+
       if (creation?.username === resolved.username) {
         await chooseService(
           {
@@ -720,8 +764,10 @@ export default function BusinessAIStudio({
   /** docs/fiza-studio-search-open-ux-qa-v1.md: partial searches never guess a merchant. */
   const searchManualBusiness = async () => {
     const query = usernameInput.trim();
+
     if (query.length < 2) {
       setBusinessSearchMessage('Enter at least two letters of the business name or username.');
+
       return;
     }
     setBusinessSearchPending(true);
@@ -730,6 +776,7 @@ export default function BusinessAIStudio({
       setBusinessMatches(result.businesses);
       setBusinessHasMoreMatches(result.hasMore);
       const chosen = resolveBusinessChoice(query, result.businesses);
+
       if (chosen) {
         setBusinessSearchMessage('');
         await findBusiness(chosen.userName);
@@ -748,12 +795,15 @@ export default function BusinessAIStudio({
   };
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      return;
+    }
     const handle =
       initialCreation?.username ||
       (!initialFreeReference
         ? new URLSearchParams(window.location.search).get('studioBusiness')
         : null);
+
     if (handle && /^[a-zA-Z0-9_-]{1,60}$/.test(handle)) {
       setUsernameInput(handle);
       void findBusiness(
@@ -763,10 +813,11 @@ export default function BusinessAIStudio({
         '',
         initialCreationIntent
       ).finally(() => {
-        if (initialCreation)
+        if (initialCreation) {
           setRestoredCreationKey(
             `${initialCreation.username}:${initialCreation.serviceId}:${initialCreation.imageUrl}`
           );
+        }
       });
     }
     // Reopen when a different Collective creation is selected.
@@ -804,6 +855,7 @@ export default function BusinessAIStudio({
             getPublicCommerce(commerceApiPaths.customerServiceMeasurements(handle, id)),
             getPublicCommerce(commerceApiPaths.customerServiceStitchOptions(handle, id)),
           ]);
+
           return {
             id,
             value: normalizePieceConfig(
@@ -821,6 +873,7 @@ export default function BusinessAIStudio({
       resetDesign();
       setSelectedService(service);
       setConfig(next);
+
       if (creation && creation.serviceId === Number(service.backendId || item.id)) {
         setCollectiveIntent(creation.ownerVersionId ? null : collectiveAction);
         setCollectiveReference(creation);
@@ -838,6 +891,7 @@ export default function BusinessAIStudio({
           : startFresh
             ? null
             : readBusinessDesign(handle, serviceId));
+
       if (saved) {
         setOptions(saved.options);
         setPrompt(saved.prompt);
@@ -847,7 +901,9 @@ export default function BusinessAIStudio({
         // dropping their selection (which would hide the prior AI design).
         const restored = await Promise.all(
           saved.materials.slice(0, 20).map(async (entry) => {
-            if (!/^[1-9]\d*$/.test(entry.id)) return null;
+            if (!/^[1-9]\d*$/.test(entry.id)) {
+              return null;
+            }
             try {
               const response = await getPublicCommerce(
                 commerceApiPaths.customerProductDetails(handle, entry.id)
@@ -861,6 +917,7 @@ export default function BusinessAIStudio({
                 response.data,
                 'product'
               ) as CatalogItem;
+
               return { entry, product };
             } catch {
               return null; // No longer publicly available; don't restore it.
@@ -870,7 +927,9 @@ export default function BusinessAIStudio({
         const revalidated: Record<string, StudioMaterialSelection> = {};
         const found: CatalogItem[] = [];
         restored.forEach((result) => {
-          if (!result) return;
+          if (!result) {
+            return;
+          }
           const restoredChoice = normalizeMaterialChoice(result.entry);
           revalidated[result.entry.id] = {
             ...restoredChoice,
@@ -878,6 +937,7 @@ export default function BusinessAIStudio({
           };
           found.push(result.product);
         });
+
         if (found.length) {
           setProducts((current) =>
             Array.from(
@@ -888,9 +948,11 @@ export default function BusinessAIStudio({
           );
         }
         setChosenMaterials(revalidated);
+
         if (creation) {
           const currentGroups = (service.pieces || []).flatMap((piece: any, index: number) => {
             const pieceId = String(piece?.id || index);
+
             return (next[pieceId]?.optionGroups || []).map((group: any, groupIndex: number) => ({
               pieceId,
               group,
@@ -942,18 +1004,21 @@ export default function BusinessAIStudio({
               : saved.collective,
           isRestoredForViews: Boolean(saved.versionId),
         });
+
         if (saved.materials.length !== Object.keys(revalidated).length) {
           setNotice(
             'Some previous material products are no longer in the public catalog. Review your selections and regenerate.'
           );
         }
       }
+
       if (creation && creation.serviceId === serviceId) {
         // A public Collective recipe contains only fixed options.
         // Revalidate all IDs and keep track of anything that cannot be
         // reproduced: silently substituting merchant options is unsafe.
         const currentGroups = (service.pieces || []).flatMap((piece: any, index: number) => {
           const pieceId = String(piece?.id || index);
+
           return (next[pieceId]?.optionGroups || []).map((group: any, groupIndex: number) => ({
             pieceId,
             group,
@@ -967,11 +1032,13 @@ export default function BusinessAIStudio({
             : []
         );
       }
+
       if (!saved && creation && creation.serviceId === serviceId) {
         // Re-open the creator's public fixed-choice recipe, never their
         // private customer measurements or free-text instructions.
         const currentGroups = (service.pieces || []).flatMap((piece: any, index: number) => {
           const pieceId = String(piece?.id || index);
+
           return (next[pieceId]?.optionGroups || []).map((group: any, groupIndex) => ({
             pieceId,
             group,
@@ -993,6 +1060,7 @@ export default function BusinessAIStudio({
                 id: recipe.productId,
                 type: 'product',
               };
+
               return {
                 recipe,
                 product: normalizeCustomerCommerceDetail(
@@ -1012,7 +1080,9 @@ export default function BusinessAIStudio({
           (service.pieces || []).map((piece: any, index: number) => String(piece?.id || index))
         );
         restored.forEach((result) => {
-          if (!result) return;
+          if (!result) {
+            return;
+          }
           const { recipe, product } = result;
           const validPieces = recipe.pieceIds.filter((id) => validPieceIds.has(id));
           restoredChoices[String(recipe.productId)] = {
@@ -1028,6 +1098,7 @@ export default function BusinessAIStudio({
           };
           restoredProducts.push(product);
         });
+
         if (restoredProducts.length) {
           setProducts((current) =>
             Array.from(
@@ -1072,6 +1143,7 @@ export default function BusinessAIStudio({
             : 'Saved Fiza design reopened with current public catalogue details. Earlier free-text instructions may be unavailable outside the original browser tab. Merchant approval and inventory are not verified.'
         );
       }
+
       if (loaded.some((piece) => piece.incomplete)) {
         setNotice(
           'Some piece options are unavailable. You can still design with the available settings.'
@@ -1105,6 +1177,7 @@ export default function BusinessAIStudio({
         const previous = current[key];
         const preferred = previous?.variantId;
         const variants = sellableVariants(details);
+
         return {
           ...current,
           [key]: {
@@ -1130,6 +1203,7 @@ export default function BusinessAIStudio({
         // is unavailable; it cannot be promoted to a purchased product.
         setChosenMaterials((current) => {
           const previous = current[key];
+
           return {
             ...current,
             [key]: {
@@ -1154,11 +1228,15 @@ export default function BusinessAIStudio({
   const toggleMaterialPiece = (productId: string, pieceId: string) => {
     setChosenMaterials((current) => {
       const existing = current[productId];
-      if (!existing) return current;
+
+      if (!existing) {
+        return current;
+      }
       const selected = materialPieceIds(existing);
       const next = selected.includes(pieceId)
         ? selected.filter((id) => id !== pieceId)
         : [...selected, pieceId];
+
       return {
         ...current,
         [productId]: {
@@ -1174,21 +1252,25 @@ export default function BusinessAIStudio({
     choices.flatMap(({ piece, group, index }) => {
       const key = `${piece.id}:${groupId(group, index)}`;
       const selected = options[key];
+
       if (
         selected === null ||
         selected === undefined ||
         selected === '' ||
         (Array.isArray(selected) && !selected.length) ||
         selected === 0
-      )
+      ) {
         return [];
+      }
       const values = valuesOf(group);
       const labels = (Array.isArray(selected) ? selected : [selected]).map((value) => {
         const found = values.find(
           (entry: any, idx: number) => valueId(entry, idx) === String(value)
         );
+
         return found ? valueName(found, values.indexOf(found)) : String(value);
       });
+
       return [
         `${piece.name} — ${String(
           group?.key || group?.name || group?.label || 'Option'
@@ -1201,16 +1283,19 @@ export default function BusinessAIStudio({
   // Free-text / legacy Options stay label-only for merchant review.
   const configurationOptionHints = () => {
     let selectionIndex = 0;
+
     return choices.flatMap(({ piece, group, index }) => {
       const chosen = options[`${piece.id}:${groupId(group, index)}`];
+
       if (
         chosen === null ||
         chosen === undefined ||
         chosen === '' ||
         (Array.isArray(chosen) && !chosen.length) ||
         chosen === 0
-      )
+      ) {
         return [];
+      }
       selectionIndex += 1;
       const pieceId = Number(piece.id);
       const optionId = Number(group?.id);
@@ -1218,8 +1303,10 @@ export default function BusinessAIStudio({
         const found = valuesOf(group).find(
           (entry: any, i: number) => valueId(entry, i) === String(value)
         );
+
         return found?.ref_id ?? found?.refId ?? null;
       });
+
       if (
         !Number.isSafeInteger(pieceId) ||
         pieceId <= 0 ||
@@ -1230,6 +1317,7 @@ export default function BusinessAIStudio({
       ) {
         return [];
       }
+
       return [
         {
           selectionKey: 'Selection ' + selectionIndex,
@@ -1242,7 +1330,10 @@ export default function BusinessAIStudio({
   };
 
   const buildDesign = (): BusinessDesign | null => {
-    if (!selectedService || !business) return null;
+    if (!selectedService || !business) {
+      return null;
+    }
+
     return {
       username,
       boutiqueId: business.boutiqueId,
@@ -1294,6 +1385,7 @@ export default function BusinessAIStudio({
             (config[piece.id]?.measurements || []).flatMap((measurement: any, index: number) => {
               const id = String(measurement?.id || measurement?.name || index);
               const value = visualMeasurements[`${piece.id}:${id}`] || '';
+
               return value.trim()
                 ? [
                     {
@@ -1313,32 +1405,43 @@ export default function BusinessAIStudio({
       publicOptions: Object.fromEntries(
         choices.flatMap<[string, string | string[]]>(({ piece, group, index }) => {
           const type = groupType(group);
-          if (type !== 'single' && type !== 'multi') return [];
+
+          if (type !== 'single' && type !== 'multi') {
+            return [];
+          }
           const key = `${piece.id}:${groupId(group, index)}`;
           const allowed = valuesOf(group).map(valueId);
           const selection = options[key];
+
           if (typeof selection === 'string' && allowed.includes(selection)) {
             return [[key, selection]];
           }
+
           if (Array.isArray(selection)) {
             const matching = selection.filter((value) => allowed.includes(value));
+
             return matching.length ? [[key, matching]] : [];
           }
+
           return [];
         })
       ),
       publicOptionLabels: choices
         .flatMap(({ piece, group, index }) => {
-          if (!['single', 'multi'].includes(groupType(group))) return [];
+          if (!['single', 'multi'].includes(groupType(group))) {
+            return [];
+          }
           const key = `${piece.id}:${groupId(group, index)}`;
           const picked = options[key];
           const values = valuesOf(group);
+
           return (Array.isArray(picked) ? picked : [picked])
             .filter((value) => typeof value === 'string')
             .flatMap((value) => {
               const entry = values.find(
                 (candidate: any, entryIndex: number) => valueId(candidate, entryIndex) === value
               );
+
               return entry
                 ? [
                     `${piece.name}: ${String(
@@ -1366,19 +1469,26 @@ export default function BusinessAIStudio({
   /** STUDIO_RESULT_MULTIVIEW_QA.md — independent paid main creations, no cart write. */
   const generate = async () => {
     const draft = buildDesign();
-    if (!draft || busy) return;
+
+    if (!draft || busy) {
+      return;
+    }
+
     if (orderProducts.some((choice) => !materialReadyForReview(choice.product, choice))) {
       setError(
         'Choose available variants and quantities for products included in the order before generating.'
       );
+
       return;
     }
+
     if (
       mainImageCount < 1 ||
       mainImageCount > 4 ||
       generationCredits < mainImageCount * generatingCost
     ) {
       setError('Not enough Fiza Coins for the requested number of designs.');
+
       return;
     }
     const submittedFingerprint = designFingerprint;
@@ -1395,7 +1505,10 @@ export default function BusinessAIStudio({
       for (let index = 0; index < mainImageCount; index++) {
         try {
           const output = await onGenerate(draft);
-          if (!output?.imageUrl) throw new Error('Fiza did not return an image.');
+
+          if (!output?.imageUrl) {
+            throw new Error('Fiza did not return an image.');
+          }
           // Each image is its own main Design Version; variations of angles
           // are later attached to the selected main version separately.
           setGeneratedVersion({
@@ -1431,6 +1544,7 @@ export default function BusinessAIStudio({
           break;
         }
       }
+
       if (completed > 0) {
         if (savedToSession) {
           setVersions(readBusinessDesignVersions(draft.username, draft.serviceId));
@@ -1451,6 +1565,7 @@ export default function BusinessAIStudio({
   /** STUDIO_RESULT_MULTIVIEW_QA.md — independent sequential backend-billed edits. */
   const generateExtraViews = async (request: ViewRequest, count: number): Promise<boolean> => {
     const parentId = mainVersionForViews?.versionId;
+
     if (
       viewBusy ||
       !parentId ||
@@ -1459,8 +1574,9 @@ export default function BusinessAIStudio({
       count < 1 ||
       count > 4 ||
       generationCredits < count * generatingCost
-    )
+    ) {
       return false;
+    }
     // Authenticated Version History includes the main image's original
     // generation metadata, so a current merchant catalogue is NOT required
     // to reconstruct a different image prompt just to make another angle.
@@ -1468,10 +1584,12 @@ export default function BusinessAIStudio({
       ? collectiveReference?.ownerOriginalImageData
       : null;
     const draft = historyGenerationData ? null : buildDesign();
+
     if (!historyGenerationData && !draft) {
       setViewBatchFeedback(
         'The original generation details are unavailable. Reopen the saved main version.'
       );
+
       return false;
     }
     setViewBusy(request.key);
@@ -1496,10 +1614,12 @@ export default function BusinessAIStudio({
             } Check your Fiza Coin balance before trying again.`
           );
           setNotice(`${completed} generated images are available in the gallery.`);
+
           return false;
         }
       }
       setNotice(`${completed} ${request.label} views generated. Select your preferred version.`);
+
       return true;
     } catch (reason: any) {
       setViewBatchFeedback(
@@ -1507,6 +1627,7 @@ export default function BusinessAIStudio({
           reason?.message || 'Generation failed.'
         } Check your Fiza Coin balance before retrying.`
       );
+
       return false;
     } finally {
       setViewBusy('');
@@ -1517,12 +1638,15 @@ export default function BusinessAIStudio({
   const openCustomerAiApproval = () => {
     setError('');
     setAiApprovalDraft(null);
+
     if (!FIZA_AI_APPROVAL_ENABLED || !username || !selectedService || !merchant.customerSafe) {
       setError('This business is not yet available for AI design approval.');
+
       return;
     }
     const serviceId = Number(selectedService.backendId || selectedService.id);
     const rootId = Number(mainVersionForViews?.versionId);
+
     if (
       !Number.isSafeInteger(rootId) ||
       rootId <= 0 ||
@@ -1534,13 +1658,16 @@ export default function BusinessAIStudio({
       setError(
         'Generate and save a Fiza design with this business, or restore a saved original from Version History.'
       );
+
       return;
     }
     const selectedImages = selectedPublicViewIds(rootId);
+
     if (selectedImages.length > 4) {
       setError(
         'The approval checkout supports your original image and up to four views. Reduce your selected views before requesting approval.'
       );
+
       return;
     }
     const materialRecords = Object.values(chosenMaterials).map((choice) => ({
@@ -1569,10 +1696,14 @@ export default function BusinessAIStudio({
   };
 
   const reviewServiceWithMaterials = () => {
-    if (!merchant.customerSafe || !selectedService || !collectiveShopReady) return;
+    if (!merchant.customerSafe || !selectedService || !collectiveShopReady) {
+      return;
+    }
     const ready = buildReadyMaterialCartDrafts(orderProducts, merchant, currency);
+
     if (ready.error) {
       setError(ready.error);
+
       return;
     }
     // Review alone must never mutate the permanent cart. The service
@@ -1585,8 +1716,10 @@ export default function BusinessAIStudio({
   // STUDIO_RESULT_MULTIVIEW_QA.md: use saved Fiza share page, never an S3 URL.
   const shareCreation = () => {
     const versionId = generatedVersion?.versionId;
+
     if (!versionId || generatedVersion?.isInspiration) {
       setError('Only your saved Fiza design can have a public preview link.');
+
       return;
     }
     onShareCreation(
@@ -1602,11 +1735,13 @@ export default function BusinessAIStudio({
       !generatedVersion?.versionId ||
       generatedVersion.isInspiration ||
       publishing
-    )
+    ) {
       return;
+    }
     setPublishing(true);
     setError('');
     const collective = !generatedVersion.collective;
+
     // FIZA_PDP_CONTEXT_AI_FINAL_QA.md: current version JSON may retain
     // personal generation context; do not publish freshly personalized images.
     if (
@@ -1620,15 +1755,19 @@ export default function BusinessAIStudio({
       setError(
         'This design includes a profile photo or dimensions that may appear in saved image history. Regenerate without personal context before sharing to Collective.'
       );
+
       return;
     }
+
     if (collective && !generatedImage && !verifiedOwnerHistoryVersion) {
       setPublishing(false);
       setError(
         'This design has changed since generation. Restore the saved version or generate the updated design before publishing.'
       );
+
       return;
     }
+
     // The current Fiza version API embeds generation instructions in image
     // metadata; do not imply that free text is private once shared in Collective.
     if (
@@ -1641,8 +1780,10 @@ export default function BusinessAIStudio({
         'Fiza Collective may expose the original generation instructions. ' +
           'Do not publish if they contain personal details. Share this version?'
       );
+
       if (!agreed) {
         setPublishing(false);
+
         return;
       }
     }
@@ -1659,6 +1800,7 @@ export default function BusinessAIStudio({
         false,
         { Accept: '*/*' }
       );
+
       if (!response?.status) {
         throw new Error(response?.message || 'Could not update Collective.');
       }
@@ -1685,6 +1827,7 @@ export default function BusinessAIStudio({
       setError(
         'This selected variant is no longer confirmed available. Recheck it before adding to cart.'
       );
+
       return;
     }
     setBusy('service');
@@ -1698,6 +1841,7 @@ export default function BusinessAIStudio({
         response.data,
         'product'
       );
+
       if (!materialReadyForReview(current, choice)) {
         setError('Variant availability has changed. Please update the selection in Studio.');
         setChosenMaterials((currentMaterials) => ({
@@ -1707,6 +1851,7 @@ export default function BusinessAIStudio({
             product: current,
           },
         }));
+
         return;
       }
       setOrderMaterialChoice(choice);
@@ -1741,6 +1886,7 @@ export default function BusinessAIStudio({
 
     if (!savedAiDesignRequiresApproval || !username || !approvalImageId || !approvalServiceId) {
       setApprovalLookupPending(false);
+
       return;
     }
 
@@ -1769,7 +1915,9 @@ export default function BusinessAIStudio({
           setApprovalLookupFailed(true);
         }
       } finally {
-        if (!cancelled) setApprovalLookupPending(false);
+        if (!cancelled) {
+          setApprovalLookupPending(false);
+        }
       }
     };
 
@@ -2103,7 +2251,10 @@ export default function BusinessAIStudio({
                   <p className="text-xs text-[#766A7B]">{businessSearchMessage}</p>
                 )}
                 {businessMatches.length > 0 && (
-                  <div className="max-h-72 space-y-2 overflow-y-auto" aria-label="Matching businesses">
+                  <div
+                    className="max-h-72 space-y-2 overflow-y-auto"
+                    aria-label="Matching businesses"
+                  >
                     {businessMatches.map((candidate) => (
                       <button
                         type="button"
@@ -2253,6 +2404,7 @@ export default function BusinessAIStudio({
                   const type = groupType(group);
                   const vals = valuesOf(group);
                   const selection = options[key];
+
                   return (
                     <div key={key} className="mt-3 border-t border-[#F0ECF1] pt-3">
                       <label className="block text-sm font-semibold">
@@ -2302,6 +2454,7 @@ export default function BusinessAIStudio({
                               ? selection.includes(id)
                               : selection === id;
                             const extra = studioOptionValuePrice(value);
+
                             return (
                               <button
                                 type="button"
@@ -2312,6 +2465,7 @@ export default function BusinessAIStudio({
                                     const selectedValues: string[] = Array.isArray(previous)
                                       ? (previous as string[])
                                       : [];
+
                                     return {
                                       ...curr,
                                       [key]:
@@ -2494,6 +2648,7 @@ export default function BusinessAIStudio({
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {filteredProducts.map((product) => {
                 const choice = chosenMaterials[String(product.id)];
+
                 return (
                   <button
                     type="button"
@@ -2606,6 +2761,7 @@ export default function BusinessAIStudio({
                         const unit = merchantProductUnit(choice.product, variant);
                         const amount = Number(variant?.price ?? variant?.selling_price);
                         const included = choice.mode === 'order';
+
                         return (
                           <div key={choice.id} className="flex justify-between gap-3 text-xs">
                             <div className="min-w-0">
@@ -2757,6 +2913,7 @@ export default function BusinessAIStudio({
                           (measurement: any, index: number) => {
                             const id = String(measurement?.id || measurement?.name || index);
                             const key = `${piece.id}:${id}`;
+
                             return (
                               <label key={key} className="text-xs text-[#635769]">
                                 {measurement?.name ||
@@ -2908,7 +3065,10 @@ export default function BusinessAIStudio({
                             aria-pressed={current?.id === version.id}
                             onClick={() => {
                               const parentId = generatedVersion?.versionId;
-                              if (!parentId || generatedVersion?.isInspiration) return;
+
+                              if (!parentId || generatedVersion?.isInspiration) {
+                                return;
+                              }
                               selectStudioViewVersion(parentId, group.key, version.id);
                               setExtraViews(readStudioExtraViews(parentId));
                               setViewHistories(readStudioViewGroups(parentId));
@@ -3026,7 +3186,10 @@ export default function BusinessAIStudio({
                     focusVersionId={initialHistoryFocus?.imageId}
                     onSelectVersion={(viewKey, versionId) => {
                       const parentId = generatedVersion?.versionId;
-                      if (!parentId || generatedVersion?.isInspiration) return;
+
+                      if (!parentId || generatedVersion?.isInspiration) {
+                        return;
+                      }
                       selectStudioViewVersion(parentId, viewKey, versionId);
                       setExtraViews(readStudioExtraViews(parentId));
                       setViewHistories(readStudioViewGroups(parentId));
@@ -3185,6 +3348,7 @@ export default function BusinessAIStudio({
                           Number((line.configuration as any)?.backendVariantId) ===
                             Number(choice.variantId)
                       );
+
                       return (
                         <div
                           key={choice.product.id}
@@ -3394,7 +3558,9 @@ export default function BusinessAIStudio({
                       type="button"
                       disabled={publishing}
                       onClick={async () => {
-                        if (!generatedVersion?.versionId) return;
+                        if (!generatedVersion?.versionId) {
+                          return;
+                        }
                         setPublishing(true);
                         try {
                           await saveStudioPublicGallery(generatedVersion.versionId);
@@ -3655,6 +3821,7 @@ export default function BusinessAIStudio({
                       focusedChoice.variantId
                     );
                     const unit = merchantProductUnit(focusedChoice.product, variant);
+
                     return (
                       <div className="space-y-3">
                         <div>
@@ -3757,6 +3924,7 @@ export default function BusinessAIStudio({
                     setChosenMaterials((current) => {
                       const next = { ...current };
                       delete next[focusedProductId];
+
                       return next;
                     });
                     setFocusedProductId(null);
@@ -3792,6 +3960,7 @@ export default function BusinessAIStudio({
           }}
           onGenerate={(request, count) => {
             setViewRequest(null);
+
             return generateExtraViews(request, count);
           }}
         />

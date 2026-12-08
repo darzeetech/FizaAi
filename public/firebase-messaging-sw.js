@@ -1,3 +1,5 @@
+/* global firebase, importScripts */
+
 /* docs/fiza-web-fcm-v1.md
  * Firebase's compat worker receives background FCM notifications.
  * Firebase public web config is safe to expose; no VAPID private key or Admin credentials.
@@ -16,6 +18,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const open = windows.find((client) => client.url.startsWith('https://qa.fizaai.com/'));
+
       if (open) {
         return open.focus();
       }
@@ -24,7 +27,6 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-
 
 importScripts('https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.7.0/firebase-messaging-compat.js');
@@ -53,12 +55,13 @@ messaging.onBackgroundMessage((payload) => {
 
   console.info('FIZA_QA_PUSH_BACKGROUND_RECEIVED');
 
-  return self.registration.showNotification('Fiza AI QA', {
-    body: 'This is a test notification.',
-    icon: '/fiza_192.png',
-    badge: '/fiza-notification-badge.png',
-    data: { url: 'https://qa.fizaai.com/' },
-  }).then(() => console.info('FIZA_QA_PUSH_BACKGROUND_DISPLAYED'))
+  return self.registration
+    .showNotification('Fiza AI QA', {
+      body: 'This is a test notification.',
+      icon: '/fiza_192.png',
+      badge: '/fiza-notification-badge.png',
+      data: { url: 'https://qa.fizaai.com/' },
+    })
+    .then(() => console.info('FIZA_QA_PUSH_BACKGROUND_DISPLAYED'))
     .catch(() => console.warn('FIZA_QA_PUSH_BACKGROUND_DISPLAY_FAILED'));
 });
-

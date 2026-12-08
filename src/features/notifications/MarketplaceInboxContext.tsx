@@ -105,6 +105,7 @@ export function MarketplaceInboxProvider({
       if (!audio.current && typeof window.AudioContext === 'function') {
         audio.current = new window.AudioContext();
       }
+
       if (audio.current?.state === 'suspended') {
         void audio.current.resume().catch(() => undefined);
       }
@@ -115,6 +116,7 @@ export function MarketplaceInboxProvider({
 
   const playChime = useCallback(() => {
     const ctx = audio.current;
+
     if (mutedRef.current || !ctx || ctx.state !== 'running') {
       return;
     }
@@ -139,57 +141,65 @@ export function MarketplaceInboxProvider({
     }
   }, []);
 
-  const refresh = useCallback(async (force = false) => {
-    const now = Date.now();
-    if (
-      !isMarketplaceNotificationsPreviewEnabled() ||
-      !owner.startsWith('verified:') ||
-      readFizaCheckoutOwner() !== owner ||
-      pending.current ||
-      (!force && !shouldPollMarketplaceInbox(now, lastRequestedAt.current))
-    ) {
-      return;
-    }
-    const request = generation.current;
-    pending.current = true;
-    lastRequestedAt.current = now;
-    if (window.location.hostname === 'qa.fizaai.com') {
-      console.info('FIZA_INBOX_FETCH', { reason: force ? 'manual-or-push' : 'scheduled' });
-    }
-    setLoading(true);
+  const refresh = useCallback(
+    async (force = false) => {
+      const now = Date.now();
 
-    try {
-      const response = await api.getRequest('customer/marketplace-notifications?page=0&size=50');
-      if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
+      if (
+        !isMarketplaceNotificationsPreviewEnabled() ||
+        !owner.startsWith('verified:') ||
+        readFizaCheckoutOwner() !== owner ||
+        pending.current ||
+        (!force && !shouldPollMarketplaceInbox(now, lastRequestedAt.current))
+      ) {
         return;
       }
+      const request = generation.current;
+      pending.current = true;
+      lastRequestedAt.current = now;
 
-      if (!response?.status || !Array.isArray(response.data)) {
-        setError('Could not load notifications. Please try again.');
-        return;
+      if (window.location.hostname === 'qa.fizaai.com') {
+        console.info('FIZA_INBOX_FETCH', { reason: force ? 'manual-or-push' : 'scheduled' });
       }
+      setLoading(true);
 
-      const next = (response.data as MarketplaceInboxEntry[]).filter(
-        (entry) => typeof entry.id === 'number'
-      );
-      if (hasNewUnreadNotification(seen.current, next)) {
-        playChime();
-      }
+      try {
+        const response = await api.getRequest('customer/marketplace-notifications?page=0&size=50');
 
-      seen.current = new Set(next.map((entry) => entry.id));
-      setEntries(next);
-      setError('');
-    } catch {
-      if (request === generation.current && readFizaCheckoutOwner() === owner) {
-        setError('Could not load notifications. Please try again.');
+        if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
+          return;
+        }
+
+        if (!response?.status || !Array.isArray(response.data)) {
+          setError('Could not load notifications. Please try again.');
+
+          return;
+        }
+
+        const next = (response.data as MarketplaceInboxEntry[]).filter(
+          (entry) => typeof entry.id === 'number'
+        );
+
+        if (hasNewUnreadNotification(seen.current, next)) {
+          playChime();
+        }
+
+        seen.current = new Set(next.map((entry) => entry.id));
+        setEntries(next);
+        setError('');
+      } catch {
+        if (request === generation.current && readFizaCheckoutOwner() === owner) {
+          setError('Could not load notifications. Please try again.');
+        }
+      } finally {
+        if (request === generation.current) {
+          pending.current = false;
+          setLoading(false);
+        }
       }
-    } finally {
-      if (request === generation.current) {
-        pending.current = false;
-        setLoading(false);
-      }
-    }
-  }, [owner, playChime]);
+    },
+    [owner, playChime]
+  );
 
   useEffect(() => {
     generation.current += 1;
@@ -227,6 +237,7 @@ export function MarketplaceInboxProvider({
     window.addEventListener('fiza:marketplace-notification-received', onPush);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
+
     return () => {
       generation.current += 1;
       window.clearInterval(interval);
@@ -254,9 +265,11 @@ export function MarketplaceInboxProvider({
       const request = generation.current;
       try {
         const response = await api.postRequest(`customer/marketplace-notifications/${id}/read`);
+
         if (request !== generation.current || readFizaCheckoutOwner() !== owner) {
           return false;
         }
+
         if (response?.status && response.data === true) {
           setEntries((current) =>
             current.map((entry) =>
@@ -265,12 +278,14 @@ export function MarketplaceInboxProvider({
                 : entry
             )
           );
+
           return true;
         }
       } catch {
         // Leave notification unread when acknowledgement fails.
       }
       setError('Could not mark notification as read.');
+
       return false;
     },
     [owner]

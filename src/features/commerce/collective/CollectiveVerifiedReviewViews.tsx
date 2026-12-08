@@ -53,17 +53,22 @@ export function CollectiveVerifiedReviewCard({
 
   useEffect(() => {
     const card = cardRef.current;
+
     if (!card || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
+
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) setVisible(true);
+        if (entries[0]?.isIntersecting) {
+          setVisible(true);
+        }
       },
       { rootMargin: '180px', threshold: 0.05 }
     );
     observer.observe(card);
+
     return () => observer.disconnect();
   }, []);
 
@@ -77,21 +82,29 @@ export function CollectiveVerifiedReviewCard({
   };
   const startSwipe = (event: TouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0];
-    if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY };
+
+    if (touch) {
+      touchStart.current = { x: touch.clientX, y: touch.clientY };
+    }
   };
   const endSwipe = (event: TouchEvent<HTMLDivElement>) => {
     const start = touchStart.current;
     const touch = event.changedTouches[0];
     touchStart.current = null;
-    if (!start || !touch) return;
+
+    if (!start || !touch) {
+      return;
+    }
     const dx = touch.clientX - start.x,
       dy = touch.clientY - start.y;
+
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
       changeMedia(dx < 0 ? 1 : -1);
       lastSwipe.current = Date.now();
     }
   };
   const media = review.media[Math.min(mediaIndex, Math.max(0, review.media.length - 1))];
+
   return (
     <article
       ref={cardRef}
@@ -144,7 +157,9 @@ export function CollectiveVerifiedReviewCard({
                 <button
                   type="button"
                   onClick={() => {
-                    if (Date.now() - lastSwipe.current > 450) onDetails(review);
+                    if (Date.now() - lastSwipe.current > 450) {
+                      onDetails(review);
+                    }
                   }}
                   aria-label={`View full post by ${name}`}
                   className="absolute inset-0 h-full w-full"
@@ -334,8 +349,10 @@ function SpotlightSlide({
   const livePrice = useReviewedCatalogPrice(review, inView);
   useEffect(() => {
     const slide = slideRef.current;
+
     if (!slide || typeof IntersectionObserver === 'undefined') {
       setInView(true);
+
       return;
     }
     const observer = new IntersectionObserver(
@@ -345,6 +362,7 @@ function SpotlightSlide({
       { threshold: [0, 0.55, 0.8] }
     );
     observer.observe(slide);
+
     return () => observer.disconnect();
   }, []);
   const video =
@@ -354,9 +372,14 @@ function SpotlightSlide({
 
   useEffect(() => {
     const player = videoRef.current;
-    if (!player) return;
+
+    if (!player) {
+      return;
+    }
+
     if (suspended || commentsOpen) {
       player.pause();
+
       return;
     }
     const observer = new IntersectionObserver(
@@ -379,6 +402,7 @@ function SpotlightSlide({
       { threshold: [0, 0.6, 0.9] }
     );
     observer.observe(player);
+
     return () => {
       observer.disconnect();
       player.pause();
@@ -386,13 +410,21 @@ function SpotlightSlide({
   }, [video?.url, suspended, userPaused, commentsOpen]);
 
   const togglePlayback = () => {
-    if (suspended || commentsOpen) return;
+    if (suspended || commentsOpen) {
+      return;
+    }
+
     if (!video) {
       setUserPaused((previous) => !previous);
+
       return;
     }
     const player = videoRef.current;
-    if (!player) return;
+
+    if (!player) {
+      return;
+    }
+
     if (player.paused) {
       setUserPaused(false);
       void player.play().catch(() => {});
@@ -405,7 +437,10 @@ function SpotlightSlide({
   const price = review.demo ? reelPriceLabel(review) : livePrice;
   const author = review.demo ? 'Local catalog preview' : review.reviewerName || 'Verified customer';
 
-  if (!video && !review.demo) return null;
+  if (!video && !review.demo) {
+    return null;
+  }
+
   return (
     <section
       ref={slideRef}
@@ -585,14 +620,23 @@ export function CollectiveSpotlight({
   onClose: () => void;
 } & ReviewActions) {
   useEffect(() => {
-    if (!open || suspended) return;
+    if (!open || suspended) {
+      return;
+    }
     const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+      }
     };
     document.addEventListener('keydown', handler);
+
     return () => document.removeEventListener('keydown', handler);
   }, [open, suspended, onClose]);
-  if (!open) return null;
+
+  if (!open) {
+    return null;
+  }
+
   return createPortal(
     <div
       role="dialog"

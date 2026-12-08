@@ -20,13 +20,7 @@ describe('Fiza desktop navigation parity', () => {
       />
     );
 
-    const names: MobileNavKey[] = [
-      'explore',
-      'collective',
-      'studio',
-      'favorites',
-      'profile',
-    ];
+    const names: MobileNavKey[] = ['explore', 'collective', 'studio', 'favorites', 'profile'];
 
     for (const name of names) {
       const button = screen.getByRole('button', {
@@ -36,10 +30,7 @@ describe('Fiza desktop navigation parity', () => {
       expect(navigate).toHaveBeenLastCalledWith(name);
     }
 
-    expect(screen.getByRole('button', { name: 'Studio' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
+    expect(screen.getByRole('button', { name: 'Studio' })).toHaveAttribute('aria-current', 'page');
 
     fireEvent.click(screen.getByRole('button', { name: 'Open design history' }));
     expect(onHistory).toHaveBeenCalledTimes(1);

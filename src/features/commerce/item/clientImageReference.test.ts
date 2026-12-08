@@ -10,14 +10,22 @@ describe('prototype item image references', () => {
   });
 
   it('rejects unsupported formats before trying to create a local image URL', async () => {
-    await expect(prepareItemImageReference(new File(['<svg/>'], 'preview.svg', {
-      type: 'image/svg+xml',
-    }))).rejects.toThrow('Upload a JPG, PNG or WebP image.');
+    await expect(
+      prepareItemImageReference(
+        new File(['<svg/>'], 'preview.svg', {
+          type: 'image/svg+xml',
+        })
+      )
+    ).rejects.toThrow('Upload a JPG, PNG or WebP image.');
   });
 
   it('rejects empty images before using the browser canvas', async () => {
-    await expect(prepareItemImageReference(new File([], 'empty.jpg', {
-      type: 'image/jpeg',
-    }))).rejects.toThrow('Choose an image smaller than 8 MB.');
+    await expect(
+      prepareItemImageReference(
+        new File([], 'empty.jpg', {
+          type: 'image/jpeg',
+        })
+      )
+    ).rejects.toThrow('Choose an image smaller than 8 MB.');
   });
 });

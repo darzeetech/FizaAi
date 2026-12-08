@@ -33,6 +33,7 @@ export async function loadGlobalStudioServicePage(
     terms.join('|')
   )}&page=${page}&size=24`;
   const response = await api.getRequest(url, {}, { silent: true });
+
   if (!response?.status || !Array.isArray(response?.data?.content)) {
     throw new Error('Public Studio service search is unavailable.');
   }
@@ -40,6 +41,7 @@ export async function loadGlobalStudioServicePage(
   const hits: GlobalStudioServiceHit[] = content.slice(0, 24).flatMap((entry: any) => {
     const business = normalizeDiscoveryBusiness(entry?.business);
     const service = entry?.service;
+
     if (
       !business ||
       service?.type !== 'service' ||
@@ -48,10 +50,12 @@ export async function loadGlobalStudioServicePage(
     ) {
       return [];
     }
+
     return [{ business, service: service as DiscoveryService }];
   });
   const lastPage = Boolean(
     response.data.lastPage ?? response.data.isLastPage ?? content.length < 24
   );
+
   return { hits, lastPage };
 }

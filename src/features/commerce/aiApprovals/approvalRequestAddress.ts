@@ -24,9 +24,12 @@ export function approvalAddressPayload(input: ApprovalAddressDraft) {
   if (!label || !line1 || !city || !state || !/^[0-9]{6}$/.test(pincode)) {
     throw new Error('Enter an address label, street, city, state and valid 6-digit India PIN.');
   }
-  if ([label, line1, city, state, input.line2, input.contactName].some(
-    (value) => value.trim().length > 200
-  )) {
+
+  if (
+    [label, line1, city, state, input.line2, input.contactName].some(
+      (value) => value.trim().length > 200
+    )
+  ) {
     throw new Error('Address fields must be 200 characters or fewer.');
   }
 

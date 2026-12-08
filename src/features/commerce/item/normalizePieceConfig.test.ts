@@ -21,7 +21,9 @@ describe('public per-piece measurements and options', () => {
             key: 'Lapel',
             type: 'RADIO',
             sort_index: 1,
-            values: [{ field_label: 'Peak', price: 250, image_url: 'https://example.com/peak.png' }],
+            values: [
+              { field_label: 'Peak', price: 250, image_url: 'https://example.com/peak.png' },
+            ],
           },
           {
             id: 45,

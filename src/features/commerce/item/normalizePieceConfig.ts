@@ -22,13 +22,9 @@ export function normalizePieceConfig(measurementPayload: any, optionsPayload: an
     [];
 
   const rawScale = String(
-    measurementsPayload?.measurementScale ||
-      measurementsPayload?.measurement_scale ||
-      ''
+    measurementsPayload?.measurementScale || measurementsPayload?.measurement_scale || ''
   ).toLowerCase();
-  const defaultUnit = rawScale.includes('cm') || rawScale.includes('centimeter')
-    ? 'cm'
-    : 'in';
+  const defaultUnit = rawScale.includes('cm') || rawScale.includes('centimeter') ? 'cm' : 'in';
 
   const measurements = (Array.isArray(measurementSource) ? measurementSource : [])
     .filter((entry: any) => entry?.name)
@@ -39,11 +35,7 @@ export function normalizePieceConfig(measurementPayload: any, optionsPayload: an
       sortIndex: entry?.sortIndex ?? entry?.sort_index ?? null,
       unit: entry?.unit || defaultUnit,
     }))
-    .sort(
-      (a: any, b: any) =>
-        Number(a?.sortIndex ?? 9999) -
-        Number(b?.sortIndex ?? 9999)
-    );
+    .sort((a: any, b: any) => Number(a?.sortIndex ?? 9999) - Number(b?.sortIndex ?? 9999));
 
   const optionGroups = (Array.isArray(optionSource) ? optionSource : [])
     .filter((group: any) => group?.is_valid !== false && (group?.key || group?.name))

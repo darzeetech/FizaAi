@@ -16,7 +16,10 @@ describe('Fiza profile verified identity', () => {
 
   it('rejects missing or malformed token claims', () => {
     expect(getVerifiedFizaPhone()).toBe('');
-    window.localStorage.setItem('userToken', JSON.stringify(makeToken({ phone_number: '2025550123' })));
+    window.localStorage.setItem(
+      'userToken',
+      JSON.stringify(makeToken({ phone_number: '2025550123' }))
+    );
     expect(getVerifiedFizaPhone()).toBe('');
   });
 

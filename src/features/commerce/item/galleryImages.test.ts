@@ -4,10 +4,7 @@ describe('Fiza product detail gallery', () => {
   it('includes main photo, other photos and unique images for every service piece', () => {
     const images = galleryImages({
       image_url: 'https://example.com/main.jpg',
-      image_urls: [
-        'https://example.com/main.jpg',
-        'https://example.com/side.jpg',
-      ],
+      image_urls: ['https://example.com/main.jpg', 'https://example.com/side.jpg'],
       pieces: [
         { id: 1, name: 'Blazer', imageUrl: 'https://example.com/blazer.jpg' },
         { id: 2, name: 'Waistcoat', image_url: 'https://example.com/waistcoat.jpg' },

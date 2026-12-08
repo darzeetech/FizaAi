@@ -6,9 +6,7 @@ import { currentCartOwner } from '../../features/commerce/checkout/checkoutOwner
 import FizaAI from './aifiza';
 import { MarketplaceInboxProvider } from '../../features/notifications/MarketplaceInboxContext';
 
-const FizaCartSurface = lazy(
-  () => import('../../features/commerce/cart/FizaCartSurface')
-);
+const FizaCartSurface = lazy(() => import('../../features/commerce/cart/FizaCartSurface'));
 
 function FizaCartUiGate() {
   return (
@@ -33,8 +31,11 @@ export default function FizaApp() {
     const checkOwner = () => {
       const nextOwner = currentCartOwner();
       setAuthOwnerState((previous) => {
-        if (nextOwner === previous.owner) return previous;
+        if (nextOwner === previous.owner) {
+          return previous;
+        }
         const leavingVerifiedAccount = previous.owner.startsWith('verified:');
+
         return {
           owner: nextOwner,
           shellVersion: previous.shellVersion + (leavingVerifiedAccount ? 1 : 0),
@@ -46,6 +47,7 @@ export default function FizaApp() {
     window.addEventListener('storage', checkOwner);
     window.addEventListener('focus', checkOwner);
     window.addEventListener('pageshow', checkOwner);
+
     return () => {
       window.removeEventListener('fiza:auth-changed', checkOwner);
       window.removeEventListener('storage', checkOwner);

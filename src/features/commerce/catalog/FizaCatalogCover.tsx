@@ -19,32 +19,49 @@ function loadDetailImages(username: string, item: Item): Promise<string[]> {
   const id = item.id ?? item.backendId;
   const key = `${username}:${item.type}:${id}`;
   const cached = detailImageRequests.get(key);
-  if (cached) return cached;
 
-  const path = item.type === 'service'
-    ? commerceApiPaths.customerServiceDetails(username, id)
-    : commerceApiPaths.customerProductDetails(username, id);
+  if (cached) {
+    return cached;
+  }
+
+  const path =
+    item.type === 'service'
+      ? commerceApiPaths.customerServiceDetails(username, id)
+      : commerceApiPaths.customerProductDetails(username, id);
   const request = getPublicCommerce(path)
-    .then((response) => galleryImages(
-      normalizeCustomerCommerceDetail(item, response.data || {}, item.type)
-    ).map(({ url }) => url))
+    .then((response) =>
+      galleryImages(normalizeCustomerCommerceDetail(item, response.data || {}, item.type)).map(
+        ({ url }) => url
+      )
+    )
     .catch((error) => {
       detailImageRequests.delete(key);
       throw error;
     });
-  if (detailImageRequests.size >= 100) detailImageRequests.clear();
+
+  if (detailImageRequests.size >= 100) {
+    detailImageRequests.clear();
+  }
   detailImageRequests.set(key, request);
+
   return request;
 }
 
 function coverUrls(item: Item): string[] {
   const urls = [
-    item.image_url, item.imageUrl, item.cover_image_url,
+    item.image_url,
+    item.imageUrl,
+    item.cover_image_url,
     ...(Array.isArray(item.image_urls) ? item.image_urls : []),
   ];
-  return Array.from(new Set(urls.filter((url): url is string =>
-    typeof url === 'string' && /^https?:\/\//i.test(url.trim())
-  )));
+
+  return Array.from(
+    new Set(
+      urls.filter(
+        (url): url is string => typeof url === 'string' && /^https?:\/\//i.test(url.trim())
+      )
+    )
+  );
 }
 
 export default function FizaCatalogCover({ username, item, title, previewEnabled }: Props) {
@@ -67,8 +84,10 @@ export default function FizaCatalogCover({ username, item, title, previewEnabled
 
   useEffect(() => {
     const node = containerRef.current;
+
     if (!node || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
+
       return;
     }
     const observer = new IntersectionObserver(
@@ -82,6 +101,7 @@ export default function FizaCatalogCover({ username, item, title, previewEnabled
       { rootMargin: '80px 0px' }
     );
     observer.observe(node);
+
     return () => observer.disconnect();
   }, [imageId]);
 
@@ -89,10 +109,18 @@ export default function FizaCatalogCover({ username, item, title, previewEnabled
   // cover image. Critically, do not depend on local loading/candidate state:
   // those state changes previously cancelled the request before it completed.
   useEffect(() => {
-    if (!visible || previewEnabled || !(item.id ?? item.backendId)) return;
+    if (!visible || previewEnabled || !(item.id ?? item.backendId)) {
+      return;
+    }
     const existing = coverUrls(item).filter((url) => !failed.includes(url));
-    if (existing.length && fallbackRequest === 0) return;
-    if (requestedRef.current.has(imageId)) return;
+
+    if (existing.length && fallbackRequest === 0) {
+      return;
+    }
+
+    if (requestedRef.current.has(imageId)) {
+      return;
+    }
     requestedRef.current.add(imageId);
 
     let alive = true;
@@ -103,14 +131,24 @@ export default function FizaCatalogCover({ username, item, title, previewEnabled
           setCandidates((current) => Array.from(new Set([...current, ...urls])));
         }
       })
-      .catch(() => { /* Neutral card placeholder when public detail fails. */ })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+      .catch(() => {
+        /* Neutral card placeholder when public detail fails. */
+      })
+      .finally(() => {
+        if (alive) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      alive = false;
+    };
     // Request identity is keyed by the actual username and catalog item id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageId, username, visible, previewEnabled, fallbackRequest]);
 
   const chosen = candidates.find((url) => !failed.includes(url));
+
   return (
     <div
       ref={containerRef}
@@ -129,8 +167,11 @@ export default function FizaCatalogCover({ username, item, title, previewEnabled
             if (!failed.includes(chosen)) {
               setFailed((current) => [...current, chosen]);
             }
-            if (!previewEnabled &&
-                candidates.every((url) => url === chosen || failed.includes(url))) {
+
+            if (
+              !previewEnabled &&
+              candidates.every((url) => url === chosen || failed.includes(url))
+            ) {
               setFallbackRequest((value) => value + 1);
             }
           }}

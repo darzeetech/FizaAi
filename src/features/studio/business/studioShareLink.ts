@@ -2,10 +2,7 @@
  * STUDIO_RESULT_MULTIVIEW_QA.md — normalize an existing backend-issued share
  * UUID to this frontend's origin, without trusting external redirect hosts.
  */
-export function normalizeStudioShareLink(
-  backendLink: unknown,
-  frontendOrigin: string
-): string {
+export function normalizeStudioShareLink(backendLink: unknown, frontendOrigin: string): string {
   if (typeof backendLink !== 'string') {
     throw new Error('Fiza did not return a valid preview link.');
   }

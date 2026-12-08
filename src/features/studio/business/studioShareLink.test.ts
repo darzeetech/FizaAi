@@ -23,15 +23,17 @@ describe('Studio share-link normalization', () => {
   });
 
   it('rejects S3 URLs, added query strings and unsafe schemes', () => {
-    expect(() => normalizeStudioShareLink(
-      'https://s3.example.com/image.png', 'http://localhost:3000'
-    )).toThrow();
-    expect(() => normalizeStudioShareLink(
-      'https://app.fizaai.com/outfit_jacket/' + id + '?debug=1',
-      'http://localhost:3000'
-    )).toThrow();
-    expect(() => normalizeStudioShareLink(
-      'javascript:alert(1)', 'http://localhost:3000'
-    )).toThrow();
+    expect(() =>
+      normalizeStudioShareLink('https://s3.example.com/image.png', 'http://localhost:3000')
+    ).toThrow();
+    expect(() =>
+      normalizeStudioShareLink(
+        'https://app.fizaai.com/outfit_jacket/' + id + '?debug=1',
+        'http://localhost:3000'
+      )
+    ).toThrow();
+    expect(() =>
+      normalizeStudioShareLink('javascript:alert(1)', 'http://localhost:3000')
+    ).toThrow();
   });
 });

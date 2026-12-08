@@ -5,13 +5,20 @@ export function collectiveSocialToken(): string {
   for (const key of ['userToken', 'token']) {
     try {
       const value: unknown = getValueFromLocalStorage(key);
-      if (typeof value !== 'string') continue;
+
+      if (typeof value !== 'string') {
+        continue;
+      }
       const token = value.trim();
-      if (token && !/[\s"']/.test(token)) return token;
+
+      if (token && !/[\s"']/.test(token)) {
+        return token;
+      }
     } catch {
       // Corrupt/legacy browser storage must not break public content.
     }
   }
+
   return '';
 }
 
@@ -19,15 +26,20 @@ export function collectiveSocialToken(): string {
  * Never retry mutations anonymously or remove authentication requirements.
  */
 export async function fetchPublicCollectiveSocial(
-  url: string, init: Pick<RequestInit, 'cache'> = {}
+  url: string,
+  init: Pick<RequestInit, 'cache'> = {}
 ): Promise<Response> {
   const token = collectiveSocialToken();
   const response = await fetch(url, {
     ...init,
     headers: {
-      ...(token ? {Authorization: `Bearer ${token}`} : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
-  if (!token || response.status !== 401) return response;
+
+  if (!token || response.status !== 401) {
+    return response;
+  }
+
   return fetch(url, init);
 }

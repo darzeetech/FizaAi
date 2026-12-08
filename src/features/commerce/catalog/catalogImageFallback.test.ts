@@ -23,10 +23,7 @@ describe('real customer-safe catalog card cover fallback', () => {
     };
     const normalized = normalizeCustomerCommerceDetail(catalogSummary, publicDetails, 'service');
     const urls = galleryImages(normalized).map(({ url }) => url);
-    expect(urls).toEqual([
-      'https://example.com/table.png',
-      'https://example.com/chairs.png',
-    ]);
+    expect(urls).toEqual(['https://example.com/table.png', 'https://example.com/chairs.png']);
   });
 
   it('does not substitute unrelated portfolio images for missing catalog photos', () => {

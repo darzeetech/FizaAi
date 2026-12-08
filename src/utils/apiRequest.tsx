@@ -180,7 +180,9 @@ const makeApiRequest = async (url: string, config: any, retry = true): Promise<a
     };
   } catch (error: any) {
     if (error instanceof Error) {
-      if (!config?.silent) toasts('error', error.message, 'api-error');
+      if (!config?.silent) {
+        toasts('error', error.message, 'api-error');
+      }
     }
 
     return {

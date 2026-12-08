@@ -25,20 +25,28 @@ const item = (id: number, extra: Record<string, unknown> = {}): CollectiveItem =
 
 describe('unified Saved categories', () => {
   it('shows all agreed sections in the user-facing order', () => {
-    expect(SAVED_TABS.map(tab => tab.label)).toEqual([
-      'All', 'Designs', 'Shop Items', 'Reviews', 'Businesses',
+    expect(SAVED_TABS.map((tab) => tab.label)).toEqual([
+      'All',
+      'Designs',
+      'Shop Items',
+      'Reviews',
+      'Businesses',
     ]);
   });
 
   it('separates saved catalog posts from saved AI designs', () => {
     const result = partitionSavedPosts([
-      item(1), item(2, { postKind: 'CATALOG_PRODUCT', catalogItemId: 55 }),
+      item(1),
+      item(2, { postKind: 'CATALOG_PRODUCT', catalogItemId: 55 }),
       item(3, { postKind: 'CATALOG_SERVICE', catalogItemId: 12 }),
-      item(4, { postKind: 'CATALOG_SERVICE' }), item(2),
+      item(4, { postKind: 'CATALOG_SERVICE' }),
+      item(2),
     ]);
-    expect(result.designs.map(row => row.id)).toEqual([1, 4]);
-    expect(result.shop.map(row => row.id)).toEqual([2, 3]);
-    expect(isSavedCatalogPost(item(8, { postKind: 'CATALOG_PRODUCT', catalogItemId: -1 }))).toBe(false);
+    expect(result.designs.map((row) => row.id)).toEqual([1, 4]);
+    expect(result.shop.map((row) => row.id)).toEqual([2, 3]);
+    expect(isSavedCatalogPost(item(8, { postKind: 'CATALOG_PRODUCT', catalogItemId: -1 }))).toBe(
+      false
+    );
   });
 
   it('searches stored display fields without requiring exact matching', () => {

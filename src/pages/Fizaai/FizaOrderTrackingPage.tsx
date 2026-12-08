@@ -356,29 +356,46 @@ const FizaOrderTrackingPage: React.FC = () => {
   const [zoomImage, setZoomImage] = useState('');
   const [zoomLabel, setZoomLabel] = useState('');
   const [zoomed, setZoomed] = useState(false);
-  const [reviewTarget, setReviewTarget] = useState<{ id?: string | number; name: string } | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{ id?: string | number; name: string } | null>(
+    null
+  );
   const [itemReviewEligibility, setItemReviewEligibility] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
     setItemReviewEligibility({});
-    if (!trackingId) return;
+
+    if (!trackingId) {
+      return;
+    }
     void publicTrackingRequest(
       `tracking/track/${encodeURIComponent(trackingId)}/review-eligibility`
-    ).then((response) => {
-      if (cancelled || !response?.status) return;
-      const items = response.data?.items;
-      if (!Array.isArray(items)) return;
-      const mapping: Record<string, boolean> = {};
-      items.forEach((item: AnyRecord) => {
-        if (item?.item_id != null) mapping[String(item.item_id)] = item.can_review === true;
+    )
+      .then((response) => {
+        if (cancelled || !response?.status) {
+          return;
+        }
+        const items = response.data?.items;
+
+        if (!Array.isArray(items)) {
+          return;
+        }
+        const mapping: Record<string, boolean> = {};
+        items.forEach((item: AnyRecord) => {
+          if (item?.item_id != null) {
+            mapping[String(item.item_id)] = item.can_review === true;
+          }
+        });
+        setItemReviewEligibility(mapping);
+      })
+      .catch(() => {
+        // Older staging servers lack this endpoint. The order rating stays visible,
+        // and invoice-only item review remains disabled until eligibility is known.
       });
-      setItemReviewEligibility(mapping);
-    }).catch(() => {
-      // Older staging servers lack this endpoint. The order rating stays visible,
-      // and invoice-only item review remains disabled until eligibility is known.
-    });
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+    };
   }, [trackingId]);
 
   useEffect(() => {
@@ -868,12 +885,16 @@ const FizaOrderTrackingPage: React.FC = () => {
         <section className="rounded-3xl border border-[#E7E1EB] bg-white p-4 shadow-[0_8px_24px_rgba(47,36,53,0.04)]">
           <h2 className="text-lg font-extrabold text-[#241F2A]">Share your experience</h2>
           <p className="mt-1 text-xs text-[#827A89]">
-            Review your experience with {invoiceOnly ? 'this business' : 'this order'} on Fiza AI · Preview
+            Review your experience with {invoiceOnly ? 'this business' : 'this order'} on Fiza AI ·
+            Preview
           </p>
           {reviewDemoMode && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" role="status">
-              Local design preview only. Actual delivery statuses are unchanged and no reviews
-              or rewards are saved.
+            <div
+              className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
+              role="status"
+            >
+              Local design preview only. Actual delivery statuses are unchanged and no reviews or
+              rewards are saved.
             </div>
           )}
           <button
@@ -969,56 +990,58 @@ const FizaOrderTrackingPage: React.FC = () => {
                 const reviewStatusItem = reviewableItems.find(
                   (candidate: AnyRecord) => String(candidate?.id) === String(item?.id)
                 );
-                const allowItemReview = reviewDemoMode ||
-                  itemReviewEligibility[String(item?.id)] === true;
+                const allowItemReview =
+                  reviewDemoMode || itemReviewEligibility[String(item?.id)] === true;
 
                 return (
                   <div key={item?.id || index} className="space-y-2">
                     <button
-                    type="button"
-                    onClick={() => openItem(item)}
-                    className="w-full rounded-3xl border border-[#E7E1EB] bg-white p-4 text-left shadow-[0_8px_24px_rgba(47,36,53,0.04)]"
-                  >
-                    <div className="flex items-center gap-3">
-                      {image ? (
-                        <img
-                          src={image}
-                          alt=""
-                          className="h-14 w-14 shrink-0 rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB] object-contain"
-                        />
-                      ) : (
-                        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F8F7FB] text-xs font-extrabold text-[#9A929E]">
-                          {loadingInvoiceItem ? '…' : index + 1}
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-extrabold text-[#241F2A]">
-                          {getItemName(item, index)}
-                        </div>
-                        <div className="mt-1 text-xs font-semibold text-[#948D99]">
-                          Qty {item?.quantity || 1}
-                        </div>
-                        {renderPriceChips(item)}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        {itemTotal !== null && (
-                          <div className="text-right">
-                            <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#A29AA6]">
-                              Item total
-                            </div>
-                            <div className="mt-1 text-sm font-extrabold text-[#322B36]">
-                              {formatMoney(itemTotal, currency)}
-                            </div>
+                      type="button"
+                      onClick={() => openItem(item)}
+                      className="w-full rounded-3xl border border-[#E7E1EB] bg-white p-4 text-left shadow-[0_8px_24px_rgba(47,36,53,0.04)]"
+                    >
+                      <div className="flex items-center gap-3">
+                        {image ? (
+                          <img
+                            src={image}
+                            alt=""
+                            className="h-14 w-14 shrink-0 rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB] object-contain"
+                          />
+                        ) : (
+                          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F8F7FB] text-xs font-extrabold text-[#9A929E]">
+                            {loadingInvoiceItem ? '…' : index + 1}
                           </div>
                         )}
-                        <FaChevronRight size={13} className="text-[#9B93A0]" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-extrabold text-[#241F2A]">
+                            {getItemName(item, index)}
+                          </div>
+                          <div className="mt-1 text-xs font-semibold text-[#948D99]">
+                            Qty {item?.quantity || 1}
+                          </div>
+                          {renderPriceChips(item)}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          {itemTotal !== null && (
+                            <div className="text-right">
+                              <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#A29AA6]">
+                                Item total
+                              </div>
+                              <div className="mt-1 text-sm font-extrabold text-[#322B36]">
+                                {formatMoney(itemTotal, currency)}
+                              </div>
+                            </div>
+                          )}
+                          <FaChevronRight size={13} className="text-[#9B93A0]" />
+                        </div>
                       </div>
-                    </div>
-                  </button>
+                    </button>
                     {allowItemReview && (
                       <button
                         type="button"
-                        onClick={() => setReviewTarget({ id: item?.id, name: getItemName(item, index) })}
+                        onClick={() =>
+                          setReviewTarget({ id: item?.id, name: getItemName(item, index) })
+                        }
                         className="w-full rounded-xl border border-[#D8C5D8] bg-[#FAF6FC] px-4 py-2.5 text-sm font-extrabold text-[#5F3055] hover:bg-[#F4EAF5]"
                       >
                         {reviewDemoMode && !isDelivered(reviewStatusItem)
@@ -1106,90 +1129,96 @@ const FizaOrderTrackingPage: React.FC = () => {
               items.map((item: AnyRecord, index: number) => {
                 const itemTotal = getItemTotal(item);
                 const image = item?.outfit_type_image_link;
-                const allowItemReview = reviewDemoMode || isDelivered(item) ||
+                const allowItemReview =
+                  reviewDemoMode ||
+                  isDelivered(item) ||
                   itemReviewEligibility[String(item?.id)] === true;
 
                 return (
                   <div key={item?.id || index} className="space-y-2">
                     <button
-                    type="button"
-                    onClick={() => openItem(item)}
-                    className="w-full rounded-3xl border border-[#E7E1EB] bg-white p-4 text-left shadow-[0_8px_24px_rgba(47,36,53,0.04)]"
-                  >
-                    <div className="flex items-start gap-3">
-                      {image ? (
-                        <img
-                          src={image}
-                          alt=""
-                          className="h-16 w-16 shrink-0 rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB] object-contain"
-                        />
-                      ) : (
-                        <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F8F7FB] text-xs font-extrabold text-[#9A929E]">
-                          {index + 1}
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-extrabold text-[#241F2A]">
-                              {getItemName(item, index)}
-                            </div>
-                            <div className="mt-1 text-xs font-semibold text-[#948D99]">
-                              {item?.order_type || ''}
-                              {item?.pieces
-                                ? ` · ${item.pieces} ${item.pieces === 1 ? 'piece' : 'pieces'}`
-                                : ''}
-                              {item?.item_quantity > 1 ? ` · Qty ${item.item_quantity}` : ''}
-                            </div>
-                          </div>
-                          <FaChevronRight size={13} className="mt-1 shrink-0 text-[#9B93A0]" />
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          {item?.status && (
-                            <span
-                              className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold ${statusClasses(
-                                item.status
-                              )}`}
-                            >
-                              {item.status}
-                            </span>
-                          )}
-                          {itemTotal !== null && (
-                            <span className="text-xs font-extrabold text-[#322B36]">
-                              {formatMoney(itemTotal, item?.currency || currency)}
-                            </span>
-                          )}
-                        </div>
-
-                        {(item?.trial_date || item?.delivery_date) && (
-                          <div className="mt-3 grid grid-cols-2 gap-2">
-                            {item?.trial_date && (
-                              <div className="rounded-xl bg-[#F8F7FB] px-3 py-2">
-                                <div className="text-[10px] font-bold text-[#9A929E]">Trial</div>
-                                <div className="mt-0.5 text-xs font-extrabold text-[#4A424E]">
-                                  {formatDate(item.trial_date)}
-                                </div>
-                              </div>
-                            )}
-                            {item?.delivery_date && (
-                              <div className="rounded-xl bg-[#F8F7FB] px-3 py-2">
-                                <div className="text-[10px] font-bold text-[#9A929E]">Delivery</div>
-                                <div className="mt-0.5 text-xs font-extrabold text-[#4A424E]">
-                                  {formatDate(item.delivery_date)}
-                                </div>
-                              </div>
-                            )}
+                      type="button"
+                      onClick={() => openItem(item)}
+                      className="w-full rounded-3xl border border-[#E7E1EB] bg-white p-4 text-left shadow-[0_8px_24px_rgba(47,36,53,0.04)]"
+                    >
+                      <div className="flex items-start gap-3">
+                        {image ? (
+                          <img
+                            src={image}
+                            alt=""
+                            className="h-16 w-16 shrink-0 rounded-2xl border border-[#EEEAF1] bg-[#F8F7FB] object-contain"
+                          />
+                        ) : (
+                          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F8F7FB] text-xs font-extrabold text-[#9A929E]">
+                            {index + 1}
                           </div>
                         )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-extrabold text-[#241F2A]">
+                                {getItemName(item, index)}
+                              </div>
+                              <div className="mt-1 text-xs font-semibold text-[#948D99]">
+                                {item?.order_type || ''}
+                                {item?.pieces
+                                  ? ` · ${item.pieces} ${item.pieces === 1 ? 'piece' : 'pieces'}`
+                                  : ''}
+                                {item?.item_quantity > 1 ? ` · Qty ${item.item_quantity}` : ''}
+                              </div>
+                            </div>
+                            <FaChevronRight size={13} className="mt-1 shrink-0 text-[#9B93A0]" />
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {item?.status && (
+                              <span
+                                className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold ${statusClasses(
+                                  item.status
+                                )}`}
+                              >
+                                {item.status}
+                              </span>
+                            )}
+                            {itemTotal !== null && (
+                              <span className="text-xs font-extrabold text-[#322B36]">
+                                {formatMoney(itemTotal, item?.currency || currency)}
+                              </span>
+                            )}
+                          </div>
+
+                          {(item?.trial_date || item?.delivery_date) && (
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              {item?.trial_date && (
+                                <div className="rounded-xl bg-[#F8F7FB] px-3 py-2">
+                                  <div className="text-[10px] font-bold text-[#9A929E]">Trial</div>
+                                  <div className="mt-0.5 text-xs font-extrabold text-[#4A424E]">
+                                    {formatDate(item.trial_date)}
+                                  </div>
+                                </div>
+                              )}
+                              {item?.delivery_date && (
+                                <div className="rounded-xl bg-[#F8F7FB] px-3 py-2">
+                                  <div className="text-[10px] font-bold text-[#9A929E]">
+                                    Delivery
+                                  </div>
+                                  <div className="mt-0.5 text-xs font-extrabold text-[#4A424E]">
+                                    {formatDate(item.delivery_date)}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </button>
+                    </button>
                     {allowItemReview && (
                       <button
                         type="button"
-                        onClick={() => setReviewTarget({ id: item?.id, name: getItemName(item, index) })}
+                        onClick={() =>
+                          setReviewTarget({ id: item?.id, name: getItemName(item, index) })
+                        }
                         className="w-full rounded-xl border border-[#D8C5D8] bg-[#FAF6FC] px-4 py-2.5 text-sm font-extrabold text-[#5F3055] hover:bg-[#F4EAF5]"
                       >
                         {reviewDemoMode && !isDelivered(item)
@@ -1349,7 +1378,8 @@ const FizaOrderTrackingPage: React.FC = () => {
                 </>
               )}
 
-              {(reviewDemoMode || (!invoiceOnly && isDelivered(selectedItem)) ||
+              {(reviewDemoMode ||
+                (!invoiceOnly && isDelivered(selectedItem)) ||
                 itemReviewEligibility[String(selectedItem?.id)] === true) && (
                 <button
                   type="button"

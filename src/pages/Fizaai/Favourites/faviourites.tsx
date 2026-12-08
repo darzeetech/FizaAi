@@ -1,11 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../../utils/apiRequest';
 import { FIZA_CACHE_TTL, requestWithCache } from '../../../features/fiza-data';
-import {
-  isImageReady,
-  markImageReady,
-  warmImages,
-} from '../../../features/fiza-data/imagePreload';
+import { isImageReady, markImageReady, warmImages } from '../../../features/fiza-data/imagePreload';
 import GlassMediaLoader from '../../../features/fiza-media/GlassMediaLoader';
 import { resolvePublishedPreviewUrl } from '../publicPreviewUrl';
 import { resolvePublicPortfolioCdnUrl } from '../publicPortfolioCdn';
@@ -154,11 +150,9 @@ const Favourites: React.FC<FavouritesProps> = ({
     setLoadingPortfolios(true);
     try {
       const url = 'portfolio/fav-list?pageNo=0&pageSize=50';
-      const res = await requestWithCache(
-        'favorites:businesses',
-        () => api.getRequest(url),
-        { ttlMs: FIZA_CACHE_TTL.businessLists }
-      );
+      const res = await requestWithCache('favorites:businesses', () => api.getRequest(url), {
+        ttlMs: FIZA_CACHE_TTL.businessLists,
+      });
       setPortfolios(res?.status && Array.isArray(res.data?.content) ? res.data.content : []);
     } catch {
       setPortfolios([]);
@@ -182,19 +176,28 @@ const Favourites: React.FC<FavouritesProps> = ({
 
   useEffect(() => {
     const el = listRef.current;
-    if (!el) return;
+
+    if (!el) {
+      return;
+    }
 
     const onScroll = () => {
-      if (scrollRafRef.current !== null) return;
+      if (scrollRafRef.current !== null) {
+        return;
+      }
 
       scrollRafRef.current = window.requestAnimationFrame(() => {
         const current = el.scrollTop;
         const delta = current - lastScrollTopRef.current;
         onScrollTopChange?.(current);
 
-        if (current < 16) onNavigationVisibilityChange?.(true);
-        else if (delta > 5) onNavigationVisibilityChange?.(false);
-        else if (delta < -2) onNavigationVisibilityChange?.(true);
+        if (current < 16) {
+          onNavigationVisibilityChange?.(true);
+        } else if (delta > 5) {
+          onNavigationVisibilityChange?.(false);
+        } else if (delta < -2) {
+          onNavigationVisibilityChange?.(true);
+        }
 
         lastScrollTopRef.current = current;
 
@@ -218,16 +221,24 @@ const Favourites: React.FC<FavouritesProps> = ({
     };
     const onTouchMove = (event: TouchEvent) => {
       const y = event.touches[0]?.clientY;
-      if (touchYRef.current === null || y === undefined) return;
+
+      if (touchYRef.current === null || y === undefined) {
+        return;
+      }
       const delta = y - touchYRef.current;
-      if (delta > 3) onNavigationVisibilityChange?.(true);
-      else if (delta < -8 && el.scrollTop > 16) onNavigationVisibilityChange?.(false);
+
+      if (delta > 3) {
+        onNavigationVisibilityChange?.(true);
+      } else if (delta < -8 && el.scrollTop > 16) {
+        onNavigationVisibilityChange?.(false);
+      }
       touchYRef.current = y;
     };
 
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchmove', onTouchMove, { passive: true });
+
     return () => {
       el.removeEventListener('scroll', onScroll);
       onScrollTopChange?.(el.scrollTop);
@@ -240,14 +251,7 @@ const Favourites: React.FC<FavouritesProps> = ({
       el.removeEventListener('touchmove', onTouchMove);
       onNavigationVisibilityChange?.(true);
     };
-  }, [
-    activeTab,
-    loading,
-    onLoadMore,
-    onNavigationVisibilityChange,
-    onScrollTopChange,
-    pageInfo,
-  ]);
+  }, [activeTab, loading, onLoadMore, onNavigationVisibilityChange, onScrollTopChange, pageInfo]);
 
   const visibleOutfits = useMemo(
     () => data.filter((item) => !removedOutfitIds.has(item.id)),
@@ -257,16 +261,12 @@ const Favourites: React.FC<FavouritesProps> = ({
   const visibleDesigners = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
 
-    if (!q) return portfolios;
+    if (!q) {
+      return portfolios;
+    }
 
     return portfolios.filter((portfolio) =>
-      [
-        portfolio.tailorName,
-        portfolio.userName,
-        portfolio.city,
-        portfolio.country,
-        portfolio.about,
-      ]
+      [portfolio.tailorName, portfolio.userName, portfolio.city, portfolio.country, portfolio.about]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(q))
     );
@@ -275,10 +275,15 @@ const Favourites: React.FC<FavouritesProps> = ({
   const initialFavoritesBatchUrls = useMemo(
     () =>
       activeTab === 'outfits'
-        ? visibleOutfits.slice(0, 6).map((item) => favouriteMediaUrl(item, 480)).filter(Boolean)
+        ? visibleOutfits
+            .slice(0, 6)
+            .map((item) => favouriteMediaUrl(item, 480))
+            .filter(Boolean)
         : visibleDesigners
             .slice(0, 6)
-            .map((portfolio) => publicBusinessProfileSrc(portfolio.profilePictureCdnUrl, portfolio.profilePictureUrl))
+            .map((portfolio) =>
+              publicBusinessProfileSrc(portfolio.profilePictureCdnUrl, portfolio.profilePictureUrl)
+            )
             .filter(Boolean),
     [activeTab, visibleDesigners, visibleOutfits]
   );
@@ -292,10 +297,15 @@ const Favourites: React.FC<FavouritesProps> = ({
   useEffect(() => {
     const warmUrls =
       activeTab === 'outfits'
-        ? visibleOutfits.slice(6, 10).map((item) => favouriteMediaUrl(item, 480)).filter(Boolean)
+        ? visibleOutfits
+            .slice(6, 10)
+            .map((item) => favouriteMediaUrl(item, 480))
+            .filter(Boolean)
         : visibleDesigners
             .slice(6, 10)
-            .map((portfolio) => publicBusinessProfileSrc(portfolio.profilePictureCdnUrl, portfolio.profilePictureUrl))
+            .map((portfolio) =>
+              publicBusinessProfileSrc(portfolio.profilePictureCdnUrl, portfolio.profilePictureUrl)
+            )
             .filter(Boolean);
 
     return warmImages(warmUrls, { concurrency: 3, delayMs: 100 });
@@ -305,20 +315,23 @@ const Favourites: React.FC<FavouritesProps> = ({
   const viewerImage = favouriteMediaUrl(viewerItem, 960);
 
   const moveViewer = (direction: number) => {
-    if (!visibleOutfits.length || viewerIndex === null) return;
-    setViewerIndex(
-      (viewerIndex + direction + visibleOutfits.length) % visibleOutfits.length
-    );
+    if (!visibleOutfits.length || viewerIndex === null) {
+      return;
+    }
+    setViewerIndex((viewerIndex + direction + visibleOutfits.length) % visibleOutfits.length);
   };
 
   const removeSavedOutfit = async (itemId: number) => {
-    if (removingOutfitId !== null) return;
+    if (removingOutfitId !== null) {
+      return;
+    }
 
     const previousViewerIndex = viewerIndex;
     setRemovingOutfitId(itemId);
     setRemovedOutfitIds((current) => new Set(current).add(itemId));
 
     const remainingCount = visibleOutfits.length - 1;
+
     if (viewerIndex !== null) {
       if (remainingCount <= 0) {
         setViewerIndex(null);
@@ -329,9 +342,7 @@ const Favourites: React.FC<FavouritesProps> = ({
     }
 
     try {
-      const response = await api.putRequest(
-        `fiza/collective/remove_from_fav?elementId=${itemId}`
-      );
+      const response = await api.putRequest(`fiza/collective/remove_from_fav?elementId=${itemId}`);
 
       if (response?.status === false) {
         throw new Error(response?.message || 'Could not remove favorite');
@@ -340,6 +351,7 @@ const Favourites: React.FC<FavouritesProps> = ({
       setRemovedOutfitIds((current) => {
         const next = new Set(current);
         next.delete(itemId);
+
         return next;
       });
       setViewerIndex(previousViewerIndex);
@@ -353,6 +365,7 @@ const Favourites: React.FC<FavouritesProps> = ({
 
     if (!el || el.scrollTop > 0 || isRefreshing || viewerIndex !== null) {
       pullStartYRef.current = null;
+
       return;
     }
 
@@ -366,6 +379,7 @@ const Favourites: React.FC<FavouritesProps> = ({
 
     if (!el || startY === null || currentY === undefined || el.scrollTop > 0) {
       setPullDistance(0);
+
       return;
     }
 
@@ -378,7 +392,9 @@ const Favourites: React.FC<FavouritesProps> = ({
     pullStartYRef.current = null;
     setPullDistance(0);
 
-    if (!shouldRefresh) return;
+    if (!shouldRefresh) {
+      return;
+    }
 
     setIsRefreshing(true);
 
@@ -426,7 +442,9 @@ const Favourites: React.FC<FavouritesProps> = ({
             <h2 className="text-[24px] leading-7 font-extrabold tracking-[-0.02em] text-[#18111C]">
               Favorites
             </h2>
-            <p className="text-xs text-[#7A707D] mt-1">Your saved creations, reviews and businesses</p>
+            <p className="text-xs text-[#7A707D] mt-1">
+              Your saved creations, reviews and businesses
+            </p>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#EEEAF0]">
@@ -459,9 +477,12 @@ const Favourites: React.FC<FavouritesProps> = ({
 
       {activeTab === 'outfits' ? (
         <div className="px-3 py-3">
-          <SavedVerifiedReviewFavorites onPresence={setHasSavedReviews}/>
+          <SavedVerifiedReviewFavorites onPresence={setHasSavedReviews} />
           {loading && visibleOutfits.length === 0 ? (
-            <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Loading favorites">
+            <div
+              className="mx-auto grid max-w-[1400px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+              aria-label="Loading favorites"
+            >
               {[0, 1, 2, 3].map((item) => (
                 <div
                   key={item}
@@ -478,14 +499,20 @@ const Favourites: React.FC<FavouritesProps> = ({
               ))}
             </div>
           ) : visibleOutfits.length === 0 ? (
-            <div className="py-16 text-center" style={{display: hasSavedReviews ? 'none' : undefined}}>
+            <div
+              className="py-16 text-center"
+              style={{ display: hasSavedReviews ? 'none' : undefined }}
+            >
               <p className="font-extrabold text-[#18111C]">No saved designs yet</p>
-              <p className="text-sm text-[#7A707D] mt-1">Save a creation and it will appear here.</p>
+              <p className="text-sm text-[#7A707D] mt-1">
+                Save a creation and it will appear here.
+              </p>
             </div>
           ) : (
             <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {visibleOutfits.map((item, index) => {
                 const image = favouriteMediaUrl(item, 480);
+
                 return (
                   <button
                     key={item.id}
@@ -583,21 +610,27 @@ const Favourites: React.FC<FavouritesProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <p className="font-extrabold text-[15px] text-[#211A23] truncate">{p.tailorName}</p>
+                      <p className="font-extrabold text-[15px] text-[#211A23] truncate">
+                        {p.tailorName}
+                      </p>
                       {isTrustedBusiness(p) && <TrustedBusinessBadge size={13} />}
                     </div>
                     <p className="text-[11px] text-[#7A707D] truncate">
                       {[p.city, p.country].filter(Boolean).join(', ') || p.userName}
                     </p>
                     {p.about && (
-                      <p className="text-[11px] leading-4 text-[#655C68] mt-1 line-clamp-1">{p.about}</p>
+                      <p className="text-[11px] leading-4 text-[#655C68] mt-1 line-clamp-1">
+                        {p.about}
+                      </p>
                     )}
                   </div>
                   <span className="text-[#8A808D] text-lg">›</span>
                 </button>
               ))}
               {!visibleDesigners.length && (
-                <div className="py-12 text-center text-sm text-[#7A707D]">No saved designers found.</div>
+                <div className="py-12 text-center text-sm text-[#7A707D]">
+                  No saved designers found.
+                </div>
               )}
             </div>
           )}
@@ -630,10 +663,17 @@ const Favourites: React.FC<FavouritesProps> = ({
             }}
             onTouchEnd={(e) => {
               const endX = e.changedTouches[0]?.clientX;
-              if (swipeXRef.current === null || endX === undefined) return;
+
+              if (swipeXRef.current === null || endX === undefined) {
+                return;
+              }
               const delta = endX - swipeXRef.current;
-              if (delta < -45) moveViewer(1);
-              else if (delta > 45) moveViewer(-1);
+
+              if (delta < -45) {
+                moveViewer(1);
+              } else if (delta > 45) {
+                moveViewer(-1);
+              }
               swipeXRef.current = null;
             }}
           >
@@ -653,7 +693,9 @@ const Favourites: React.FC<FavouritesProps> = ({
                 </p>
                 <div className="mt-1 flex items-center gap-1.5">
                   <p className="text-xs text-[#7A707D]">
-                    {viewerItem.userInfo?.fullName || viewerItem.portfolioUserName || 'Fiza creation'}
+                    {viewerItem.userInfo?.fullName ||
+                      viewerItem.portfolioUserName ||
+                      'Fiza creation'}
                   </p>
                   {Boolean(viewerItem.portfolioUserName || viewerItem.platForm === 'DARZEE') &&
                     isTrustedBusiness(viewerItem.userInfo, viewerItem) && (

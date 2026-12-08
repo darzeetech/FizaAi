@@ -379,7 +379,8 @@ export default function FizaAiApprovalPanel({
 
     const proposed = {
       ...draft,
-      fulfillmentPreference: requestFulfillment === 'delivery' ? 'DELIVERY' as const : 'PICKUP' as const,
+      fulfillmentPreference:
+        requestFulfillment === 'delivery' ? ('DELIVERY' as const) : ('PICKUP' as const),
       preferredDeliveryAddressId: requestFulfillment === 'delivery' ? requestAddressId : null,
     };
 
@@ -387,6 +388,7 @@ export default function FizaAiApprovalPanel({
       approvalSubmission(proposed);
     } catch (reason: any) {
       setError(reason?.message || 'Review your design.');
+
       return;
     }
 
@@ -409,6 +411,7 @@ export default function FizaAiApprovalPanel({
         setNotice(
           'This saved design already has a request. Its original status is shown below; no duplicate approval was created.'
         );
+
         return;
       }
 
@@ -1860,8 +1863,9 @@ export default function FizaAiApprovalPanel({
                 ))}
               {(selected.status === 'CHECKED_OUT' || orderId) && (
                 <p className="rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">
-                  Darzee order confirmed{boutiqueOrderId ? ' · Boutique order #' + boutiqueOrderId : ''}. You can now follow
-                  fulfilment and payments in My Orders.
+                  Darzee order confirmed
+                  {boutiqueOrderId ? ' · Boutique order #' + boutiqueOrderId : ''}. You can now
+                  follow fulfilment and payments in My Orders.
                 </p>
               )}
               <button

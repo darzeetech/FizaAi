@@ -6,6 +6,7 @@
 export function publishedHasMorePages(payload: any, requestedPage: number): boolean {
   const data = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
   const lastPage = data?.lastPage ?? data?.isLastPage ?? payload?.lastPage ?? payload?.isLastPage;
+
   if (typeof lastPage === 'boolean') {
     return !lastPage;
   }
@@ -13,6 +14,7 @@ export function publishedHasMorePages(payload: any, requestedPage: number): bool
   // Fallback for pagination envelopes that expose counts but no flag.
   const totalPages = Number(data?.totalPages ?? payload?.totalPages);
   const currentPage = Number(data?.currentPage ?? payload?.currentPage ?? requestedPage);
+
   return (
     Number.isSafeInteger(totalPages) &&
     Number.isSafeInteger(currentPage) &&

@@ -3,14 +3,7 @@
 import { getVerifiedFizaPhone } from './verifiedFizaIdentity';
 import { verifiedPublicShareReturn } from './publicShareAuth';
 
-import {
-  lazy,
-  Suspense,
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-} from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import './sidebar.css';
 import type { Portfolio as LookbookPortfolio } from './Lookbook';
 import type { SavedTab } from './Favourites/savedContent';
@@ -24,13 +17,18 @@ import {
 } from '../../features/studio/business/businessStudioCreation';
 import { buildBusinessStudioImageRequest } from '../../features/studio/business/buildBusinessStudioImageRequest';
 import {
-  safeVisualDimensions, studioDimensionPresets, studioSubjectIsWearable,
-  studioVisualContext, type StudioVisualMode,
+  safeVisualDimensions,
+  studioDimensionPresets,
+  studioSubjectIsWearable,
+  studioVisualContext,
+  type StudioVisualMode,
 } from '../../features/studio/business/studioGenerationContext';
 import type { FreeDesignReference } from '../../features/studio/business/collectiveDesignRouting';
 import {
-  collectiveSortParams, mergeCollectivePage,
-  type CollectiveFeedSort, type CollectiveContentScope,
+  collectiveSortParams,
+  mergeCollectivePage,
+  type CollectiveFeedSort,
+  type CollectiveContentScope,
 } from '../../features/fiza-data/collectiveFeedUtils';
 import StudioGenerationLoading from '../../features/studio/business/StudioGenerationLoading';
 import StudioDesignGallery from '../../features/studio/business/StudioDesignGallery';
@@ -38,12 +36,20 @@ import StudioViewGenerationDialog from '../../features/studio/business/StudioVie
 import { normalizeStudioShareLink } from '../../features/studio/business/studioShareLink';
 import { saveStudioPublicGallery } from '../../features/studio/business/studioPublicGallery';
 import {
-  createViewEditBody, defaultViewRequests,
-  readStudioExtraViews, readStudioViewGroups, selectStudioViewVersion,
-  saveStudioExtraView, syncStudioViewsFromBackend, selectedPublicViewIds,
+  createViewEditBody,
+  defaultViewRequests,
+  readStudioExtraViews,
+  readStudioViewGroups,
+  selectStudioViewVersion,
+  saveStudioExtraView,
+  syncStudioViewsFromBackend,
+  selectedPublicViewIds,
   type ViewRequest,
 } from '../../features/studio/business/studioGeneratedViews';
-import type { DesignView, ViewGenerationProgress } from '../../features/studio/business/StudioDesignGallery';
+import type {
+  DesignView,
+  ViewGenerationProgress,
+} from '../../features/studio/business/StudioDesignGallery';
 // Use the Portfolio type from Lookbook
 type Portfolio = LookbookPortfolio;
 
@@ -108,7 +114,10 @@ import { toast } from 'react-toastify';
 import FizaCoinHeaderPromo from '../../features/commerce/orders/FizaCoinHeaderPromo';
 import FizaHeaderCartButton from '../../features/commerce/cart/FizaHeaderCartButton';
 import FizaApprovalUpdates from '../../features/commerce/aiApprovals/FizaApprovalUpdates';
-import { loadReviewRewardOpportunities, type ReviewRewardOpportunities } from '../../features/commerce/orders/reviewOpportunities';
+import {
+  loadReviewRewardOpportunities,
+  type ReviewRewardOpportunities,
+} from '../../features/commerce/orders/reviewOpportunities';
 
 const loadCollective = () => import('./Collective');
 const loadFavourites = () => import('./Favourites/SavedHub');
@@ -151,7 +160,6 @@ function DeferredSectionFallback({ label = 'Loading…' }: { label?: string }) {
   );
 }
 
-
 type SkinColor = {
   id: number;
   colorCode: string;
@@ -161,12 +169,15 @@ type SkinColor = {
 };
 
 const scheduleIdleTask = (task: () => void) => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
 
   const requestIdle = (window as any).requestIdleCallback;
 
   if (typeof requestIdle === 'function') {
     requestIdle(task, { timeout: 1200 });
+
     return;
   }
 
@@ -381,8 +392,9 @@ export default function FizaAI() {
     useState<BusinessStudioCreation | null>(null);
   const [freeDesignToFindBusiness, setFreeDesignToFindBusiness] =
     useState<FreeDesignReference | null>(null);
-  const [businessCreationIntent, setBusinessCreationIntent] =
-    useState<'shop' | 'customize'>('shop');
+  const [businessCreationIntent, setBusinessCreationIntent] = useState<'shop' | 'customize'>(
+    'shop'
+  );
   const [businessResultVisible, setBusinessResultVisible] = useState(false);
   const [authHydrated, setAuthHydrated] = useState(false);
   const [outfitOptions, setOutfitOptions] = useState<OutfitOption[]>([]);
@@ -413,7 +425,9 @@ export default function FizaAI() {
   const [showPopup, setShowPopup] = useState(false);
   const [userMobileNumber, setUserMobileNumber] = useState<string>('');
   const [coinBalance, setCoinBalance] = useState<number>(0);
-  const [rewardOpportunities, setRewardOpportunities] = useState<ReviewRewardOpportunities | null>(null);
+  const [rewardOpportunities, setRewardOpportunities] = useState<ReviewRewardOpportunities | null>(
+    null
+  );
   const reviewRewardRequestRef = useRef(0);
   const rewardFocusRefreshAt = useRef(0);
   const [showStudio, setShowStudio] = useState(false);
@@ -429,7 +443,8 @@ export default function FizaAI() {
   const [sidebarAnimating, setSidebarAnimating] = useState(false);
   const [currentVersionEntry, setCurrentVersionEntry] = useState<VersionData | null>(null);
   const [showProfile, setShowProfile] = useState(
-    () => typeof window !== 'undefined' &&
+    () =>
+      typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('fiza_panel') === 'orders'
   );
   const [items, setItems] = useState<VersionData[]>([]);
@@ -471,7 +486,9 @@ export default function FizaAI() {
     const nextUsername = open ? username || null : null;
     setOpenBusinessUsername(nextUsername);
 
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      return;
+    }
 
     if (nextUsername) {
       localStorage.setItem('username', nextUsername);
@@ -480,20 +497,19 @@ export default function FizaAI() {
     }
   }, []);
 
-  const setBusinessReturnRoute = useCallback(
-    (section: '' | 'Favorites' | 'Collective') => {
-      setBusinessReturnSection(section);
+  const setBusinessReturnRoute = useCallback((section: '' | 'Favorites' | 'Collective') => {
+    setBusinessReturnSection(section);
 
-      if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      return;
+    }
 
-      if (section) {
-        localStorage.setItem('business_return_section', section);
-      } else {
-        localStorage.removeItem('business_return_section');
-      }
-    },
-    []
-  );
+    if (section) {
+      localStorage.setItem('business_return_section', section);
+    } else {
+      localStorage.removeItem('business_return_section');
+    }
+  }, []);
 
   const clearBusinessReturnSection = useCallback(() => {
     setBusinessReturnRoute('');
@@ -552,7 +568,8 @@ export default function FizaAI() {
   const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [freeExtraViews, setFreeExtraViews] = useState<DesignView[]>([]);
   const [historyViewFocus, setHistoryViewFocus] = useState<{
-    viewKey: string; imageId: string;
+    viewKey: string;
+    imageId: string;
   } | null>(null);
   const [freeViewHistoryRevision, setFreeViewHistoryRevision] = useState(0);
   const [freeViewBusy, setFreeViewBusy] = useState(false);
@@ -579,15 +596,18 @@ export default function FizaAI() {
   const [portfoliosTotalPages, setPortfoliosTotalPages] = useState<number>(1);
   const [portfoliosLastPage, setPortfoliosLastPage] = useState<boolean>(false);
   const [selectedPortfolio, setSelectedPortfolio] = useState<Portfolio | null>(null);
-  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(
-    () => (typeof window !== 'undefined' ? localStorage.getItem('username') : null)
+  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('username') : null
   );
   const [businessReturnSection, setBusinessReturnSection] = useState<
     '' | 'Favorites' | 'Collective'
   >(() => {
-    if (typeof window === 'undefined') return '';
+    if (typeof window === 'undefined') {
+      return '';
+    }
 
     const stored = localStorage.getItem('business_return_section');
+
     return stored === 'Favorites' || stored === 'Collective' ? stored : '';
   });
   const [collectiveLoading, setCollectiveLoading] = useState(false);
@@ -627,9 +647,7 @@ export default function FizaAI() {
         return;
       }
 
-      const scroller = event.target === document
-        ? document.scrollingElement
-        : event.target;
+      const scroller = event.target === document ? document.scrollingElement : event.target;
 
       if (
         !(scroller instanceof HTMLElement) ||
@@ -646,6 +664,7 @@ export default function FizaAI() {
     };
 
     document.addEventListener('scroll', trackFeedScroll, true);
+
     return () => document.removeEventListener('scroll', trackFeedScroll, true);
   }, []);
 
@@ -656,11 +675,10 @@ export default function FizaAI() {
     username: string;
     name: string;
   } | null>(null);
-  const updateApprovalBusiness = useCallback((
-    next: { username: string; name: string } | null
-  ) => {
-    setApprovalBusiness(previous => previous?.username === next?.username &&
-      previous?.name === next?.name ? previous : next);
+  const updateApprovalBusiness = useCallback((next: { username: string; name: string } | null) => {
+    setApprovalBusiness((previous) =>
+      previous?.username === next?.username && previous?.name === next?.name ? previous : next
+    );
   }, []);
   const [nudgeOptions, setNudgeOptions] = useState(false);
   const [studioDataRevision, setStudioDataRevision] = useState(0);
@@ -685,6 +703,7 @@ export default function FizaAI() {
       }
 
       mobileChromeLastChangeRef.current = now;
+
       return visible;
     });
   }, []);
@@ -707,14 +726,19 @@ export default function FizaAI() {
           : 'explore';
 
   const setProfileVisibility = useCallback((visible: boolean) => {
-    if (visible) setShowStudio(false);
+    if (visible) {
+      setShowStudio(false);
+    }
+
     if (typeof window === 'undefined' || window.innerWidth >= 768) {
       setShowProfile(visible);
+
       return;
     }
 
     if (visible) {
       setShowProfile(true);
+
       return;
     }
 
@@ -728,7 +752,9 @@ export default function FizaAI() {
   // Profile is a single shared surface. Never keep the history drawer open
   // beneath it (including when entering directly from a tracking deep link).
   useEffect(() => {
-    if (showProfile && showStudio) setShowStudio(false);
+    if (showProfile && showStudio) {
+      setShowStudio(false);
+    }
   }, [showProfile, showStudio]);
 
   useEffect(() => {
@@ -753,11 +779,13 @@ export default function FizaAI() {
   const warmMobileDestination = useCallback((target: MobileNavKey) => {
     if (target === 'collective') {
       void loadCollective();
+
       return;
     }
 
     if (target === 'favorites') {
       void loadFavourites();
+
       return;
     }
 
@@ -766,61 +794,64 @@ export default function FizaAI() {
     }
   }, []);
 
-  const navigateMobile = useCallback((target: MobileNavKey) => {
-    mobileChromeLastChangeRef.current = 0;
-    setMobileNavVisible(true);
+  const navigateMobile = useCallback(
+    (target: MobileNavKey) => {
+      mobileChromeLastChangeRef.current = 0;
+      setMobileNavVisible(true);
 
-    if (target === 'profile') {
-      setProfileVisibility(true);
-      return;
-    }
+      if (target === 'profile') {
+        setProfileVisibility(true);
 
-    // Any real bottom-nav move leaves the business detail. Profile is an overlay,
-    // so opening/closing Profile can preserve the business underneath.
-    setBusinessOpenState(false);
-    clearBusinessReturnSection();
-
-    if (showProfile && typeof window !== 'undefined' && window.history.state?.fizaProfileOpen) {
-      window.history.back();
-    }
-    setShowProfile(false);
-    if (target !== 'studio') setShowStudio(false);
-
-    if (target === 'studio') {
-      setBusinessCreationToOpen(null);
-      setFreeDesignToFindBusiness(null);
-      setSelectedTab('studio');
-      window.setTimeout(() => {
-        localStorage.removeItem('business_return_section');
-        localStorage.setItem('selected_tab', 'studio');
-      }, 0);
-      return;
-    }
-
-    const section =
-      target === 'collective'
-        ? 'Collective'
-        : target === 'favorites'
-          ? 'Favorites'
-          : 'Explore Designers';
-
-    setSelectedTab('lookbook');
-    setSelectlookbook(section);
-
-    window.setTimeout(() => {
-      localStorage.setItem('selected_tab', 'lookbook');
-      localStorage.setItem('selectlookbook', section);
-
-      if (target === 'explore') {
-        localStorage.removeItem('business_return_section');
+        return;
       }
-    }, 0);
-  }, [
-    clearBusinessReturnSection,
-    setBusinessOpenState,
-    setProfileVisibility,
-    showProfile,
-  ]);
+
+      // Any real bottom-nav move leaves the business detail. Profile is an overlay,
+      // so opening/closing Profile can preserve the business underneath.
+      setBusinessOpenState(false);
+      clearBusinessReturnSection();
+
+      if (showProfile && typeof window !== 'undefined' && window.history.state?.fizaProfileOpen) {
+        window.history.back();
+      }
+      setShowProfile(false);
+
+      if (target !== 'studio') {
+        setShowStudio(false);
+      }
+
+      if (target === 'studio') {
+        setBusinessCreationToOpen(null);
+        setFreeDesignToFindBusiness(null);
+        setSelectedTab('studio');
+        window.setTimeout(() => {
+          localStorage.removeItem('business_return_section');
+          localStorage.setItem('selected_tab', 'studio');
+        }, 0);
+
+        return;
+      }
+
+      const section =
+        target === 'collective'
+          ? 'Collective'
+          : target === 'favorites'
+            ? 'Favorites'
+            : 'Explore Designers';
+
+      setSelectedTab('lookbook');
+      setSelectlookbook(section);
+
+      window.setTimeout(() => {
+        localStorage.setItem('selected_tab', 'lookbook');
+        localStorage.setItem('selectlookbook', section);
+
+        if (target === 'explore') {
+          localStorage.removeItem('business_return_section');
+        }
+      }, 0);
+    },
+    [clearBusinessReturnSection, setBusinessOpenState, setProfileVisibility, showProfile]
+  );
 
   // Load social feeds only when the user opens them. Keep already-loaded data in memory
   // while switching between the mobile navigation tabs.
@@ -829,10 +860,13 @@ export default function FizaAI() {
       return;
     }
 
-    if (selectlookbook === 'Collective' && collectiveScope !== null &&
+    if (
+      selectlookbook === 'Collective' &&
+      collectiveScope !== null &&
       (collectiveItems.length === 0 ||
         collectiveFetchedSortRef.current !== collectiveSort ||
-        collectiveFetchedScopeRef.current !== collectiveScope)) {
+        collectiveFetchedScopeRef.current !== collectiveScope)
+    ) {
       void fetchCollective(0, false);
     } else if (selectlookbook === 'Favorites' && favouriteItems.length === 0) {
       fetchFavourites(0, false);
@@ -842,6 +876,7 @@ export default function FizaAI() {
   useEffect(() => {
     if (currentStep !== 3) {
       setNudgeOptions(false);
+
       return;
     }
 
@@ -853,6 +888,7 @@ export default function FizaAI() {
 
     return () => {
       window.clearTimeout(timer);
+
       if (resetTimer) {
         window.clearTimeout(resetTimer);
       }
@@ -869,13 +905,16 @@ export default function FizaAI() {
 
   // STUDIO_RESULT_MULTIVIEW_QA.md: same public-link modal for both Studio modes.
   const openBusinessShareModal = (
-    imageId: number, designName: string, selectedImageVersionIds: number[]
+    imageId: number,
+    designName: string,
+    selectedImageVersionIds: number[]
   ) => {
     if (!Number.isSafeInteger(imageId) || imageId <= 0) {
       toast.error('Save your design before sharing it.');
+
       return;
     }
-    setBusinessShareTarget({imageId, designName, selectedImageVersionIds});
+    setBusinessShareTarget({ imageId, designName, selectedImageVersionIds });
     setShareLink(null);
     setShowShareSuccessModal(false);
     setShowShareModal(true);
@@ -974,38 +1013,46 @@ export default function FizaAI() {
   ): Promise<string | null> => {
     const target = requestedTarget === undefined ? businessShareTarget : requestedTarget;
     const imageId = target?.imageId || currentVersionEntry?.parentId || currentVersionEntry?.id;
+
     if (!imageId || !Number.isSafeInteger(imageId) || imageId <= 0) {
       toast.error('Save a design before creating its public preview link.');
+
       return null;
     }
 
     let designName = target?.designName || formDataSection234?.selectedOutfit || '';
+
     if (!designName && !target && currentVersionEntry?.data) {
       try {
         const parsed = JSON.parse(currentVersionEntry.data);
-        designName = String(parsed?.businessStudio?.serviceName ||
-          parsed?.selectedOutfit || 'design');
+        designName = String(
+          parsed?.businessStudio?.serviceName || parsed?.selectedOutfit || 'design'
+        );
       } catch {
         designName = 'design';
       }
     }
-    const slug = designName.normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .slice(0, 64).toLowerCase() || 'design';
+    const slug =
+      designName
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 64)
+        .toLowerCase() || 'design';
 
     setIsGeneratingShareLink(true);
     setShareLink(null);
     try {
       // A shared link represents explicit finalized selections, not drafts.
-      const selectedIds = target?.selectedImageVersionIds ||
-        selectedPublicViewIds(imageId);
+      const selectedIds = target?.selectedImageVersionIds || selectedPublicViewIds(imageId);
       await saveStudioPublicGallery(imageId, selectedIds);
       const response = await api.postRequest('link_share/generate', {
-        imageId, parameters: ['outfit_' + slug],
+        imageId,
+        parameters: ['outfit_' + slug],
       });
       const returned = response?.data?.link;
+
       if (!response?.status || typeof returned !== 'string') {
         throw new Error('Fiza did not return a public preview link.');
       }
@@ -1013,6 +1060,7 @@ export default function FizaAI() {
       // on this running Fiza frontend, never on a raw image storage URL.
       const previewLink = normalizeStudioShareLink(returned, window.location.origin);
       setShareLink(previewLink);
+
       return previewLink;
     } catch (error: any) {
       // No S3 link fallback: a failed public link must remain a visible error.
@@ -1020,6 +1068,7 @@ export default function FizaAI() {
         message: error?.message || 'Unknown error',
       });
       toast.error(error?.message || 'Unable to create a public preview link.');
+
       return null;
     } finally {
       setIsGeneratingShareLink(false);
@@ -1028,7 +1077,9 @@ export default function FizaAI() {
 
   // Add this useEffect to fetch skin colors when component mounts
   useEffect(() => {
-    if (selectedTab !== 'studio' || skinColors.length > 0) return;
+    if (selectedTab !== 'studio' || skinColors.length > 0) {
+      return;
+    }
 
     const fetchSkinColors = async () => {
       setLoadingSkinColors(true);
@@ -1057,7 +1108,9 @@ export default function FizaAI() {
 
   // Add this useEffect to fetch weight units when component mounts
   useEffect(() => {
-    if (selectedTab !== 'studio' || weightUnits.length > 0) return;
+    if (selectedTab !== 'studio' || weightUnits.length > 0) {
+      return;
+    }
 
     const fetchWeightUnits = async () => {
       setLoadingWeightUnits(true);
@@ -1093,7 +1146,9 @@ export default function FizaAI() {
   }, [selectedTab, weightUnits.length]);
 
   useEffect(() => {
-    if (selectedTab !== 'studio' || heightUnits.length > 0) return;
+    if (selectedTab !== 'studio' || heightUnits.length > 0) {
+      return;
+    }
 
     const fetchHeightUnits = async () => {
       setLoadingHeightUnits(true);
@@ -1134,6 +1189,7 @@ export default function FizaAI() {
     if (!token) {
       setIsLoggedIn(false);
       setCoinBalance(0);
+
       return;
     }
 
@@ -1141,9 +1197,8 @@ export default function FizaAI() {
 
     try {
       // User-specific: in-flight de-duplication only, never a long-lived resolved cache.
-      const response = await requestWithCache(
-        'user:coin-balance',
-        () => api.getRequest('coin/balance', { Accept: '*/*' })
+      const response = await requestWithCache('user:coin-balance', () =>
+        api.getRequest('coin/balance', { Accept: '*/*' })
       );
 
       setCoinBalance(
@@ -1162,6 +1217,7 @@ export default function FizaAI() {
     const requestId = ++reviewRewardRequestRef.current;
     try {
       const result = await loadReviewRewardOpportunities();
+
       if (reviewRewardRequestRef.current === requestId) {
         setRewardOpportunities(result);
       }
@@ -1177,6 +1233,7 @@ export default function FizaAI() {
     if (!isLoggedIn) {
       ++reviewRewardRequestRef.current;
       setRewardOpportunities(null);
+
       return;
     }
     void refreshReviewOpportunities();
@@ -1196,9 +1253,14 @@ export default function FizaAI() {
       void refreshReviewOpportunities();
     };
     const onFocus = () => {
-      if (document.hidden) return;
+      if (document.hidden) {
+        return;
+      }
       const now = Date.now();
-      if (now - rewardFocusRefreshAt.current < 60000) return;
+
+      if (now - rewardFocusRefreshAt.current < 60000) {
+        return;
+      }
       rewardFocusRefreshAt.current = now;
       void refreshReviewOpportunities();
     };
@@ -1207,6 +1269,7 @@ export default function FizaAI() {
     window.addEventListener('fiza:auth-changed', afterLink);
     window.addEventListener('fiza:marketplace-notification-received', onMarketplaceUpdate);
     window.addEventListener('focus', onFocus);
+
     return () => {
       window.removeEventListener('fiza:review-rewards-updated', afterReview);
       window.removeEventListener('fiza:customer-order-linked', afterLink);
@@ -1217,13 +1280,15 @@ export default function FizaAI() {
   }, [isLoggedIn, refreshReviewOpportunities, refreshCoinBalance]);
 
   const openReviewOpportunity = (orderId: number) => {
-    if (!Number.isSafeInteger(orderId) || orderId <= 0) return;
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+      return;
+    }
     const next = new URL(window.location.href);
     next.searchParams.set('fiza_panel', 'orders');
     next.searchParams.set('focus_order_id', String(orderId));
     window.history.replaceState(window.history.state, '', next.toString());
     setShowProfile(true);
-    window.dispatchEvent(new CustomEvent('fiza:focus-order', {detail: {orderId}}));
+    window.dispatchEvent(new CustomEvent('fiza:focus-order', { detail: { orderId } }));
   };
 
   // Detect login without turning every Studio step into a balance request.
@@ -1231,8 +1296,11 @@ export default function FizaAI() {
     const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
 
     if (!token) {
-      if (isLoggedIn) setIsLoggedIn(false);
+      if (isLoggedIn) {
+        setIsLoggedIn(false);
+      }
       setCoinBalance(0);
+
       return;
     }
 
@@ -1321,6 +1389,7 @@ export default function FizaAI() {
         setStitchOptionGroups([]);
         setLoadingStitchOptions(false);
         setError(null);
+
         return;
       }
 
@@ -1435,13 +1504,16 @@ export default function FizaAI() {
     if (!token) {
       setpopup(true);
       setAuthHydrated(true);
+
       return;
     }
 
     const returnToShare = verifiedPublicShareReturn();
+
     if (returnToShare) {
       // docs/fiza-public-share-navigation-qa-20261118.md: verified visitor returns to shared content.
       window.location.replace(returnToShare);
+
       return;
     }
     setpopup(false);
@@ -1456,17 +1528,23 @@ export default function FizaAI() {
   useEffect(() => {
     const afterVerifiedAuth = () => {
       const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
-      if (!token) return;
+
+      if (!token) {
+        return;
+      }
 
       const returnToShare = verifiedPublicShareReturn();
+
       if (returnToShare) {
         console.debug('FIZA_PUBLIC_SHARE_AUTH_RETURN');
         window.location.replace(returnToShare);
+
         return;
       }
       setpopup(false);
       setAuthHydrated(true);
       setCurrentStep((current) => (current === 1 ? 2 : current));
+
       // A newly verified account starts on Explore; Studio remains accessible.
       if (!localStorage.getItem('fizaaiuser')) {
         setSelectedTab('lookbook');
@@ -1477,6 +1555,7 @@ export default function FizaAI() {
     };
 
     window.addEventListener('fiza:auth-changed', afterVerifiedAuth);
+
     return () => window.removeEventListener('fiza:auth-changed', afterVerifiedAuth);
   }, [refreshCoinBalance]);
 
@@ -1494,44 +1573,47 @@ export default function FizaAI() {
   useEffect(() => {
     const hydrateVerifiedUserProfile = () => {
       try {
-      const storedUserData = localStorage.getItem('fizaaiuser');
+        const storedUserData = localStorage.getItem('fizaaiuser');
 
-      if (storedUserData) {
-        const userData = JSON.parse(storedUserData);
+        if (storedUserData) {
+          const userData = JSON.parse(storedUserData);
 
-        if (userData.user) {
-          // Update formDataSection1 with the user data
-          setFormDataSection1((prevData) => ({
-            ...prevData,
-            first_name: userData.user.first_name || '',
-            last_name: userData.user.last_name || '',
-            gender: userData.user.userPreference?.gender || 'male',
-            age: userData.user.userPreference?.age || '',
-            weight: userData.user.userPreference?.weight?.toString() || '',
-            height: userData.user.userPreference?.height?.toString() || '',
-            bodyType: userData.user.userPreference?.bodyType || '',
-            skinColor: userData.user.userPreference?.colorCode || '',
-            weightUnit: userData.user.userPreference?.weightUnit || '',
-            heightUnit: userData.user.userPreference?.heightUnit || '',
-            profilePicture: userData.user.userPreference?.profilePicture
-              ? [{ short_lived_url: userData.user.userPreference.profilePicture }]
-              : undefined,
-          }));
+          if (userData.user) {
+            // Update formDataSection1 with the user data
+            setFormDataSection1((prevData) => ({
+              ...prevData,
+              first_name: userData.user.first_name || '',
+              last_name: userData.user.last_name || '',
+              gender: userData.user.userPreference?.gender || 'male',
+              age: userData.user.userPreference?.age || '',
+              weight: userData.user.userPreference?.weight?.toString() || '',
+              height: userData.user.userPreference?.height?.toString() || '',
+              bodyType: userData.user.userPreference?.bodyType || '',
+              skinColor: userData.user.userPreference?.colorCode || '',
+              weightUnit: userData.user.userPreference?.weightUnit || '',
+              heightUnit: userData.user.userPreference?.heightUnit || '',
+              profilePicture: userData.user.userPreference?.profilePicture
+                ? [{ short_lived_url: userData.user.userPreference.profilePicture }]
+                : undefined,
+            }));
 
-          // If you need to set the mobile number as well
-          if (userData.user.phoneNumber) {
-            setUserMobileNumber(userData.user.phoneNumber);
+            // If you need to set the mobile number as well
+            if (userData.user.phoneNumber) {
+              setUserMobileNumber(userData.user.phoneNumber);
+            }
           }
         }
-      }
       } catch (error) {
         // eslint-disable-next-line no-console
-        console.warn('FIZA_SIGNUP_PROFILE_HYDRATE_ERROR', { type: (error as Error)?.name || 'unknown' });
+        console.warn('FIZA_SIGNUP_PROFILE_HYDRATE_ERROR', {
+          type: (error as Error)?.name || 'unknown',
+        });
       }
     };
 
     hydrateVerifiedUserProfile();
     window.addEventListener('fiza:profile-refreshed', hydrateVerifiedUserProfile);
+
     return () => window.removeEventListener('fiza:profile-refreshed', hydrateVerifiedUserProfile);
   }, [isLoggedIn]);
 
@@ -1545,26 +1627,33 @@ export default function FizaAI() {
       async (parentIds) => {
         const selected = parents.filter((p) => parentIds.includes(p.id));
         const cacheKey = `user:version-children-batch:${selected
-          .map((p) => `${p.userId}:${p.id}:${p.children}`).join(',')}:${zone}`;
+          .map((p) => `${p.userId}:${p.id}:${p.children}`)
+          .join(',')}:${zone}`;
         const response = await requestWithCache(
           cacheKey,
-          () => api.getRequest(
-            `fiza/image/fetch_by_parents?parentIds=${parentIds.join(',')}`,
-            { Accept: '*/*', 'time-zone': zone }
-          ),
+          () =>
+            api.getRequest(`fiza/image/fetch_by_parents?parentIds=${parentIds.join(',')}`, {
+              Accept: '*/*',
+              'time-zone': zone,
+            }),
           { ttlMs: FIZA_CACHE_TTL.versionChildren }
         );
+
         return response?.data;
       },
       async (parent) => {
         const childVersions = await requestWithCache(
           `user:version-children:${parent.userId}:${parent.id}:${parent.children}:${zone}`,
-          () => api.getRequest(
-            `fiza/image/fetch_by_parent?pageNo=0&pageSize=100&sortBy=id&sortDir=ASC&parentId=${parent.id}`,
-            { Accept: '*/*', 'time-zone': zone }
-          ).then((res) => res?.data?.content || []),
+          () =>
+            api
+              .getRequest(
+                `fiza/image/fetch_by_parent?pageNo=0&pageSize=100&sortBy=id&sortDir=ASC&parentId=${parent.id}`,
+                { Accept: '*/*', 'time-zone': zone }
+              )
+              .then((res) => res?.data?.content || []),
           { ttlMs: FIZA_CACHE_TTL.versionChildren }
         );
+
         return Array.isArray(childVersions) ? childVersions : [];
       }
     );
@@ -1572,6 +1661,7 @@ export default function FizaAI() {
   useEffect(() => {
     if (!isLoggedIn) {
       versionHistoryRevisionRef.current = -1;
+
       return;
     }
 
@@ -1590,23 +1680,20 @@ export default function FizaAI() {
       const zone = getBrowserTimeZone();
 
       try {
-        const parentRes = await requestWithCache(
-          `user:versions:parents:${zone}`,
-          () =>
-            api.getRequest(
-              'fiza/image/versions?pageNo=0&pageSize=24&sortBy=id&sortDir=DESC',
-              {
-                Accept: '*/*',
-                'time-zone': zone,
-              }
-            )
+        const parentRes = await requestWithCache(`user:versions:parents:${zone}`, () =>
+          api.getRequest('fiza/image/versions?pageNo=0&pageSize=24&sortBy=id&sortDir=DESC', {
+            Accept: '*/*',
+            'time-zone': zone,
+          })
         );
 
         const parents: VersionData[] = parentRes?.data?.content || [];
+
         if (!cancelled) {
           setHistoryParentPage(0);
-          setHistoryLastPage(Boolean(parentRes?.data?.isLastPage ?? parentRes?.data?.lastPage ??
-            parents.length < 24));
+          setHistoryLastPage(
+            Boolean(parentRes?.data?.isLastPage ?? parentRes?.data?.lastPage ?? parents.length < 24)
+          );
         }
 
         // First-open responsiveness: render parent cards as soon as possible,
@@ -1645,35 +1732,43 @@ export default function FizaAI() {
 
   /** docs/fiza-studio-version-history-batch-qa-v1.md: load older parent pages. */
   const loadOlderHistoryVersions = async () => {
-    if (!isLoggedIn || historyLoadingMore || historyLastPage) return;
+    if (!isLoggedIn || historyLoadingMore || historyLastPage) {
+      return;
+    }
     setHistoryLoadingMore(true);
     const zone = getBrowserTimeZone();
     const nextPage = historyParentPage + 1;
     try {
       const response = await requestWithCache(
         `user:versions:parents:${zone}:page:${nextPage}`,
-        () => api.getRequest(
-          `fiza/image/versions?pageNo=${nextPage}&pageSize=24&sortBy=id&sortDir=DESC`,
-          { Accept: '*/*', 'time-zone': zone }
-        )
+        () =>
+          api.getRequest(
+            `fiza/image/versions?pageNo=${nextPage}&pageSize=24&sortBy=id&sortDir=DESC`,
+            { Accept: '*/*', 'time-zone': zone }
+          )
       );
       const parents: VersionData[] = response?.data?.content || [];
+
       if (!parents.length) {
         setHistoryLastPage(true);
+
         return;
       }
       setItems((current) => {
         const map = new Map(current.map((version) => [version.id, version]));
         parents.forEach((version) => map.set(version.id, version));
+
         return Array.from(map.values());
       });
       setHistoryParentPage(nextPage);
-      setHistoryLastPage(Boolean(response?.data?.isLastPage ?? response?.data?.lastPage ??
-        parents.length < 24));
+      setHistoryLastPage(
+        Boolean(response?.data?.isLastPage ?? response?.data?.lastPage ?? parents.length < 24)
+      );
       const children = await loadVersionChildren(parents, zone);
       setItems((current) => {
         const map = new Map(current.map((version) => [version.id, version]));
         children.forEach((version) => map.set(version.id, version));
+
         return Array.from(map.values());
       });
     } catch (error) {
@@ -1685,21 +1780,25 @@ export default function FizaAI() {
     }
   };
 
-
-
-
-
   // docs/fiza-collective-staging-integration.md: sort-scoped request lifecycle.
   const fetchCollective = async (pageNo = 0, append = false) => {
     // A sort switch immediately invalidates the old request, even while
     // React is waiting to render the new selected sort.
     const requestedSort = collectiveSort;
     const requestedScope = collectiveScope;
-    if (requestedScope === null || requestedSort !== collectiveSortRef.current ||
-        requestedScope !== collectiveScopeRef.current) return;
+
+    if (
+      requestedScope === null ||
+      requestedSort !== collectiveSortRef.current ||
+      requestedScope !== collectiveScopeRef.current
+    ) {
+      return;
+    }
     const signature = `${requestedSort}:${requestedScope}:${pageNo}`;
-    if (collectivePagingRef.current &&
-        (append || collectiveInFlightRef.current === signature)) return;
+
+    if (collectivePagingRef.current && (append || collectiveInFlightRef.current === signature)) {
+      return;
+    }
     const revision = append ? collectiveRequestRef.current : ++collectiveRequestRef.current;
     collectivePagingRef.current = true;
     collectiveInFlightRef.current = signature;
@@ -1710,9 +1809,15 @@ export default function FizaAI() {
       // Session pagination is already deduplicated above; a shared response
       // cache could return an older sort's in-flight first page after A→B→A.
       const response = await api.getRequest(url, { Accept: '*/*' });
-      if (revision !== collectiveRequestRef.current ||
-          requestedSort !== collectiveSortRef.current ||
-          requestedScope !== collectiveScopeRef.current) return;
+
+      if (
+        revision !== collectiveRequestRef.current ||
+        requestedSort !== collectiveSortRef.current ||
+        requestedScope !== collectiveScopeRef.current
+      ) {
+        return;
+      }
+
       if (response.status && response.data && Array.isArray(response.data.content)) {
         const content = response.data.content as VersionDataa[];
         const currentPage =
@@ -1720,12 +1825,13 @@ export default function FizaAI() {
         const reportedPages =
           typeof response.data.totalPages === 'number' ? response.data.totalPages : null;
         const totalPages = reportedPages ?? 1;
-        const lastPage = response.data.lastPage === true ||
-          (reportedPages !== null && reportedPages > 0 &&
-            currentPage + 1 >= reportedPages) ||
+        const lastPage =
+          response.data.lastPage === true ||
+          (reportedPages !== null && reportedPages > 0 && currentPage + 1 >= reportedPages) ||
           content.length < FIZA_PAGE_SIZE.collective;
-        setCollectiveItems(prev => append ? mergeCollectivePage(prev, content) :
-          mergeCollectivePage([], content));
+        setCollectiveItems((prev) =>
+          append ? mergeCollectivePage(prev, content) : mergeCollectivePage([], content)
+        );
         setCollectivePage(currentPage);
         setCollectiveTotalPages(totalPages);
         setCollectiveLastPage(lastPage);
@@ -1735,20 +1841,32 @@ export default function FizaAI() {
       } else {
         // Diagnostic metadata only; never log customer content or credentials.
         console.error('[Fiza Collective] Unexpected feed response', {
-          sort: requestedSort, page: pageNo, status: response.status,
+          sort: requestedSort,
+          page: pageNo,
+          status: response.status,
           hasContent: Array.isArray(response.data?.content),
         });
         setCollectiveFeedError('Collective feed could not be loaded. Please retry.');
-        if (!append) setCollectiveLastPage(true);
+
+        if (!append) {
+          setCollectiveLastPage(true);
+        }
       }
     } catch (err) {
-      if (revision !== collectiveRequestRef.current ||
-          requestedSort !== collectiveSortRef.current ||
-          requestedScope !== collectiveScopeRef.current) return;
+      if (
+        revision !== collectiveRequestRef.current ||
+        requestedSort !== collectiveSortRef.current ||
+        requestedScope !== collectiveScopeRef.current
+      ) {
+        return;
+      }
       console.error('[Fiza Collective] Unable to read feed', err);
       setCollectiveFeedError('Collective feed could not be loaded. Please retry.');
+
       // Avoid erasing already loaded posts on a temporary network failure.
-      if (!append && collectiveItems.length === 0) setCollectiveLastPage(true);
+      if (!append && collectiveItems.length === 0) {
+        setCollectiveLastPage(true);
+      }
     } finally {
       if (revision === collectiveRequestRef.current) {
         collectivePagingRef.current = false;
@@ -1772,19 +1890,25 @@ export default function FizaAI() {
         () => api.getRequest(url, { Accept: '*/*' }, { silent: true }),
         { ttlMs: 0 }
       );
-      if (sequence !== favouriteRequestRef.current || owner !== currentCartOwner()) return;
+
+      if (sequence !== favouriteRequestRef.current || owner !== currentCartOwner()) {
+        return;
+      }
 
       if (response?.status && Array.isArray(response?.data?.content)) {
         const content: FavouriteItem[] = response.data.content;
-        const isLastPage = response.data.isLastPage ?? response.data.lastPage ??
-          (pageNo + 1 >= Number(response.data.totalPages || 1));
-        const currentPage = typeof response.data.currentPage === 'number'
-          ? response.data.currentPage : pageNo;
+        const isLastPage =
+          response.data.isLastPage ??
+          response.data.lastPage ??
+          pageNo + 1 >= Number(response.data.totalPages || 1);
+        const currentPage =
+          typeof response.data.currentPage === 'number' ? response.data.currentPage : pageNo;
         const totalPages = Number(response.data.totalPages || 1);
 
-        setFavouriteItems(previous => {
+        setFavouriteItems((previous) => {
           const merged = append ? [...previous, ...content] : content;
-          return Array.from(new Map(merged.map(item => [item.id, item])).values());
+
+          return Array.from(new Map(merged.map((item) => [item.id, item])).values());
         });
         setFavouritePage(currentPage);
         setFavouriteTotalPages(totalPages);
@@ -1797,11 +1921,19 @@ export default function FizaAI() {
     } catch {
       if (sequence === favouriteRequestRef.current && owner === currentCartOwner()) {
         console.warn('FIZA_SAVED_FEED_ERROR', { page: pageNo });
-        if (!append) setFavouriteItems([]);
+
+        if (!append) {
+          setFavouriteItems([]);
+        }
       }
     } finally {
-      if (sequence === favouriteRequestRef.current) setLoadingFavourites(false);
-      if (append) favouritePageInFlightRef.current = false;
+      if (sequence === favouriteRequestRef.current) {
+        setLoadingFavourites(false);
+      }
+
+      if (append) {
+        favouritePageInFlightRef.current = false;
+      }
     }
   };
 
@@ -1809,7 +1941,10 @@ export default function FizaAI() {
   useEffect(() => {
     const clearForAccountChange = () => {
       const owner = currentCartOwner();
-      if (owner === favouriteOwnerRef.current) return;
+
+      if (owner === favouriteOwnerRef.current) {
+        return;
+      }
       favouriteOwnerRef.current = owner;
       ++favouriteRequestRef.current;
       favouritePageInFlightRef.current = false;
@@ -1822,24 +1957,32 @@ export default function FizaAI() {
       fizaScrollStateRef.current.favorites = 0;
       invalidateRequestCache('feed:favorites:');
       console.debug('FIZA_SAVED_ACCOUNT_RESET');
-      if (owner !== 'anonymous' && isLoggedIn && selectedTab === 'lookbook' &&
-        selectlookbook === 'Favorites') {
+
+      if (
+        owner !== 'anonymous' &&
+        isLoggedIn &&
+        selectedTab === 'lookbook' &&
+        selectlookbook === 'Favorites'
+      ) {
         void fetchFavourites(0, false);
       }
     };
     clearForAccountChange();
     window.addEventListener('fiza:auth-changed', clearForAccountChange);
+
     return () => window.removeEventListener('fiza:auth-changed', clearForAccountChange);
   }, [isLoggedIn, selectedTab, selectlookbook]);
 
   useEffect(() => {
     const changed = () => {
       invalidateRequestCache('feed:favorites:');
+
       if (isLoggedIn && selectedTab === 'lookbook' && selectlookbook === 'Favorites') {
         void fetchFavourites(0, false);
       }
     };
     window.addEventListener('fiza:favorites-changed', changed);
+
     return () => window.removeEventListener('fiza:favorites-changed', changed);
   }, [isLoggedIn, selectedTab, selectlookbook]);
 
@@ -1851,7 +1994,9 @@ export default function FizaAI() {
   };
 
   const handleLoadMoreFavourites = () => {
-    if (loadingFavourites || favouriteLastPage || favouritePageInFlightRef.current) return;
+    if (loadingFavourites || favouriteLastPage || favouritePageInFlightRef.current) {
+      return;
+    }
     favouritePageInFlightRef.current = true;
     void fetchFavourites(favouritePage + 1, true);
   };
@@ -1869,15 +2014,15 @@ export default function FizaAI() {
   }, [selectedTab, selectlookbook]);
 
   const warmBusinessProfile = useCallback((username: string) => {
-    if (!username) return;
+    if (!username) {
+      return;
+    }
 
     const url = `portfolio/fetch-by-username?username=${encodeURIComponent(username)}`;
 
-    void requestWithCache(
-      `portfolio:profile:${username}`,
-      () => api.getRequest(url),
-      { ttlMs: FIZA_CACHE_TTL.businessProfile }
-    ).catch(() => {
+    void requestWithCache(`portfolio:profile:${username}`, () => api.getRequest(url), {
+      ttlMs: FIZA_CACHE_TTL.businessProfile,
+    }).catch(() => {
       // Intent prefetch is opportunistic; opening the profile will retry normally.
     });
   }, []);
@@ -1899,7 +2044,7 @@ export default function FizaAI() {
 
   const handleVersionSelect = async (
     entry: VersionData,
-    focus?: {viewKey: string; imageId: string}
+    focus?: { viewKey: string; imageId: string }
   ) => {
     setHistoryViewFocus(focus || null);
     try {
@@ -1907,6 +2052,7 @@ export default function FizaAI() {
         data: entry.data,
         images: [entry.imageUrl],
       });
+
       if (linked) {
         // A business-created version must reopen the original merchant's
         // public service, not the legacy Create Freely result editor.
@@ -1927,6 +2073,7 @@ export default function FizaAI() {
         });
         setSelectedTab('studio');
         localStorage.setItem('selected_tab', 'studio');
+
         return;
       }
       // A free history selection may be opened while Business Studio is active.
@@ -1938,24 +2085,30 @@ export default function FizaAI() {
       setSelectedTab('studio');
       localStorage.setItem('selected_tab', 'studio');
       setShowStudio(false);
-      if (window.innerWidth < 768) setShowMobilePreview(true);
+
+      if (window.innerWidth < 768) {
+        setShowMobilePreview(true);
+      }
 
       let parsedData: any = {};
       try {
-        parsedData = typeof entry.data === 'string'
-          ? JSON.parse(entry.data || '{}') : entry.data || {};
+        parsedData =
+          typeof entry.data === 'string' ? JSON.parse(entry.data || '{}') : entry.data || {};
       } catch {
         // A historical image without valid form JSON must still be viewable.
         parsedData = {};
       }
       setCurrentVersionEntry(entry);
       setFreeExtraViews(readStudioExtraViews(entry.parentId || entry.id));
-      setFreeViewHistoryRevision(value => value + 1);
+      setFreeViewHistoryRevision((value) => value + 1);
       void syncStudioViewsFromBackend(entry.parentId || entry.id)
         .then(() => {
           setFreeExtraViews(readStudioExtraViews(entry.parentId || entry.id));
-          setFreeViewHistoryRevision(value => value + 1);
-        }).catch(() => { /* Existing saved image remains viewable offline. */ });
+          setFreeViewHistoryRevision((value) => value + 1);
+        })
+        .catch(() => {
+          /* Existing saved image remains viewable offline. */
+        });
       setFreeViewError('');
       // eslint-disable-next-line no-console
       //console.log(parsedData);
@@ -1964,18 +2117,20 @@ export default function FizaAI() {
       // Older Create Freely versions can omit fields that today's Step 4
       // accesses unconditionally. Merge instead of replacing the form with
       // potentially incomplete history JSON.
-      setFormDataSection234(previous => ({
+      setFormDataSection234((previous) => ({
         ...previous,
         ...parsedData,
         aboutYou: parsedData.aboutYou || previous.aboutYou || formDataSection1,
-        selectedOutfit: typeof parsedData.selectedOutfit === 'string'
-          ? parsedData.selectedOutfit : null,
+        selectedOutfit:
+          typeof parsedData.selectedOutfit === 'string' ? parsedData.selectedOutfit : null,
         colorFabricInstructions: String(parsedData.colorFabricInstructions || ''),
         specialInstructions: String(parsedData.specialInstructions || ''),
-        stitchOptions: parsedData.stitchOptions &&
+        stitchOptions:
+          parsedData.stitchOptions &&
           typeof parsedData.stitchOptions === 'object' &&
           !Array.isArray(parsedData.stitchOptions)
-          ? parsedData.stitchOptions : {},
+            ? parsedData.stitchOptions
+            : {},
       }));
 
       // Keep the result frame stable while the selected version is prepared.
@@ -2013,10 +2168,7 @@ export default function FizaAI() {
               setLoadingStitchOptions(true);
               const response = await requestWithCache(
                 `master:stitch-options:${selectedOutfit.outfit_index}`,
-                () =>
-                  api.getRequest(
-                    `fiza/outfit/${selectedOutfit.outfit_index}/stitch_options`
-                  ),
+                () => api.getRequest(`fiza/outfit/${selectedOutfit.outfit_index}/stitch_options`),
                 { ttlMs: FIZA_CACHE_TTL.masterData }
               );
 
@@ -2074,6 +2226,7 @@ export default function FizaAI() {
     try {
       const imageVersionId = currentVersionEntry.parentId || currentVersionEntry.id;
       const addToCollective = !currentVersionEntry.collective;
+
       if (addToCollective) {
         await saveStudioPublicGallery(imageVersionId);
       }
@@ -2095,11 +2248,17 @@ export default function FizaAI() {
           ...currentVersionEntry,
           collective: addToCollective,
         });
-        setItems(previous => previous.map(item =>
-          item.id === imageVersionId ? {...item, collective: addToCollective} : item
-        ));
+        setItems((previous) =>
+          previous.map((item) =>
+            item.id === imageVersionId ? { ...item, collective: addToCollective } : item
+          )
+        );
 
-        toast.success(addToCollective ? 'Shared. Public feed visibility not yet verified.' : 'Removed from Collective');
+        toast.success(
+          addToCollective
+            ? 'Shared. Public feed visibility not yet verified.'
+            : 'Removed from Collective'
+        );
         void fetchCollective(0, false);
       } else {
         throw new Error('API error');
@@ -2113,7 +2272,9 @@ export default function FizaAI() {
 
   /** STUDIO_FINALIZED_PUBLIC_GALLERY_QA.md — explicit published-view refresh. */
   const refreshFreePublicGallery = async () => {
-    if (!currentVersionEntry) return;
+    if (!currentVersionEntry) {
+      return;
+    }
     try {
       await saveStudioPublicGallery(currentVersionEntry.parentId || currentVersionEntry.id);
       toast.success('Finalized public gallery updated.');
@@ -2280,27 +2441,38 @@ export default function FizaAI() {
       // Backend gives businessStudio precedence if such metadata exists,
       // so a merchant design can never become a free multi-merchant request.
       const visual = studioVisualContext({
-        title: String(formDataSection234.creationItemType ||
-          formDataSection234.selectedOutfit || ''),
+        title: String(
+          formDataSection234.creationItemType || formDataSection234.selectedOutfit || ''
+        ),
         category: String(formDataSection234.creationCategory || ''),
         mode: freeVisualMode,
         profile: formDataSection1,
       });
-      const dimensionText = applyFreeDimensions ? safeVisualDimensions(
-        studioDimensionPresets(formDataSection234.creationCategory,
-          formDataSection234.creationItemType || formDataSection234.selectedOutfit
-        ).map(label => ({
-          label, value: freeDimensionValues[label] || '', unit: 'cm',
-        }))
-      ) : '';
+      const dimensionText = applyFreeDimensions
+        ? safeVisualDimensions(
+            studioDimensionPresets(
+              formDataSection234.creationCategory,
+              formDataSection234.creationItemType || formDataSection234.selectedOutfit
+            ).map((label) => ({
+              label,
+              value: freeDimensionValues[label] || '',
+              unit: 'cm',
+            }))
+          )
+        : '';
       const freeCreationData = {
         ...formDataSection234,
         fizaCreationSource: 'FREE' as const,
         aboutYou: visual.aboutYou,
         specialInstructions: [
-          formDataSection234.specialInstructions, visual.prompt,
-          dimensionText ? `Visual proportions only: ${dimensionText}. Do not add rulers, numeric labels or arrows.` : '',
-        ].filter(Boolean).join('\n'),
+          formDataSection234.specialInstructions,
+          visual.prompt,
+          dimensionText
+            ? `Visual proportions only: ${dimensionText}. Do not add rulers, numeric labels or arrows.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
       };
       const requestBody = {
         data: JSON.stringify(freeCreationData),
@@ -2414,24 +2586,29 @@ export default function FizaAI() {
     if (!Number.isSafeInteger(parentId) || parentId <= 0) {
       throw new Error('Save the main design before generating another view.');
     }
+
     if (Number(coinBalance) < STUDIO_COIN_COST_PER_VERSION) {
       setShowPopup(true);
       throw new Error('Not enough Fiza Coins to generate this view.');
     }
     const requestBody = createViewEditBody(rawData, mainImageUrl, request);
-    const response = await api.postRequest(
-      `fiza/image/edit?id=${parentId}`, requestBody, false,
-      {'Content-Type': 'application/json'}
-    );
+    const response = await api.postRequest(`fiza/image/edit?id=${parentId}`, requestBody, false, {
+      'Content-Type': 'application/json',
+    });
+
     if (!response?.status || !/^https:\/\//i.test(response.data?.img || '')) {
       throw new Error(response?.message || 'Fiza did not generate this view.');
     }
     const savedId = Number(response.data?.id);
+
     if (!Number.isSafeInteger(savedId) || savedId <= 0) {
-      throw new Error('Fiza returned an image without a saved version ID; history cannot be linked.');
+      throw new Error(
+        'Fiza returned an image without a saved version ID; history cannot be linked.'
+      );
     }
     const view: DesignView = {
-      id: String(savedId), viewKey: request.key,
+      id: String(savedId),
+      viewKey: request.key,
       label: request.label,
       imageUrl: String(response.data.img),
       backendVersion: Number(response.data?.version) || undefined,
@@ -2440,47 +2617,57 @@ export default function FizaAI() {
     // images by their original parent, not as independent new designs.
     saveStudioExtraView(parentId, view);
     invalidateRequestCache('user:versions:parents:');
+
     if (response.data?.parentId && response.data?.userId) {
       invalidateRequestCache(
         `user:version-children:${response.data.userId}:${response.data.parentId}:`
       );
     }
-    setStudioDataRevision(value => value + 1);
+    setStudioDataRevision((value) => value + 1);
     await Promise.resolve(refreshCoinBalance());
+
     return view;
   };
 
   /** STUDIO_RESULT_MULTIVIEW_QA.md — one API edit per requested image. */
-  const generateFreeViews = async (
-    request: ViewRequest, count: number
-  ): Promise<boolean> => {
+  const generateFreeViews = async (request: ViewRequest, count: number): Promise<boolean> => {
     const current = currentVersionEntry;
-    if (!current || !generatedImageUrl || freeViewBusy ||
-      count < 1 || count > 4 ||
-      Number(coinBalance) < count * STUDIO_COIN_COST_PER_VERSION) return false;
+
+    if (
+      !current ||
+      !generatedImageUrl ||
+      freeViewBusy ||
+      count < 1 ||
+      count > 4 ||
+      Number(coinBalance) < count * STUDIO_COIN_COST_PER_VERSION
+    ) {
+      return false;
+    }
     setFreeViewError('');
     setFreeViewBusy(true);
-    setFreeViewProgress({key: request.key, label: request.label, completed: 0, total: count});
+    setFreeViewProgress({ key: request.key, label: request.label, completed: 0, total: count });
     const parentId = current.parentId || current.id;
     let completed = 0;
     try {
       for (let index = 0; index < count; index++) {
         try {
-          await generatePaidView(
-            parentId, current.data, current.imageUrl, request
-          );
+          await generatePaidView(parentId, current.data, current.imageUrl, request);
           completed++;
-          setFreeViewProgress({key: request.key, label: request.label, completed, total: count});
+          setFreeViewProgress({ key: request.key, label: request.label, completed, total: count });
           setFreeExtraViews(readStudioExtraViews(parentId));
-          setFreeViewHistoryRevision(value => value + 1);
+          setFreeViewHistoryRevision((value) => value + 1);
         } catch (reason: any) {
-          setFreeViewError(`Saved ${completed} of ${count} views. ${
-            reason?.message || 'Generation failed.'
-          } Check your Fiza Coin balance before trying again.`);
+          setFreeViewError(
+            `Saved ${completed} of ${count} views. ${
+              reason?.message || 'Generation failed.'
+            } Check your Fiza Coin balance before trying again.`
+          );
+
           return false;
         }
       }
       toast.success(`${completed} ${request.label} views generated`);
+
       return true;
     } finally {
       setFreeViewBusy(false);
@@ -2488,39 +2675,47 @@ export default function FizaAI() {
     }
   };
 
-  const handleBusinessGenerate = async (design: BusinessDesign): Promise<{
+  const handleBusinessGenerate = async (
+    design: BusinessDesign
+  ): Promise<{
     imageUrl: string;
     versionId?: number;
   }> => {
     const token = getValueFromLocalStorage('userToken') || getValueFromLocalStorage('token');
+
     if (!token) {
       setpopup(true);
       throw new Error('Sign in to Fiza with OTP before generating your design.');
     }
+
     if (Number(coinBalance) < STUDIO_COIN_COST_PER_VERSION) {
       setShowPopup(true);
       throw new Error('You need Fiza Coins to generate this design.');
     }
 
     const requestBody = buildBusinessStudioImageRequest(
-      design, formDataSection234.aboutYou || formDataSection1
+      design,
+      formDataSection234.aboutYou || formDataSection1
     );
-    const response = await api.postRequest('fiza/image/generate',
-      requestBody, false, { 'Content-Type': 'application/json' });
+    const response = await api.postRequest('fiza/image/generate', requestBody, false, {
+      'Content-Type': 'application/json',
+    });
     const output = response?.data?.img;
+
     if (response?.status === false || !output || typeof output !== 'string') {
-      throw new Error(response?.message ||
-        'The current Fiza image generator could not visualize this business service. Try different options or Create Freely.');
+      throw new Error(
+        response?.message ||
+          'The current Fiza image generator could not visualize this business service. Try different options or Create Freely.'
+      );
     }
     invalidateRequestCache('user:versions:parents:');
-    setStudioDataRevision(current => current + 1);
+    setStudioDataRevision((current) => current + 1);
     void refreshCoinBalance();
     const versionId = Number(response?.data?.id);
+
     return {
       imageUrl: output,
-      versionId: Number.isSafeInteger(versionId) && versionId > 0
-        ? versionId
-        : undefined,
+      versionId: Number.isSafeInteger(versionId) && versionId > 0 ? versionId : undefined,
     };
   };
 
@@ -2540,6 +2735,7 @@ export default function FizaAI() {
     try {
       // Check if we have a mobile number
       const verifiedPhone = getVerifiedFizaPhone() || userMobileNumber;
+
       if (!verifiedPhone) {
         alert('Please verify your phone number again before saving the profile.');
 
@@ -2765,16 +2961,12 @@ export default function FizaAI() {
       // Collapse duplicate requests caused by fast tab/search transitions and
       // keep a very short public-list cache so one-page-ahead prefetch is useful.
       // Pull-to-refresh bypasses the resolved cache with force=true.
-      const res = await requestWithCache(
-        `portfolio:list:${url}`,
-        () => api.getRequest(url),
-        { ttlMs: FIZA_CACHE_TTL.businessLists, force }
-      );
+      const res = await requestWithCache(`portfolio:list:${url}`, () => api.getRequest(url), {
+        ttlMs: FIZA_CACHE_TTL.businessLists,
+        force,
+      });
 
-      if (
-        requestSequence !== null &&
-        requestSequence !== portfolioRequestSequenceRef.current
-      ) {
+      if (requestSequence !== null && requestSequence !== portfolioRequestSequenceRef.current) {
         return;
       }
 
@@ -2789,6 +2981,7 @@ export default function FizaAI() {
           setPortfolios((prev) => {
             const existing = new Set(prev.map((item) => item.userName));
             const additions = content.filter((item: Portfolio) => !existing.has(item.userName));
+
             return [...prev, ...additions];
           });
         } else {
@@ -2836,20 +3029,20 @@ export default function FizaAI() {
     returnSection: 'Favorites' | 'Collective',
     knownPortfolio?: Portfolio
   ) => {
-    if (!username) return;
+    if (!username) {
+      return;
+    }
 
     let target =
-      knownPortfolio ||
-      portfolios.find((portfolio) => portfolio.userName === username) ||
-      null;
+      knownPortfolio || portfolios.find((portfolio) => portfolio.userName === username) || null;
 
     if (!target) {
       try {
-        const directUrl =
-          `portfolio/fetch-all?pageNo=0&pageSize=1&query=${encodeURIComponent(username)}`;
-        const res = await requestWithCache(
-          `portfolio:direct:${username}`,
-          () => api.getRequest(directUrl)
+        const directUrl = `portfolio/fetch-all?pageNo=0&pageSize=1&query=${encodeURIComponent(
+          username
+        )}`;
+        const res = await requestWithCache(`portfolio:direct:${username}`, () =>
+          api.getRequest(directUrl)
         );
 
         if (res?.status && Array.isArray(res.data?.content) && res.data.content.length > 0) {
@@ -2860,7 +3053,9 @@ export default function FizaAI() {
       }
     }
 
-    if (!target) return;
+    if (!target) {
+      return;
+    }
 
     setBusinessReturnRoute(returnSection);
     setBusinessOpenState(true, username);
@@ -2895,12 +3090,11 @@ export default function FizaAI() {
         return;
       }
 
-      const button = document.querySelector<HTMLButtonElement>(
-        '[data-fiza-header-cart="mobile"]'
-      );
+      const button = document.querySelector<HTMLButtonElement>('[data-fiza-header-cart="mobile"]');
 
       if (!button) {
         console.warn('FIZA_STUDIO_CART_BUTTON_MISSING');
+
         return;
       }
 
@@ -2953,47 +3147,48 @@ export default function FizaAI() {
             type="button"
             aria-label="Close version history"
             onClick={() => setShowStudio(false)}
-            className={`fixed inset-0 z-[90] bg-black/25 backdrop-blur-[1px] transition-opacity duration-200 ${showStudio ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+            className={`fixed inset-0 z-[90] bg-black/25 backdrop-blur-[1px] transition-opacity duration-200 ${
+              showStudio ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
           />
           <div
-          className={`md:w-[320px] w-[90vw] max-w-[360px] md:max-w-none md:fixed md:left-0 md:top-0 fixed left-0 top-0 md:min-w-[280px] h-[100dvh] bg-white border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] z-[100] transform transition-[transform,opacity] duration-200 ease-out ${
-            showStudio
-              ? 'md:translate-x-0 translate-x-0 opacity-100'
-              : 'md:-translate-x-full -translate-x-full opacity-0'
-          }`}
-          onTransitionEnd={() => {
-            if (!showStudio) {
-              setSidebarAnimating(false);
-            }
-          }}
-        >
-          <Suspense fallback={<DeferredSectionFallback label="Loading history…" />}>
-            <StudioSidebar
-            setShowStudio={(value) => {
-              if (!value) {
-                setShowStudio(false);
-              } else {
-                setShowStudio(true);
+            className={`md:w-[320px] w-[90vw] max-w-[360px] md:max-w-none md:fixed md:left-0 md:top-0 fixed left-0 top-0 md:min-w-[280px] h-[100dvh] bg-white border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] z-[100] transform transition-[transform,opacity] duration-200 ease-out ${
+              showStudio
+                ? 'md:translate-x-0 translate-x-0 opacity-100'
+                : 'md:-translate-x-full -translate-x-full opacity-0'
+            }`}
+            onTransitionEnd={() => {
+              if (!showStudio) {
+                setSidebarAnimating(false);
               }
             }}
-            generatedImageUrl={generatedImageUrl}
-            onVersionSelect={handleVersionSelect}
-            items={items}
-            onNewOutfit={handleStartNewDesign}
-            // This is the global *version history* drawer even when the
-            // current page is Explore/Collective/Favorites.
-            selectedTab="studio"
-            selectlookbook={selectlookbook}
-            setSelectlookbook={setSelectlookbook}
-
-            // This now expects the entire entry object
-            loadingVersions={loadingVersions}
-            hasOlderVersions={!historyLastPage}
-            loadingOlderVersions={historyLoadingMore}
-            onLoadOlderVersions={() => void loadOlderHistoryVersions()}
-            />
-          </Suspense>
-        </div>
+          >
+            <Suspense fallback={<DeferredSectionFallback label="Loading history…" />}>
+              <StudioSidebar
+                setShowStudio={(value) => {
+                  if (!value) {
+                    setShowStudio(false);
+                  } else {
+                    setShowStudio(true);
+                  }
+                }}
+                generatedImageUrl={generatedImageUrl}
+                onVersionSelect={handleVersionSelect}
+                items={items}
+                onNewOutfit={handleStartNewDesign}
+                // This is the global *version history* drawer even when the
+                // current page is Explore/Collective/Favorites.
+                selectedTab="studio"
+                selectlookbook={selectlookbook}
+                setSelectlookbook={setSelectlookbook}
+                // This now expects the entire entry object
+                loadingVersions={loadingVersions}
+                hasOlderVersions={!historyLastPage}
+                loadingOlderVersions={historyLoadingMore}
+                onLoadOlderVersions={() => void loadOlderHistoryVersions()}
+              />
+            </Suspense>
+          </div>
         </>
       )}
 
@@ -3005,9 +3200,7 @@ export default function FizaAI() {
             setShowStudio(false);
           }
         }}
-        className={`w-full flex flex-col items-center justify-between flex-1 min-h-screen bg-[#F8F9FB] md:transition-all md:duration-200 md:ease-out ${
-          'md:ml-0'
-        }`}
+        className={`w-full flex flex-col items-center justify-between flex-1 min-h-screen bg-[#F8F9FB] md:transition-all md:duration-200 md:ease-out ${'md:ml-0'}`}
       >
         {/* signup-popup */}
         {popup && (
@@ -3015,10 +3208,10 @@ export default function FizaAI() {
             <div className="md:w-[450px] rounded-lg border bg-white shadow-sm mx-[.5rem]">
               <Suspense fallback={<DeferredSectionFallback label="Loading sign in…" />}>
                 <SignupFlow
-                popup={popup}
-                setPopup={setpopup}
-                setCurrentStep1={setCurrentStep}
-                onMobileNumberVerified={(mobileNumber) => setUserMobileNumber(mobileNumber)}
+                  popup={popup}
+                  setPopup={setpopup}
+                  setCurrentStep1={setCurrentStep}
+                  onMobileNumberVerified={(mobileNumber) => setUserMobileNumber(mobileNumber)}
                 />
               </Suspense>
             </div>
@@ -3064,7 +3257,9 @@ export default function FizaAI() {
                   ? 'Fiza AI'
                   : selectlookbook === 'Explore Designers'
                     ? 'Explore'
-                    : selectlookbook === 'Favorites' ? 'Saved' : selectlookbook}
+                    : selectlookbook === 'Favorites'
+                      ? 'Saved'
+                      : selectlookbook}
               </span>
             </button>
             <div
@@ -3096,10 +3291,13 @@ export default function FizaAI() {
             <div className="flex h-12 shrink-0 self-center items-center justify-end gap-2">
               <FizaApprovalUpdates business={approvalBusiness} />
               <FizaHeaderCartButton />
-              <FizaCoinHeaderPromo balance={coinBalance}
-                coinImage={coins} opportunities={rewardOpportunities}
+              <FizaCoinHeaderPromo
+                balance={coinBalance}
+                coinImage={coins}
+                opportunities={rewardOpportunities}
                 onTopUp={() => setShowPopup(true)}
-                onReviewOrder={openReviewOpportunity} />
+                onReviewOrder={openReviewOpportunity}
+              />
             </div>
           </div>
         </header>
@@ -3125,10 +3323,7 @@ export default function FizaAI() {
           >
             <div className="relative min-h-full bg-white md:min-h-0 md:max-h-[calc(100dvh-6rem)] md:w-full md:max-w-[620px] md:overflow-y-auto md:rounded-[26px] md:shadow-2xl">
               <Suspense fallback={<DeferredSectionFallback label="Loading profile…" />}>
-                <UserProfile
-                  showProfile={showProfile}
-                  setShowProfile={setProfileVisibility}
-                />
+                <UserProfile showProfile={showProfile} setShowProfile={setProfileVisibility} />
               </Suspense>
             </div>
           </div>
@@ -3140,8 +3335,11 @@ export default function FizaAI() {
           onWarmNavigate={warmMobileDestination}
         />
         {selectedTab === 'studio' && studioMode === 'free' && (
-          <button type="button" onClick={() => setStudioMode('business')}
-            className="mx-auto mt-3 rounded-full border border-[#E6DCE7] bg-white px-4 py-2 text-xs font-bold text-[#5F3055]">
+          <button
+            type="button"
+            onClick={() => setStudioMode('business')}
+            className="mx-auto mt-3 rounded-full border border-[#E6DCE7] bg-white px-4 py-2 text-xs font-bold text-[#5F3055]"
+          >
             ← Design with a business
           </button>
         )}
@@ -3158,20 +3356,25 @@ export default function FizaAI() {
               onResultVisibilityChange={setBusinessResultVisible}
               onOpenVersionHistory={handleShowStudio}
               onApprovalBusinessChange={updateApprovalBusiness}
-              onCollectiveUpdated={() => { void fetchCollective(0, false); }}
+              onCollectiveUpdated={() => {
+                void fetchCollective(0, false);
+              }}
               onCreationPublicationChanged={(id, collective) => {
-                setItems(previous => previous.map(item =>
-                  item.id === id ? {...item, collective} : item
-                ));
-                setCurrentVersionEntry(previous =>
-                  previous?.id === id ? {...previous, collective} : previous
+                setItems((previous) =>
+                  previous.map((item) => (item.id === id ? { ...item, collective } : item))
+                );
+                setCurrentVersionEntry((previous) =>
+                  previous?.id === id ? { ...previous, collective } : previous
                 );
               }}
               onCreateFreely={() => {
                 setBusinessCreationToOpen(null);
                 setFreeDesignToFindBusiness(null);
                 setStudioMode('free');
-                if (currentStep > 1) handleNewOutfit();
+
+                if (currentStep > 1) {
+                  handleNewOutfit();
+                }
               }}
               onGenerate={handleBusinessGenerate}
               onGenerateView={generatePaidView}
@@ -3199,9 +3402,9 @@ export default function FizaAI() {
                 Set up your visual reference
               </h2>
               <p className="mt-1 text-sm leading-6 text-[#7A6D7D]">
-                Add your profile details before creating. How they are used depends
-                on the item you create. Use a suitable reference image if you want
-                your appearance reflected in a design.
+                Add your profile details before creating. How they are used depends on the item you
+                create. Use a suitable reference image if you want your appearance reflected in a
+                design.
               </p>
             </div>
             {/* Profile Picture */}
@@ -3211,17 +3414,17 @@ export default function FizaAI() {
 
               <Suspense fallback={<div className="h-20 animate-pulse rounded-2xl bg-[#F2EDF3]" />}>
                 <BulkImageUploadFieldp
-                label="Upload Profile Picture"
-                placeholder="Upload Profile Picture"
-                type="file"
-                required={false}
-                multiple={true}
-                maxUpload={1}
-                fileTypeRequired={false}
-                value={formDataSection1.profilePicture}
-                onChange={(value: any) => {
-                  updateFormDataSection1('profilePicture', value);
-                }}
+                  label="Upload Profile Picture"
+                  placeholder="Upload Profile Picture"
+                  type="file"
+                  required={false}
+                  multiple={true}
+                  maxUpload={1}
+                  fileTypeRequired={false}
+                  value={formDataSection1.profilePicture}
+                  onChange={(value: any) => {
+                    updateFormDataSection1('profilePicture', value);
+                  }}
                 />
               </Suspense>
             </div>
@@ -3472,12 +3675,17 @@ export default function FizaAI() {
         )}
 
         {currentStep > 1 &&
-          (selectedTab === 'studio' && studioMode === 'business' ? null : selectedTab === 'studio' ? (
+          (selectedTab === 'studio' && studioMode === 'business' ? null : selectedTab ===
+            'studio' ? (
             <div className="flex flex-1 w-full ">
               {/* Left side - Form (50%) */}
               <div
                 className={`${
-                  freeHistoryOpen ? 'hidden' : showMobilePreview ? 'hidden md:block md:w-1/2' : 'md:w-1/2 w-full'
+                  freeHistoryOpen
+                    ? 'hidden'
+                    : showMobilePreview
+                      ? 'hidden md:block md:w-1/2'
+                      : 'md:w-1/2 w-full'
                 } overflow-auto max-h-[calc(100dvh-72px)] md:p-6 px-4 pt-4 pb-[calc(190px+env(safe-area-inset-bottom))] md:pb-28 custom-scrollbar bg-[#F8F9FB] `}
               >
                 <div className="md:px-6 md:py-5 font-semibold md:mb-1 mb-[2rem] relative max-w-[760px] w-full mx-auto">
@@ -3607,7 +3815,8 @@ export default function FizaAI() {
                             What do you want to create?
                           </h2>
                           <p className="mt-1 text-xs font-medium text-[#7A707D]">
-                            Start with fashion, furniture, pottery, jewelry, home decor, accessories — or search for any item.
+                            Start with fashion, furniture, pottery, jewelry, home decor, accessories
+                            — or search for any item.
                           </p>
                         </div>
 
@@ -3626,7 +3835,8 @@ export default function FizaAI() {
                             Have a reference image?
                           </div>
                           <p className="mt-0.5 text-[10.5px] leading-4 text-[#7A707D]">
-                            Pick the item now. Add your reference, material or inspiration image on the next step.
+                            Pick the item now. Add your reference, material or inspiration image on
+                            the next step.
                           </p>
                         </div>
                       </div>
@@ -3640,7 +3850,8 @@ export default function FizaAI() {
                           {appearanceStepLabel}
                         </h2>
                         <p className="text-xs text-[#7A707D] mt-1 mb-5 font-medium">
-                          Set the visual direction and add a reference or material image. Everything here is optional.
+                          Set the visual direction and add a reference or material image. Everything
+                          here is optional.
                         </p>
 
                         {selectedOutfitDetails && selectedOutfitDetails.pieces > 1 ? (
@@ -3660,7 +3871,8 @@ export default function FizaAI() {
                                         cursor: 'pointer',
                                         backgroundColor: toppcolor,
                                         border: '3px solid #fff',
-                                        boxShadow: '0 0 0 2px #5F3055, 0 5px 14px rgba(61,37,55,0.12)',
+                                        boxShadow:
+                                          '0 0 0 2px #5F3055, 0 5px 14px rgba(61,37,55,0.12)',
                                       }}
                                       title="More colors"
                                     />
@@ -3760,7 +3972,8 @@ export default function FizaAI() {
                                         cursor: 'pointer',
                                         backgroundColor: bottommcolor,
                                         border: '3px solid #fff',
-                                        boxShadow: '0 0 0 2px #5F3055, 0 5px 14px rgba(61,37,55,0.12)',
+                                        boxShadow:
+                                          '0 0 0 2px #5F3055, 0 5px 14px rgba(61,37,55,0.12)',
                                         display: 'inline-block',
                                       }}
                                       title="More colors"
@@ -3871,7 +4084,8 @@ export default function FizaAI() {
                                           ? bottommcolor
                                           : toppcolor,
                                       border: '3px solid #fff',
-                                      boxShadow: '0 0 0 2px #5F3055, 0 5px 14px rgba(61,37,55,0.12)',
+                                      boxShadow:
+                                        '0 0 0 2px #5F3055, 0 5px 14px rgba(61,37,55,0.12)',
                                     }}
                                     title="More colors"
                                   />
@@ -3985,42 +4199,59 @@ export default function FizaAI() {
                             Reference / material image
                           </label>
                           <p className="text-xs text-[#7A707D] mb-3">
-                            Upload an existing item, material sample, fabric swatch or any inspiration image.
+                            Upload an existing item, material sample, fabric swatch or any
+                            inspiration image.
                           </p>
-                          <Suspense fallback={<div className="h-24 animate-pulse rounded-2xl bg-[#F2EDF3]" />}>
+                          <Suspense
+                            fallback={
+                              <div className="h-24 animate-pulse rounded-2xl bg-[#F2EDF3]" />
+                            }
+                          >
                             <BulkImageUploadField
-                            label={selectedStudioCategory === 'fashion' ? 'Top fabric (optional)' : 'Reference image (optional)'}
-                            placeholder={selectedStudioCategory === 'fashion' ? 'Upload fabric image' : 'Upload reference image'}
-                            className="studio-compact-upload"
-                            type="file"
-                            required={false}
-                            multiple={true}
-                            maxUpload={1}
-                            fileTypeRequired={false}
-                            value={formDataSection234.fabricImageTop}
-                            onChange={(value: any) => {
-                              updateFormDataSection234('fabricImageTop', value);
-                            }}
+                              label={
+                                selectedStudioCategory === 'fashion'
+                                  ? 'Top fabric (optional)'
+                                  : 'Reference image (optional)'
+                              }
+                              placeholder={
+                                selectedStudioCategory === 'fashion'
+                                  ? 'Upload fabric image'
+                                  : 'Upload reference image'
+                              }
+                              className="studio-compact-upload"
+                              type="file"
+                              required={false}
+                              multiple={true}
+                              maxUpload={1}
+                              fileTypeRequired={false}
+                              value={formDataSection234.fabricImageTop}
+                              onChange={(value: any) => {
+                                updateFormDataSection234('fabricImageTop', value);
+                              }}
                             />
                           </Suspense>
 
                           {selectedOutfitDetails && selectedOutfitDetails.pieces > 1 && (
                             <div className="mt-4">
                               <label className="block mb-3 font-medium">Bottom Fabric Image</label>
-                              <Suspense fallback={<div className="h-24 animate-pulse rounded-2xl bg-[#F2EDF3]" />}>
+                              <Suspense
+                                fallback={
+                                  <div className="h-24 animate-pulse rounded-2xl bg-[#F2EDF3]" />
+                                }
+                              >
                                 <BulkImageUploadField
-                                label="Bottom fabric (optional)"
-                                placeholder="Upload bottom fabric image"
-                                className="studio-compact-upload"
-                                type="file"
-                                required={false}
-                                multiple={true}
-                                maxUpload={1}
-                                fileTypeRequired={false}
-                                value={formDataSection234.fabricImageBottom}
-                                onChange={(value: any) => {
-                                  updateFormDataSection234('fabricImageBottom', value);
-                                }}
+                                  label="Bottom fabric (optional)"
+                                  placeholder="Upload bottom fabric image"
+                                  className="studio-compact-upload"
+                                  type="file"
+                                  required={false}
+                                  multiple={true}
+                                  maxUpload={1}
+                                  fileTypeRequired={false}
+                                  value={formDataSection234.fabricImageBottom}
+                                  onChange={(value: any) => {
+                                    updateFormDataSection234('fabricImageBottom', value);
+                                  }}
                                 />
                               </Suspense>
                             </div>
@@ -4028,7 +4259,8 @@ export default function FizaAI() {
                         </div>
 
                         <p className="mt-2 text-xs font-medium text-[#8B7F8E]">
-                          Reference images are optional. Tell Fiza what to keep, change or borrow in Options.
+                          Reference images are optional. Tell Fiza what to keep, change or borrow in
+                          Options.
                         </p>
                       </div>
                     </div>
@@ -4041,7 +4273,8 @@ export default function FizaAI() {
                           Options
                         </h2>
                         <p className="text-xs text-[#7A707D] mt-1 font-medium">
-                          Fine-tune details, explain the reference image and add any final instruction.
+                          Fine-tune details, explain the reference image and add any final
+                          instruction.
                         </p>
                       </div>
                       {loadingStitchOptions ? (
@@ -4163,7 +4396,8 @@ export default function FizaAI() {
                               Reference image instructions
                             </label>
                             <p className="md:hidden text-xs text-[#7A707D] mb-3 font-medium">
-                              Tell Fiza what to keep, change, copy or reinterpret from the image you uploaded.
+                              Tell Fiza what to keep, change, copy or reinterpret from the image you
+                              uploaded.
                             </p>
                             <textarea
                               className="w-full p-4 border border-[#E6DEE9] rounded-2xl resize-none h-24 bg-[#FAF7FA] outline-none focus:ring-2 focus:ring-[#5F3055]/10 focus:border-[#8D6A86] text-sm"
@@ -4198,35 +4432,59 @@ export default function FizaAI() {
                             </div>
                           </div>
 
-                          <section aria-label="AI image context" className="mb-4 rounded-2xl border border-[#E7DDE8] bg-white p-4">
-                            <h3 className="text-sm font-extrabold">How should Fiza show your design?</h3>
+                          <section
+                            aria-label="AI image context"
+                            className="mb-4 rounded-2xl border border-[#E7DDE8] bg-white p-4"
+                          >
+                            <h3 className="text-sm font-extrabold">
+                              How should Fiza show your design?
+                            </h3>
                             <div className="mt-3 flex flex-wrap gap-2">
-                              {([
-                                {id: 'generic', label: 'Generic model'},
-                                {id: 'item-only', label: 'Item only'},
-                                ...(studioSubjectIsWearable(formDataSection234.creationCategory,
-                                  formDataSection234.creationItemType || formDataSection234.selectedOutfit)
-                                  ? [{id: 'my-photo', label: 'Use my profile photo'}] : []),
-                              ] as Array<{id: StudioVisualMode; label: string}>).map(option => (
-                                <button key={option.id} type="button" aria-pressed={freeVisualMode === option.id}
+                              {(
+                                [
+                                  { id: 'generic', label: 'Generic model' },
+                                  { id: 'item-only', label: 'Item only' },
+                                  ...(studioSubjectIsWearable(
+                                    formDataSection234.creationCategory,
+                                    formDataSection234.creationItemType ||
+                                      formDataSection234.selectedOutfit
+                                  )
+                                    ? [{ id: 'my-photo', label: 'Use my profile photo' }]
+                                    : []),
+                                ] as Array<{ id: StudioVisualMode; label: string }>
+                              ).map((option) => (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  aria-pressed={freeVisualMode === option.id}
                                   onClick={() => setFreeVisualMode(option.id)}
-                                  disabled={option.id === 'my-photo' && !studioVisualContext({
-                                    title: String(formDataSection234.creationItemType || formDataSection234.selectedOutfit || ''),
-                                    category: String(formDataSection234.creationCategory || ''),
-                                    mode: 'my-photo',
-                                    profile: formDataSection1,
-                                  }).photoAvailable}
+                                  disabled={
+                                    option.id === 'my-photo' &&
+                                    !studioVisualContext({
+                                      title: String(
+                                        formDataSection234.creationItemType ||
+                                          formDataSection234.selectedOutfit ||
+                                          ''
+                                      ),
+                                      category: String(formDataSection234.creationCategory || ''),
+                                      mode: 'my-photo',
+                                      profile: formDataSection1,
+                                    }).photoAvailable
+                                  }
                                   className={`rounded-full border px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
                                     freeVisualMode === option.id
                                       ? 'border-[#5F3055] bg-[#5F3055] text-white'
                                       : 'border-[#E1D5E1] bg-white text-[#5F3055]'
-                                  }`}>{option.label}</button>
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
                               ))}
                             </div>
                             {freeVisualMode === 'my-photo' && (
                               <p className="mt-2 text-xs text-[#985166]">
-                                Your photo and body details may remain in image history and appear when shared.
-                                Only use this with your consent.
+                                Your photo and body details may remain in image history and appear
+                                when shared. Only use this with your consent.
                               </p>
                             )}
                             <section className="mt-3 rounded-xl border border-[#E9E0E9] p-3">
@@ -4237,31 +4495,44 @@ export default function FizaAI() {
                                 Visual proportions only. Enter dimensions in cm.
                               </p>
                               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                                {studioDimensionPresets(formDataSection234.creationCategory,
-                                  formDataSection234.creationItemType || formDataSection234.selectedOutfit).map(label => (
+                                {studioDimensionPresets(
+                                  formDataSection234.creationCategory,
+                                  formDataSection234.creationItemType ||
+                                    formDataSection234.selectedOutfit
+                                ).map((label) => (
                                   <label key={label} className="text-xs font-semibold">
                                     {label} (cm)
-                                    <input inputMode="decimal" value={freeDimensionValues[label] || ''}
-                                      onChange={event => setFreeDimensionValues(current => ({
-                                        ...current, [label]: event.target.value,
-                                      }))}
+                                    <input
+                                      inputMode="decimal"
+                                      value={freeDimensionValues[label] || ''}
+                                      onChange={(event) =>
+                                        setFreeDimensionValues((current) => ({
+                                          ...current,
+                                          [label]: event.target.value,
+                                        }))
+                                      }
                                       placeholder="Optional"
-                                      className="mt-1 w-full rounded-xl border border-[#DDD3DE] px-3 py-2 text-sm"/>
+                                      className="mt-1 w-full rounded-xl border border-[#DDD3DE] px-3 py-2 text-sm"
+                                    />
                                   </label>
                                 ))}
                               </div>
                               <label className="mt-3 flex items-start gap-2 text-xs leading-5">
-                                <input type="checkbox" checked={applyFreeDimensions}
-                                  onChange={event => setApplyFreeDimensions(event.target.checked)}
-                                  className="mt-1"/>
-                                Use these dimensions for generation. They may remain in image history;
-                                do not enter private details you would not want shared.
+                                <input
+                                  type="checkbox"
+                                  checked={applyFreeDimensions}
+                                  onChange={(event) => setApplyFreeDimensions(event.target.checked)}
+                                  className="mt-1"
+                                />
+                                Use these dimensions for generation. They may remain in image
+                                history; do not enter private details you would not want shared.
                               </label>
                             </section>
                           </section>
 
                           <div className="mb-3 rounded-2xl border border-[#EEE4C6] bg-[#FFF9E8] px-4 py-3 text-[11px] font-bold text-[#76631C]">
-                            Each generated or edited version uses {STUDIO_COIN_COST_PER_VERSION} Fiza coin.
+                            Each generated or edited version uses {STUDIO_COIN_COST_PER_VERSION}{' '}
+                            Fiza coin.
                           </div>
 
                           {/* Action Buttons */}
@@ -4329,7 +4600,11 @@ export default function FizaAI() {
                           (currentStep === 2 && !formDataSection234.selectedOutfit)
                             ? 'bg-[#E8E6EF] text-[#9B97A8] cursor-not-allowed'
                             : 'bg-[#5F3055] text-white shadow-[0_8px_24px_rgba(91,95,236,0.22)]'
-                        } ${currentStep === 3 && nudgeOptions ? 'animate-pulse ring-4 ring-[#5F3055]/10' : ''}`}
+                        } ${
+                          currentStep === 3 && nudgeOptions
+                            ? 'animate-pulse ring-4 ring-[#5F3055]/10'
+                            : ''
+                        }`}
                       >
                         <span>
                           {currentStep === 3
@@ -4353,28 +4628,48 @@ export default function FizaAI() {
               {/* Right side - Preview (50%) */}
               <div
                 onScroll={(event) => {
-                  if (!showMobilePreview || window.innerWidth >= 768) return;
+                  if (!showMobilePreview || window.innerWidth >= 768) {
+                    return;
+                  }
                   const current = event.currentTarget.scrollTop;
                   const delta = current - previewLastScrollTopRef.current;
-                  if (current < 16) setMobileChromeVisible(true);
-                  else if (delta > 8) setMobileChromeVisible(false);
-                  else if (delta < -5) setMobileChromeVisible(true);
+
+                  if (current < 16) {
+                    setMobileChromeVisible(true);
+                  } else if (delta > 8) {
+                    setMobileChromeVisible(false);
+                  } else if (delta < -5) {
+                    setMobileChromeVisible(true);
+                  }
                   previewLastScrollTopRef.current = current;
                 }}
                 onTouchStart={(event) => {
                   previewTouchYRef.current = event.touches[0]?.clientY ?? null;
                 }}
                 onTouchMove={(event) => {
-                  if (!showMobilePreview || window.innerWidth >= 768) return;
+                  if (!showMobilePreview || window.innerWidth >= 768) {
+                    return;
+                  }
                   const y = event.touches[0]?.clientY;
-                  if (previewTouchYRef.current === null || y === undefined) return;
+
+                  if (previewTouchYRef.current === null || y === undefined) {
+                    return;
+                  }
                   const delta = y - previewTouchYRef.current;
-                  if (delta > 6) setMobileChromeVisible(true);
-                  else if (delta < -10) setMobileChromeVisible(false);
+
+                  if (delta > 6) {
+                    setMobileChromeVisible(true);
+                  } else if (delta < -10) {
+                    setMobileChromeVisible(false);
+                  }
                   previewTouchYRef.current = y;
                 }}
                 className={`${
-                  freeHistoryOpen ? 'w-full md:w-full' : showMobilePreview ? 'w-full md:w-1/2' : 'w-1/2 md:block hidden'
+                  freeHistoryOpen
+                    ? 'w-full md:w-full'
+                    : showMobilePreview
+                      ? 'w-full md:w-1/2'
+                      : 'w-1/2 md:block hidden'
                 } h-[calc(100dvh-64px)] md:h-auto md:min-h-[calc(100vh-72px)] md:p-7 px-0 md:px-7 pt-2 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-28 relative overflow-y-auto overscroll-contain bg-[#F8F9FB] md:bg-white border-l border-[#ECE9F8]`}
               >
                 <div className="flex items-center justify-between md:mb-6 mb-3 px-4 md:px-0">
@@ -4475,8 +4770,8 @@ export default function FizaAI() {
                       <div className="relative mb-4">
                         <div className="bg-white border border-[#79539F] rounded-xl p-4 flex items-center gap-3 max-w-xs">
                           <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#F4EEF5] text-[#5F3055]">
-                          <StudioCategoryIcon iconKey={selectedStudioCategory} size={22} />
-                        </div>
+                            <StudioCategoryIcon iconKey={selectedStudioCategory} size={22} />
+                          </div>
                           <div className="font-medium">Let&apos;s create something</div>
                         </div>
                         <div className="absolute  -bottom-4 left-6 w-0 h-0 border-l-[2px] border-l-transparent border-t-[16px] border-t-[#79539F] border-r-[12px] border-r-transparent rotate-"></div>
@@ -4606,8 +4901,11 @@ export default function FizaAI() {
                       {animationStep === 'loading' || isGeneratingImage ? (
                         <div className="w-full px-4 md:px-0">
                           <StudioGenerationLoading
-                            itemName={formDataSection234.creationItemType ||
-                              formDataSection234.selectedOutfit || 'your creation'}
+                            itemName={
+                              formDataSection234.creationItemType ||
+                              formDataSection234.selectedOutfit ||
+                              'your creation'
+                            }
                           />
                         </div>
                       ) : animationStep === 'complete' && generatedImageUrl ? (
@@ -4631,32 +4929,44 @@ export default function FizaAI() {
                               <div className="w-full bg-[#F8F5F8] md:rounded-2xl md:border border-[#E6DEE9] p-2">
                                 <StudioDesignGallery
                                   title={formDataSection234.selectedOutfit || 'Your AI creation'}
-                                  views={[{
-                                    id: 'main', label: 'Front · full view',
-                                    imageUrl: generatedImageUrl,
-                                  }, ...freeExtraViews]}
-                                  viewHistories={readStudioViewGroups(currentVersionEntry?.parentId || currentVersionEntry?.id || 0)}
+                                  views={[
+                                    {
+                                      id: 'main',
+                                      label: 'Front · full view',
+                                      imageUrl: generatedImageUrl,
+                                    },
+                                    ...freeExtraViews,
+                                  ]}
+                                  viewHistories={readStudioViewGroups(
+                                    currentVersionEntry?.parentId || currentVersionEntry?.id || 0
+                                  )}
                                   generating={freeViewProgress}
                                   focusViewKey={historyViewFocus?.viewKey}
                                   focusVersionId={historyViewFocus?.imageId}
                                   onSelectVersion={(viewKey, versionId) => {
-                                    const rootId = currentVersionEntry?.parentId || currentVersionEntry?.id;
-                                    if (!rootId) return;
+                                    const rootId =
+                                      currentVersionEntry?.parentId || currentVersionEntry?.id;
+
+                                    if (!rootId) {
+                                      return;
+                                    }
                                     selectStudioViewVersion(rootId, viewKey, versionId);
                                     setFreeExtraViews(readStudioExtraViews(rootId));
-                                    setFreeViewHistoryRevision(value => value + 1);
+                                    setFreeViewHistoryRevision((value) => value + 1);
                                   }}
                                 />
                               </div>
 
                               {freeHistoryOpen && (
                                 <div className="mt-3 flex w-full justify-start px-4 md:px-0">
-                                  <button type="button"
+                                  <button
+                                    type="button"
                                     onClick={() => {
                                       setFreeHistoryOpen(false);
                                       setShowMobilePreview(false);
                                     }}
-                                    className="rounded-xl border border-[#E0D5E1] bg-white px-4 py-3 text-sm font-bold text-[#5F3055]">
+                                    className="rounded-xl border border-[#E0D5E1] bg-white px-4 py-3 text-sm font-bold text-[#5F3055]"
+                                  >
                                     Edit saved design
                                   </button>
                                 </div>
@@ -4667,33 +4977,44 @@ export default function FizaAI() {
                                     Generate another view · {STUDIO_COIN_COST_PER_VERSION} coin each
                                   </p>
                                   <div className="mt-2 flex flex-wrap gap-2">
-                                    {defaultViewRequests().map(request => (
-                                      <button type="button" key={request.key}
-                                        disabled={freeViewBusy || coinBalance < STUDIO_COIN_COST_PER_VERSION}
+                                    {defaultViewRequests().map((request) => (
+                                      <button
+                                        type="button"
+                                        key={request.key}
+                                        disabled={
+                                          freeViewBusy || coinBalance < STUDIO_COIN_COST_PER_VERSION
+                                        }
                                         onClick={() => {
                                           setFreeViewError('');
                                           setFreeViewRequest(request);
                                         }}
-                                        className="rounded-full border border-[#DED2E0] bg-white px-4 py-2 text-xs font-bold text-[#5F3055] disabled:opacity-40">
+                                        className="rounded-full border border-[#DED2E0] bg-white px-4 py-2 text-xs font-bold text-[#5F3055] disabled:opacity-40"
+                                      >
                                         {freeViewBusy ? 'Generating…' : `+ ${request.label}`}
                                       </button>
                                     ))}
-                                    <button type="button" disabled={freeViewBusy ||
-                                      coinBalance < STUDIO_COIN_COST_PER_VERSION}
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        freeViewBusy || coinBalance < STUDIO_COIN_COST_PER_VERSION
+                                      }
                                       onClick={() => {
                                         setFreeViewError('');
                                         setFreeViewRequest({
                                           key: 'piece:custom',
                                           label: 'Piece',
-                                          instruction: 'Isolate the requested component from the original subject.',
+                                          instruction:
+                                            'Isolate the requested component from the original subject.',
                                         });
                                       }}
-                                      className="rounded-full border border-[#DED2E0] bg-white px-4 py-2 text-xs font-bold text-[#5F3055] disabled:opacity-40">
+                                      className="rounded-full border border-[#DED2E0] bg-white px-4 py-2 text-xs font-bold text-[#5F3055] disabled:opacity-40"
+                                    >
                                       + Piece view
                                     </button>
                                   </div>
                                   {freeViewRequest && (
-                                    <StudioViewGenerationDialog key={freeViewRequest.key}
+                                    <StudioViewGenerationDialog
+                                      key={freeViewRequest.key}
                                       request={freeViewRequest}
                                       coinCost={STUDIO_COIN_COST_PER_VERSION}
                                       coinsAvailable={Number(coinBalance)}
@@ -4705,9 +5026,11 @@ export default function FizaAI() {
                                         }
                                       }}
                                       onGenerate={(request, count) => {
-                                         setFreeViewRequest(null);
-                                         return generateFreeViews(request, count);
-                                       }}/>
+                                        setFreeViewRequest(null);
+
+                                        return generateFreeViews(request, count);
+                                      }}
+                                    />
                                   )}
                                   {freeViewError && (
                                     <p role="alert" className="mt-2 text-xs text-[#985166]">
@@ -4715,8 +5038,8 @@ export default function FizaAI() {
                                     </p>
                                   )}
                                   <p className="mt-2 text-[11px] text-[#807486]">
-                                    Views use Fiza's existing paid image-edit API,
-                                    grouped here under your original image.
+                                    Views use Fiza's existing paid image-edit API, grouped here
+                                    under your original image.
                                   </p>
                                 </div>
                               )}
@@ -4856,8 +5179,11 @@ export default function FizaAI() {
                                 </div>
 
                                 {currentVersionEntry?.collective && (
-                                  <button type="button" onClick={() => void refreshFreePublicGallery()}
-                                    className="mt-2 w-full rounded-xl border border-[#E0D5E1] bg-white px-4 py-3 text-xs font-bold text-[#5F3055]">
+                                  <button
+                                    type="button"
+                                    onClick={() => void refreshFreePublicGallery()}
+                                    className="mt-2 w-full rounded-xl border border-[#E0D5E1] bg-white px-4 py-3 text-xs font-bold text-[#5F3055]"
+                                  >
                                     Update public gallery with selected views
                                   </button>
                                 )}
@@ -4911,8 +5237,8 @@ export default function FizaAI() {
                           <div className="w-full flex flex-col items-center justify-between">
                             <div className="flex items-center gap-3 mb-6">
                               <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#F4EEF5] text-[#5F3055]">
-                          <StudioCategoryIcon iconKey={selectedStudioCategory} size={22} />
-                        </div>
+                                <StudioCategoryIcon iconKey={selectedStudioCategory} size={22} />
+                              </div>
                               <div className="font-medium text-xl">
                                 {selectedOutfitDetails?.outfit_details_title ||
                                   formDataSection234.selectedOutfit}
@@ -5149,73 +5475,79 @@ export default function FizaAI() {
                     return (
                       <Suspense fallback={<DeferredSectionFallback label="Loading Collective…" />}>
                         <Collective
-                        data={collectiveItems}
-                        loading={loadingCollective}
-                        feedError={collectiveFeedError}
-                        onLoadMore={handleLoadMoreCollective}
-                        onRefresh={() => fetchCollective(0, false)}
-                        feedSort={collectiveSort}
-                        designFeedReady={collectiveFetchedSortRef.current === collectiveSort &&
-                          collectiveFetchedScopeRef.current === collectiveScope}
-                        onContentFilterChange={scope => {
-                          if (scope === collectiveScopeRef.current) return;
-                          collectiveScopeRef.current = scope;
-                          collectiveRequestRef.current++;
-                          collectivePagingRef.current = false;
-                          collectiveInFlightRef.current = '';
-                          collectiveFetchedSortRef.current = null;
-                          collectiveFetchedScopeRef.current = null;
-                          setCollectiveItems([]);
-                          setCollectivePage(0);
-                          setCollectiveLastPage(false);
-                          setLoadingCollective(scope !== null);
-                          setCollectiveFeedError('');
-                          setCollectiveScope(scope);
-                        }}
-                        onFeedSortChange={next => {
-                          if (next === collectiveSortRef.current) return;
-                          // Release the page lock before requesting the new sort.
-                          // Any late previous-sort response is now ignored.
-                          collectiveSortRef.current = next;
-                          collectiveRequestRef.current++;
-                          collectivePagingRef.current = false;
-                          collectiveInFlightRef.current = '';
-                          collectiveFetchedSortRef.current = null;
-                          collectiveFetchedScopeRef.current = null;
-                          setCollectiveItems([]);
-                          setCollectivePage(0);
-                          setCollectiveLastPage(false);
-                          // Shop and Reviews use their own endpoints. Do not leave
-                          // the global design-feed loading flag on during a Shop
-                          // Latest/Popular switch (there is no design request).
-                          setLoadingCollective(collectiveScopeRef.current !== null);
-                          setCollectiveFeedError('');
-                          setCollectiveSort(next);
-                        }}
-                        onOpenDesigner={(username) => {
-                          void openBusinessFromSection(username, 'Collective');
-                        }}
-                        onOpenBusinessCreation={(creation, intent) => {
-                          navigateMobile('studio');
-                          setStudioMode('business');
-                          setFreeDesignToFindBusiness(null);
-                          setBusinessCreationIntent(intent);
-                          setBusinessCreationToOpen(creation);
-                        }}
-                        onFindBusinesses={reference => {
-                          navigateMobile('studio');
-                          setStudioMode('business');
-                          setBusinessCreationToOpen(null);
-                          setFreeDesignToFindBusiness(reference);
-                        }}
-                        savedScrollTop={fizaScrollStateRef.current.collective}
-                        onScrollTopChange={rememberCollectiveScroll}
-                        pageInfo={{
-                          currentPage: collectivePage,
-                          totalPages: collectiveTotalPages,
-                          lastPage: collectiveLastPage,
-                          totalItems: collectiveItems.length,
-                        }}
+                          data={collectiveItems}
+                          loading={loadingCollective}
+                          feedError={collectiveFeedError}
+                          onLoadMore={handleLoadMoreCollective}
+                          onRefresh={() => fetchCollective(0, false)}
+                          feedSort={collectiveSort}
+                          designFeedReady={
+                            collectiveFetchedSortRef.current === collectiveSort &&
+                            collectiveFetchedScopeRef.current === collectiveScope
+                          }
+                          onContentFilterChange={(scope) => {
+                            if (scope === collectiveScopeRef.current) {
+                              return;
+                            }
+                            collectiveScopeRef.current = scope;
+                            collectiveRequestRef.current++;
+                            collectivePagingRef.current = false;
+                            collectiveInFlightRef.current = '';
+                            collectiveFetchedSortRef.current = null;
+                            collectiveFetchedScopeRef.current = null;
+                            setCollectiveItems([]);
+                            setCollectivePage(0);
+                            setCollectiveLastPage(false);
+                            setLoadingCollective(scope !== null);
+                            setCollectiveFeedError('');
+                            setCollectiveScope(scope);
+                          }}
+                          onFeedSortChange={(next) => {
+                            if (next === collectiveSortRef.current) {
+                              return;
+                            }
+                            // Release the page lock before requesting the new sort.
+                            // Any late previous-sort response is now ignored.
+                            collectiveSortRef.current = next;
+                            collectiveRequestRef.current++;
+                            collectivePagingRef.current = false;
+                            collectiveInFlightRef.current = '';
+                            collectiveFetchedSortRef.current = null;
+                            collectiveFetchedScopeRef.current = null;
+                            setCollectiveItems([]);
+                            setCollectivePage(0);
+                            setCollectiveLastPage(false);
+                            // Shop and Reviews use their own endpoints. Do not leave
+                            // the global design-feed loading flag on during a Shop
+                            // Latest/Popular switch (there is no design request).
+                            setLoadingCollective(collectiveScopeRef.current !== null);
+                            setCollectiveFeedError('');
+                            setCollectiveSort(next);
+                          }}
+                          onOpenDesigner={(username) => {
+                            void openBusinessFromSection(username, 'Collective');
+                          }}
+                          onOpenBusinessCreation={(creation, intent) => {
+                            navigateMobile('studio');
+                            setStudioMode('business');
+                            setFreeDesignToFindBusiness(null);
+                            setBusinessCreationIntent(intent);
+                            setBusinessCreationToOpen(creation);
+                          }}
+                          onFindBusinesses={(reference) => {
+                            navigateMobile('studio');
+                            setStudioMode('business');
+                            setBusinessCreationToOpen(null);
+                            setFreeDesignToFindBusiness(reference);
+                          }}
+                          savedScrollTop={fizaScrollStateRef.current.collective}
+                          onScrollTopChange={rememberCollectiveScroll}
+                          pageInfo={{
+                            currentPage: collectivePage,
+                            totalPages: collectiveTotalPages,
+                            lastPage: collectiveLastPage,
+                            totalItems: collectiveItems.length,
+                          }}
                         />
                       </Suspense>
                     );
@@ -5231,29 +5563,29 @@ export default function FizaAI() {
                     return (
                       <Suspense fallback={<DeferredSectionFallback label="Loading Saved…" />}>
                         <Favourites
-                        key={currentCartOwner()}
-                        data={favouriteItems}
-                        loading={loadingFavourites}
-                        onLoadMore={handleLoadMoreFavourites}
-                        onRefresh={() => fetchFavourites(0, false)}
-                        onNavigationVisibilityChange={setMobileChromeVisible}
-                        savedScrollTop={fizaScrollStateRef.current.favorites}
-                        onScrollTopChange={rememberFavoritesScroll}
-                        savedActiveTab={favoritesViewRef.current}
-                        onActiveTabChange={rememberFavoritesView}
-                        onOpenDesigner={(portfolio) => {
-                          void openBusinessFromSection(
-                            portfolio.userName,
-                            'Favorites',
-                            portfolio
-                          );
-                        }}
-                        pageInfo={{
-                          currentPage: favouritePage,
-                          totalPages: favouriteTotalPages,
-                          lastPage: favouriteLastPage,
-                          totalItems: favouriteItems.length,
-                        }}
+                          key={currentCartOwner()}
+                          data={favouriteItems}
+                          loading={loadingFavourites}
+                          onLoadMore={handleLoadMoreFavourites}
+                          onRefresh={() => fetchFavourites(0, false)}
+                          onNavigationVisibilityChange={setMobileChromeVisible}
+                          savedScrollTop={fizaScrollStateRef.current.favorites}
+                          onScrollTopChange={rememberFavoritesScroll}
+                          savedActiveTab={favoritesViewRef.current}
+                          onActiveTabChange={rememberFavoritesView}
+                          onOpenDesigner={(portfolio) => {
+                            void openBusinessFromSection(
+                              portfolio.userName,
+                              'Favorites',
+                              portfolio
+                            );
+                          }}
+                          pageInfo={{
+                            currentPage: favouritePage,
+                            totalPages: favouriteTotalPages,
+                            lastPage: favouriteLastPage,
+                            totalItems: favouriteItems.length,
+                          }}
                         />
                       </Suspense>
                     );
@@ -5313,7 +5645,8 @@ export default function FizaAI() {
 
               {/* Privacy Subtext */}
               <div className="text-gray-500 text-[15px] mb-8 text-left w-full leading-snug">
-                Anyone with the link can view this design. Avoid personal details: saved generation metadata may be accessible.
+                Anyone with the link can view this design. Avoid personal details: saved generation
+                metadata may be accessible.
               </div>
 
               {/* Create Link Button */}

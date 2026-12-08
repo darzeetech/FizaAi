@@ -18,6 +18,7 @@ export async function loadGroupedStudioServices(
   usernames: string[]
 ): Promise<Record<string, DiscoveryService[]>> {
   const names = Array.from(new Set(usernames));
+
   if (
     !names.length ||
     names.length > 8 ||
@@ -27,9 +28,15 @@ export async function loadGroupedStudioServices(
   }
   const key = names.join(',');
   const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.result;
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
   const existing = inFlight.get(key);
-  if (existing) return existing;
+
+  if (existing) {
+    return existing;
+  }
 
   const load = async () => {
     const response = await api.getRequest(
@@ -38,12 +45,14 @@ export async function loadGroupedStudioServices(
       { silent: true }
     );
     const payload = response?.data;
+
     if (!response?.status || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new Error('Grouped public service discovery is unavailable.');
     }
     const result: Record<string, DiscoveryService[]> = {};
     for (const username of names) {
       const rows = payload[username];
+
       if (rows !== undefined && !Array.isArray(rows)) {
         throw new Error('Invalid grouped service discovery response.');
       }
@@ -55,9 +64,11 @@ export async function loadGroupedStudioServices(
         .slice(0, 72);
     }
     cache.set(key, { expiresAt: Date.now() + TTL_MS, result });
+
     return result;
   };
   const request = load().finally(() => inFlight.delete(key));
   inFlight.set(key, request);
+
   return request;
 }

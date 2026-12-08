@@ -4,7 +4,9 @@ import { resolvePublishedPreviewUrl } from './publicPreviewUrl';
 import { publicPortfolioImageSrc } from './publicPortfolioCdn';
 import type { BusinessStudioCreation } from '../../features/studio/business/businessStudioCreation';
 import type { FreeDesignReference } from '../../features/studio/business/collectiveDesignRouting';
-import CollectiveCatalogPosts, { type PublishedCatalogPost } from '../../features/commerce/collective/CollectiveCatalogPosts';
+import CollectiveCatalogPosts, {
+  type PublishedCatalogPost,
+} from '../../features/commerce/collective/CollectiveCatalogPosts';
 import GlassMediaLoader from '../../features/fiza-media/GlassMediaLoader';
 import {
   getVerifiedCollectiveReviews,
@@ -19,13 +21,17 @@ import CollectiveReviewShopSheet from '../../features/commerce/collective/Collec
 import CollectiveReviewDetailsSheet from '../../features/commerce/collective/CollectiveReviewDetailsSheet';
 import { useRestoreScrollPosition } from '../../features/navigation/useRestoreScrollPosition';
 import {
-  matchLoadedCollective, collectiveContentScope,
-  type CollectiveFeedSort, type CollectiveContentScope,
+  matchLoadedCollective,
+  collectiveContentScope,
+  type CollectiveFeedSort,
+  type CollectiveContentScope,
   shouldShowCollectiveDesignSkeleton,
 } from '../../features/fiza-data/collectiveFeedUtils';
 import { canAutoPageCollective } from '../../features/fiza-data/collectiveAutoPaging';
 import {
-  acceptTimelineUpdates, reconcileTimeline, seedTimeline,
+  acceptTimelineUpdates,
+  reconcileTimeline,
+  seedTimeline,
   type TimelineState,
 } from '../../features/fiza-data/collectiveTimeline';
 
@@ -40,7 +46,9 @@ function humanizeFilterValue(value: string) {
 }
 
 function parseCollectiveData(item: CollectiveItem): Record<string, any> {
-  if (!item.data) return {};
+  if (!item.data) {
+    return {};
+  }
 
   try {
     return typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
@@ -91,7 +99,9 @@ function getCollectiveSubOutfits(item: CollectiveItem) {
 }
 
 const normalizeLocation = (value?: string | null) =>
-  String(value || '').trim().toLocaleLowerCase();
+  String(value || '')
+    .trim()
+    .toLocaleLowerCase();
 
 interface CollectiveProps {
   data: CollectiveItem[];
@@ -141,10 +151,12 @@ const Collective: React.FC<CollectiveProps> = ({
   const [activeFilter, setActiveFilter] = useState<CollectiveFilter>('All');
   const [shopRefreshVersion, setShopRefreshVersion] = useState(0);
   const selectContentFilter = (filter: CollectiveFilter) => {
-    if (filter === activeFilter) return;
+    if (filter === activeFilter) {
+      return;
+    }
     requestedPageRef.current = '';
     lastAutoPageRef.current = null;
-    listRef.current?.scrollTo({top: 0, behavior: 'auto'});
+    listRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     onScrollTopChange?.(0);
     setActiveFilter(filter);
     onContentFilterChange(collectiveContentScope(filter));
@@ -186,7 +198,9 @@ const Collective: React.FC<CollectiveProps> = ({
   const lastScrollDirectionRef = useRef(0);
   const pageSentinelRef = useRef<HTMLDivElement | null>(null);
   const requestedPageRef = useRef('');
-  const lastAutoPageRef = useRef<{scope: string; page: number; visibleCount: number} | null>(null);
+  const lastAutoPageRef = useRef<{ scope: string; page: number; visibleCount: number } | null>(
+    null
+  );
   const [refreshSuggested, setRefreshSuggested] = useState(false);
   const onOpenDesignerRef = useRef(onOpenDesigner);
 
@@ -198,45 +212,56 @@ const Collective: React.FC<CollectiveProps> = ({
     onOpenDesignerRef.current?.(username);
   }, []);
 
-  const loadVerifiedReviews = useCallback(async (
-    nextPage: number, sort: CollectiveFeedSort = 'latest'
-  ) => {
-    // One active review page at a time; a page-0 refresh supersedes older replies.
-    if (nextPage > 0 && reviewPagingRef.current) return;
-    const revision = nextPage === 0
-      ? ++reviewRequestRef.current : reviewRequestRef.current;
-    reviewPagingRef.current = true;
-    setVerifiedReviewLoading(true);
-    setVerifiedReviewError('');
-    try {
-      const response = await getVerifiedCollectiveReviews(false, nextPage, sort);
-      if (revision !== reviewRequestRef.current) return;
-      setVerifiedReviews(current => nextPage === 0 ? response.content :
-        Array.from(new Map([...current, ...response.content].map(r => [r.id, r])).values()));
-      setVerifiedReviewPage(nextPage);
-      setVerifiedReviewMore(!response.last);
-    } catch (reason: any) {
-      if (revision === reviewRequestRef.current) {
-        setVerifiedReviewError(reason?.message || 'Verified reviews are unavailable.');
+  const loadVerifiedReviews = useCallback(
+    async (nextPage: number, sort: CollectiveFeedSort = 'latest') => {
+      // One active review page at a time; a page-0 refresh supersedes older replies.
+      if (nextPage > 0 && reviewPagingRef.current) {
+        return;
       }
-    } finally {
-      if (revision === reviewRequestRef.current) {
-        reviewLoadedRef.current = true;
-        reviewPagingRef.current = false;
-        setReviewsReady(true);
-        setVerifiedReviewLoading(false);
+      const revision = nextPage === 0 ? ++reviewRequestRef.current : reviewRequestRef.current;
+      reviewPagingRef.current = true;
+      setVerifiedReviewLoading(true);
+      setVerifiedReviewError('');
+      try {
+        const response = await getVerifiedCollectiveReviews(false, nextPage, sort);
+
+        if (revision !== reviewRequestRef.current) {
+          return;
+        }
+        setVerifiedReviews((current) =>
+          nextPage === 0
+            ? response.content
+            : Array.from(new Map([...current, ...response.content].map((r) => [r.id, r])).values())
+        );
+        setVerifiedReviewPage(nextPage);
+        setVerifiedReviewMore(!response.last);
+      } catch (reason: any) {
+        if (revision === reviewRequestRef.current) {
+          setVerifiedReviewError(reason?.message || 'Verified reviews are unavailable.');
+        }
+      } finally {
+        if (revision === reviewRequestRef.current) {
+          reviewLoadedRef.current = true;
+          reviewPagingRef.current = false;
+          setReviewsReady(true);
+          setVerifiedReviewLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   const loadSpotlight = useCallback(async (nextPage: number) => {
     setSpotlightLoading(true);
     setSpotlightError('');
     try {
       const response = await getVerifiedCollectiveReviews(true, nextPage);
-      const videos = response.content.filter(r => r.media.some(m => m.type === 'VIDEO'));
-      setSpotlightVideos(current => nextPage === 0 ? videos :
-        Array.from(new Map([...current, ...videos].map(r => [r.id, r])).values()));
+      const videos = response.content.filter((r) => r.media.some((m) => m.type === 'VIDEO'));
+      setSpotlightVideos((current) =>
+        nextPage === 0
+          ? videos
+          : Array.from(new Map([...current, ...videos].map((r) => [r.id, r])).values())
+      );
       setSpotlightPage(nextPage);
       setSpotlightMore(!response.last);
     } catch (reason: any) {
@@ -248,11 +273,16 @@ const Collective: React.FC<CollectiveProps> = ({
   }, []);
 
   useEffect(() => {
-    if (activeFilter !== 'All' && activeFilter !== 'Reviews') return;
+    if (activeFilter !== 'All' && activeFilter !== 'Reviews') {
+      return;
+    }
     // All retains Latest reviews in its mixed design timeline. Reviews has
     // independent server-ranked Latest / Popular paging.
     const requestedSort = activeFilter === 'Reviews' ? feedSort : 'latest';
-    if (reviewLoadedRef.current && reviewLoadedSortRef.current === requestedSort) return;
+
+    if (reviewLoadedRef.current && reviewLoadedSortRef.current === requestedSort) {
+      return;
+    }
     reviewLoadedRef.current = true;
     reviewLoadedSortRef.current = requestedSort;
     setVerifiedReviews([]);
@@ -264,6 +294,7 @@ const Collective: React.FC<CollectiveProps> = ({
 
   const openSpotlight = useCallback(() => {
     setSpotlightOpen(true);
+
     if (!spotlightLoadedRef.current) {
       spotlightLoadedRef.current = true;
       void loadSpotlight(0);
@@ -276,11 +307,14 @@ const Collective: React.FC<CollectiveProps> = ({
     setReviewToShop(review);
   }, []);
 
-  const openReviewBusiness = useCallback((username: string) => {
-    setSpotlightOpen(false);
-    setReviewDetails(null);
-    openDesignerStable(username);
-  }, [openDesignerStable]);
+  const openReviewBusiness = useCallback(
+    (username: string) => {
+      setSpotlightOpen(false);
+      setReviewDetails(null);
+      openDesignerStable(username);
+    },
+    [openDesignerStable]
+  );
 
   // docs/fiza-collective-staging-integration.md: real public reviews only.
   const reviewCards = verifiedReviews;
@@ -315,35 +349,46 @@ const Collective: React.FC<CollectiveProps> = ({
     [data, selectedCountry]
   );
 
-  const catalogPosts = useMemo<PublishedCatalogPost[]>(() => data
-    .filter((item) => (item.postKind === 'CATALOG_PRODUCT' ||
-      item.postKind === 'CATALOG_SERVICE') &&
-      Number(item.catalogItemId) > 0 &&
-      Boolean(item.portfolioUserName))
-    .map(item => ({
-      id: item.id,
-      catalogItemId: Number(item.catalogItemId),
-      catalogItemType: item.postKind === 'CATALOG_SERVICE' ? 'service' as const : 'product' as const,
-      username: String(item.portfolioUserName),
-      name: String(item.catalogName || item.dressInfo?.selectedOutfit || 'Darzee item'),
-      images: item.images || [],
-      currency: item.catalogCurrency || null,
-      basePrice: Number(item.catalogPrice || 0),
-      likeCount: Number(item.likeCount || 0),
-      favCount: Number(item.favCount || 0),
-      likeByCurrentUser: Boolean(item.likeByCurrentUser),
-      addedToFav: Boolean(item.addedToFav),
-      commentsCount: Number.isSafeInteger(item.commentsCount) &&
-        Number(item.commentsCount) >= 0 ? item.commentsCount : undefined,
-      createdAt: item.createdAt,
-      merchantName: item.userInfo?.fullName || item.portfolioUserName,
-    })), [data]);
+  const catalogPosts = useMemo<PublishedCatalogPost[]>(
+    () =>
+      data
+        .filter(
+          (item) =>
+            (item.postKind === 'CATALOG_PRODUCT' || item.postKind === 'CATALOG_SERVICE') &&
+            Number(item.catalogItemId) > 0 &&
+            Boolean(item.portfolioUserName)
+        )
+        .map((item) => ({
+          id: item.id,
+          catalogItemId: Number(item.catalogItemId),
+          catalogItemType:
+            item.postKind === 'CATALOG_SERVICE' ? ('service' as const) : ('product' as const),
+          username: String(item.portfolioUserName),
+          name: String(item.catalogName || item.dressInfo?.selectedOutfit || 'Darzee item'),
+          images: item.images || [],
+          currency: item.catalogCurrency || null,
+          basePrice: Number(item.catalogPrice || 0),
+          likeCount: Number(item.likeCount || 0),
+          favCount: Number(item.favCount || 0),
+          likeByCurrentUser: Boolean(item.likeByCurrentUser),
+          addedToFav: Boolean(item.addedToFav),
+          commentsCount:
+            Number.isSafeInteger(item.commentsCount) && Number(item.commentsCount) >= 0
+              ? item.commentsCount
+              : undefined,
+          createdAt: item.createdAt,
+          merchantName: item.userInfo?.fullName || item.portfolioUserName,
+        })),
+    [data]
+  );
 
   const normalizedItems = useMemo(
     () =>
       data.map((item) => ({
         item,
-        gender: String(item.dressInfo?.gender || '').trim().toLowerCase(),
+        gender: String(item.dressInfo?.gender || '')
+          .trim()
+          .toLowerCase(),
         outfit: getCollectiveOutfit(item),
         subOutfits: getCollectiveSubOutfits(item),
       })),
@@ -352,9 +397,9 @@ const Collective: React.FC<CollectiveProps> = ({
 
   const outfitOptions = useMemo(
     () =>
-      Array.from(
-        new Set(normalizedItems.map(({ outfit }) => outfit).filter(Boolean))
-      ).sort((a, b) => a.localeCompare(b)),
+      Array.from(new Set(normalizedItems.map(({ outfit }) => outfit).filter(Boolean))).sort(
+        (a, b) => a.localeCompare(b)
+      ),
     [normalizedItems]
   );
 
@@ -377,23 +422,51 @@ const Collective: React.FC<CollectiveProps> = ({
         .filter(({ item, gender, outfit, subOutfits }) => {
           // Catalog posts get full social identities but are rendered by
           // the commerce-aware post card instead of the legacy AI card.
-          if (item.postKind === 'CATALOG_PRODUCT' ||
-              item.postKind === 'CATALOG_SERVICE') return false;
-          if (activeFilter === 'Shop' || activeFilter === 'Reviews') return false;
-          if (activeFilter === 'AI Creations' && item.platForm === 'DARZEE') return false;
-          if (activeFilter === 'Brought to Life' && item.platForm !== 'DARZEE') return false;
-          if (selectedGender === 'Men' && !['male', 'man', 'men'].includes(gender)) return false;
-          if (selectedGender === 'Women' && !['female', 'woman', 'women'].includes(gender)) return false;
-          if (selectedOutfit && outfit !== selectedOutfit) return false;
-          if (selectedSubOutfit && !subOutfits.includes(selectedSubOutfit)) return false;
+          if (item.postKind === 'CATALOG_PRODUCT' || item.postKind === 'CATALOG_SERVICE') {
+            return false;
+          }
+
+          if (activeFilter === 'Shop' || activeFilter === 'Reviews') {
+            return false;
+          }
+
+          if (activeFilter === 'AI Creations' && item.platForm === 'DARZEE') {
+            return false;
+          }
+
+          if (activeFilter === 'Brought to Life' && item.platForm !== 'DARZEE') {
+            return false;
+          }
+
+          if (selectedGender === 'Men' && !['male', 'man', 'men'].includes(gender)) {
+            return false;
+          }
+
+          if (selectedGender === 'Women' && !['female', 'woman', 'women'].includes(gender)) {
+            return false;
+          }
+
+          if (selectedOutfit && outfit !== selectedOutfit) {
+            return false;
+          }
+
+          if (selectedSubOutfit && !subOutfits.includes(selectedSubOutfit)) {
+            return false;
+          }
+
           if (
             selectedCountry &&
             normalizeLocation(item.address?.country) !== normalizeLocation(selectedCountry)
-          ) return false;
+          ) {
+            return false;
+          }
+
           if (
             selectedCity &&
             normalizeLocation(item.address?.city) !== normalizeLocation(selectedCity)
-          ) return false;
+          ) {
+            return false;
+          }
 
           return true;
         })
@@ -411,13 +484,19 @@ const Collective: React.FC<CollectiveProps> = ({
 
   const combinedAllPosts = useMemo(() => {
     // One mixed chronological feed; reviews are not a separately labelled section.
-    const designs = filteredData.map(item => ({
-      kind: 'design' as const, key: `design:${item.id}`, date: item.createdAt || '', item,
+    const designs = filteredData.map((item) => ({
+      kind: 'design' as const,
+      key: `design:${item.id}`,
+      date: item.createdAt || '',
+      item,
     }));
-    const customerPosts = verifiedReviews.map(review => ({
-      kind: 'review' as const, key: `review:${review.id}`,
-      date: review.createdAt || '', review,
+    const customerPosts = verifiedReviews.map((review) => ({
+      kind: 'review' as const,
+      key: `review:${review.id}`,
+      date: review.createdAt || '',
+      review,
     }));
+
     if (feedSort === 'popular') {
       // Review posts do not yet have engagement ranking. Preserve the existing
       // popular design order and weave loaded customer posts between them.
@@ -425,43 +504,71 @@ const Collective: React.FC<CollectiveProps> = ({
       let reviewIndex = 0;
       designs.forEach((design, index) => {
         mixed.push(design);
+
         if (index % 2 === 1 && reviewIndex < customerPosts.length) {
           mixed.push(customerPosts[reviewIndex++]);
         }
       });
       mixed.push(...customerPosts.slice(reviewIndex));
+
       return mixed;
     }
+
     // The shared session timeline sorts only once. Subsequent pages append.
     return [...designs, ...customerPosts];
   }, [filteredData, verifiedReviews, feedSort]);
 
   const [timelineRevision, setTimelineRevision] = useState(0);
   const timelineScope = [
-    feedSort, activeFilter, selectedGender, selectedOutfit, selectedSubOutfit,
-    selectedCountry, selectedCity, timelineRevision,
+    feedSort,
+    activeFilter,
+    selectedGender,
+    selectedOutfit,
+    selectedSubOutfit,
+    selectedCountry,
+    selectedCity,
+    timelineRevision,
   ].join('|');
   type FeedEntry = (typeof combinedAllPosts)[number];
-  const [timeline, setTimeline] = useState<TimelineState<FeedEntry>>(
-    () => seedTimeline(timelineScope, [], feedSort)
+  const [timeline, setTimeline] = useState<TimelineState<FeedEntry>>(() =>
+    seedTimeline(timelineScope, [], feedSort)
   );
   useEffect(() => {
-    if (activeFilter !== 'All' || !reviewsReady ||
-        (!designFeedReady && !feedError)) return;
-    setTimeline(previous => reconcileTimeline(
-      previous, timelineScope, combinedAllPosts, feedSort
-    ));
-  }, [activeFilter, timelineScope, combinedAllPosts, feedSort, reviewsReady, designFeedReady, feedError]);
+    if (activeFilter !== 'All' || !reviewsReady || (!designFeedReady && !feedError)) {
+      return;
+    }
+    setTimeline((previous) =>
+      reconcileTimeline(previous, timelineScope, combinedAllPosts, feedSort)
+    );
+  }, [
+    activeFilter,
+    timelineScope,
+    combinedAllPosts,
+    feedSort,
+    reviewsReady,
+    designFeedReady,
+    feedError,
+  ]);
   const visibleAllPosts = timeline.scope === timelineScope ? timeline.items : [];
   const pendingNewPosts = timeline.scope === timelineScope ? timeline.pending.length : 0;
-  const pagingScope = [feedSort, activeFilter, selectedGender, selectedOutfit,
-    selectedSubOutfit, selectedCountry, selectedCity].join('|');
+  const pagingScope = [
+    feedSort,
+    activeFilter,
+    selectedGender,
+    selectedOutfit,
+    selectedSubOutfit,
+    selectedCountry,
+    selectedCity,
+  ].join('|');
   const pagingVisibleCount = activeFilter === 'All' ? visibleAllPosts.length : filteredData.length;
-  const previousAutoPage = lastAutoPageRef.current?.scope === pagingScope
-    ? lastAutoPageRef.current : null;
-  const autoPagingStalled = Boolean(previousAutoPage && pageInfo &&
-    pageInfo.currentPage > previousAutoPage.page &&
-    pagingVisibleCount <= previousAutoPage.visibleCount);
+  const previousAutoPage =
+    lastAutoPageRef.current?.scope === pagingScope ? lastAutoPageRef.current : null;
+  const autoPagingStalled = Boolean(
+    previousAutoPage &&
+      pageInfo &&
+      pageInfo.currentPage > previousAutoPage.page &&
+      pagingVisibleCount <= previousAutoPage.visibleCount
+  );
 
   const searchMatches = useMemo(
     () => matchLoadedCollective(data, searchQuery),
@@ -493,12 +600,18 @@ const Collective: React.FC<CollectiveProps> = ({
 
   useEffect(() => {
     const el = listRef.current;
-    if (!el) return;
+
+    if (!el) {
+      return;
+    }
     const handleScroll = () => {
-      if (scrollRafRef.current !== null) return;
+      if (scrollRafRef.current !== null) {
+        return;
+      }
       scrollRafRef.current = window.requestAnimationFrame(() => {
         const top = el.scrollTop;
         onScrollTopChange?.(top);
+
         if (top < 28) {
           setCompactControlsVisible(true);
         } else if (top - lastScrollDirectionRef.current > 16) {
@@ -506,16 +619,19 @@ const Collective: React.FC<CollectiveProps> = ({
         } else if (lastScrollDirectionRef.current - top > 16) {
           setCompactControlsVisible(true);
         }
+
         if (Math.abs(top - lastScrollDirectionRef.current) > 16 || top < 28) {
           lastScrollDirectionRef.current = top;
         }
         scrollRafRef.current = null;
       });
     };
-    el.addEventListener('scroll', handleScroll, {passive: true});
+    el.addEventListener('scroll', handleScroll, { passive: true });
+
     return () => {
       el.removeEventListener('scroll', handleScroll);
       onScrollTopChange?.(el.scrollTop);
+
       if (scrollRafRef.current !== null) {
         window.cancelAnimationFrame(scrollRafRef.current);
         scrollRafRef.current = null;
@@ -527,54 +643,113 @@ const Collective: React.FC<CollectiveProps> = ({
     const root = listRef.current;
     const sentinel = pageSentinelRef.current;
     const reviewCanPage = verifiedReviewMore && !verifiedReviewError;
-    if (!root || !sentinel || !pageInfo ||
+
+    if (
+      !root ||
+      !sentinel ||
+      !pageInfo ||
       (pageInfo.lastPage && !reviewCanPage) ||
-      loading || verifiedReviewLoading || !reviewsReady ||
-      pendingNewPosts > 0 || searchOpen ||
-      (activeFilter === 'Shop' || activeFilter === 'Reviews') ||
-      !('IntersectionObserver' in window)) return;
+      loading ||
+      verifiedReviewLoading ||
+      !reviewsReady ||
+      pendingNewPosts > 0 ||
+      searchOpen ||
+      activeFilter === 'Shop' ||
+      activeFilter === 'Reviews' ||
+      !('IntersectionObserver' in window)
+    ) {
+      return;
+    }
     const visibleCount = activeFilter === 'All' ? visibleAllPosts.length : filteredData.length;
-    const scope = [feedSort, activeFilter, selectedGender, selectedOutfit,
-      selectedSubOutfit, selectedCountry, selectedCity].join('|');
+    const scope = [
+      feedSort,
+      activeFilter,
+      selectedGender,
+      selectedOutfit,
+      selectedSubOutfit,
+      selectedCountry,
+      selectedCity,
+    ].join('|');
     const prior = lastAutoPageRef.current?.scope === scope ? lastAutoPageRef.current : null;
-    const observer = new IntersectionObserver(entries => {
-      if (!entries[0]?.isIntersecting) return;
-      // A filtered-empty or unchanged feed must not auto-fetch every remaining
-      // server page while a stationary sentinel is visible.
-      if (!canAutoPageCollective({
-        visibleCount, page: pageInfo.currentPage,
-        scrollTop: root.scrollTop, scrollHeight: root.scrollHeight,
-        clientHeight: root.clientHeight, previousAutoRequest: prior,
-      })) return;
-      const signature = `${feedSort}:${pageInfo.currentPage}:${pageInfo.totalItems}:${verifiedReviewPage}:${verifiedReviewMore}`;
-      if (requestedPageRef.current === signature) return;
-      requestedPageRef.current = signature;
-      if (!pageInfo.lastPage) {
-        lastAutoPageRef.current = {scope, page: pageInfo.currentPage, visibleCount};
-        onLoadMore?.();
-      }
-      if (reviewCanPage) void loadVerifiedReviews(verifiedReviewPage + 1, 'latest');
-    }, {root, rootMargin: '260px 0px'});
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) {
+          return;
+        }
+
+        // A filtered-empty or unchanged feed must not auto-fetch every remaining
+        // server page while a stationary sentinel is visible.
+        if (
+          !canAutoPageCollective({
+            visibleCount,
+            page: pageInfo.currentPage,
+            scrollTop: root.scrollTop,
+            scrollHeight: root.scrollHeight,
+            clientHeight: root.clientHeight,
+            previousAutoRequest: prior,
+          })
+        ) {
+          return;
+        }
+        const signature = `${feedSort}:${pageInfo.currentPage}:${pageInfo.totalItems}:${verifiedReviewPage}:${verifiedReviewMore}`;
+
+        if (requestedPageRef.current === signature) {
+          return;
+        }
+        requestedPageRef.current = signature;
+
+        if (!pageInfo.lastPage) {
+          lastAutoPageRef.current = { scope, page: pageInfo.currentPage, visibleCount };
+          onLoadMore?.();
+        }
+
+        if (reviewCanPage) {
+          void loadVerifiedReviews(verifiedReviewPage + 1, 'latest');
+        }
+      },
+      { root, rootMargin: '260px 0px' }
+    );
     observer.observe(sentinel);
+
     return () => observer.disconnect();
-  }, [onLoadMore, pageInfo?.currentPage, pageInfo?.lastPage,
-    pageInfo?.totalItems, feedSort, loading, searchOpen, activeFilter,
-    verifiedReviewPage, verifiedReviewMore, verifiedReviewLoading,
-    verifiedReviewError, reviewsReady, pendingNewPosts, loadVerifiedReviews,
-    visibleAllPosts.length, filteredData.length, selectedGender, selectedOutfit,
-    selectedSubOutfit, selectedCountry, selectedCity]);
+  }, [
+    onLoadMore,
+    pageInfo?.currentPage,
+    pageInfo?.lastPage,
+    pageInfo?.totalItems,
+    feedSort,
+    loading,
+    searchOpen,
+    activeFilter,
+    verifiedReviewPage,
+    verifiedReviewMore,
+    verifiedReviewLoading,
+    verifiedReviewError,
+    reviewsReady,
+    pendingNewPosts,
+    loadVerifiedReviews,
+    visibleAllPosts.length,
+    filteredData.length,
+    selectedGender,
+    selectedOutfit,
+    selectedSubOutfit,
+    selectedCountry,
+    selectedCity,
+  ]);
 
   const selectSearchResult = (item: CollectiveItem) => {
     setSearchOpen(false);
     clearFilters();
+
     if (item.postKind === 'CATALOG_PRODUCT' || item.postKind === 'CATALOG_SERVICE') {
       selectContentFilter('Shop');
-      listRef.current?.scrollTo({top: 0, behavior: 'smooth'});
+      listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+
       return;
     }
     window.setTimeout(() => {
       const node = document.getElementById(`collective-post-${item.id}`);
-      node?.scrollIntoView({behavior: 'smooth', block: 'start'});
+      node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 40);
   };
 
@@ -584,6 +759,7 @@ const Collective: React.FC<CollectiveProps> = ({
 
     if (!root || !header || window.innerWidth >= 768 || !('IntersectionObserver' in window)) {
       setFiltersCollapsed(false);
+
       return;
     }
 
@@ -602,14 +778,12 @@ const Collective: React.FC<CollectiveProps> = ({
     return () => observer.disconnect();
   }, [mobileHeader]);
 
-
-
-
   const handlePullStart = (event: React.TouchEvent<HTMLDivElement>) => {
     const el = listRef.current;
 
     if (!el || el.scrollTop > 0 || isRefreshing) {
       pullStartYRef.current = null;
+
       return;
     }
 
@@ -623,6 +797,7 @@ const Collective: React.FC<CollectiveProps> = ({
 
     if (!el || startY === null || currentY === undefined || el.scrollTop > 0) {
       setPullDistance(0);
+
       return;
     }
 
@@ -632,25 +807,34 @@ const Collective: React.FC<CollectiveProps> = ({
 
   const refreshFeed = async () => {
     if (activeFilter === 'Shop') {
-      setShopRefreshVersion(x => x + 1);
+      setShopRefreshVersion((x) => x + 1);
+
       return;
     }
     requestedPageRef.current = '';
-    listRef.current?.scrollTo({top: 0, behavior: 'auto'});
+    listRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     onScrollTopChange?.(0);
     setRefreshSuggested(false);
     // Only an explicit user refresh reloads the top. Do not reorder a reading session.
-    await Promise.all([Promise.resolve(onRefresh?.()),
-      loadVerifiedReviews(0, activeFilter === 'Reviews' ? feedSort : 'latest')]);
-    setTimelineRevision(value => value + 1);
+    await Promise.all([
+      Promise.resolve(onRefresh?.()),
+      loadVerifiedReviews(0, activeFilter === 'Reviews' ? feedSort : 'latest'),
+    ]);
+    setTimelineRevision((value) => value + 1);
   };
 
   // A reminder to check, not a claim that an unverified new post was published.
   useEffect(() => {
     const interval = window.setInterval(() => {
-      if (document.visibilityState !== 'visible' || searchOpen) return;
-      if ((listRef.current?.scrollTop ?? 0) > 72) setRefreshSuggested(true);
+      if (document.visibilityState !== 'visible' || searchOpen) {
+        return;
+      }
+
+      if ((listRef.current?.scrollTop ?? 0) > 72) {
+        setRefreshSuggested(true);
+      }
     }, 60000);
+
     return () => window.clearInterval(interval);
   }, [searchOpen]);
 
@@ -660,7 +844,9 @@ const Collective: React.FC<CollectiveProps> = ({
     pullStartYRef.current = null;
     setPullDistance(0);
 
-    if (!shouldRefresh) return;
+    if (!shouldRefresh) {
+      return;
+    }
 
     setIsRefreshing(true);
 
@@ -712,20 +898,29 @@ const Collective: React.FC<CollectiveProps> = ({
           </div>
         )}
         <div className="space-y-3 px-3 pt-2 md:px-0">
-          <button type="button" onClick={() => setSearchOpen(true)}
-            className="flex w-full items-center gap-3 rounded-2xl border border-[#E4DCE5] bg-white px-4 py-3 text-left text-sm text-[#867989]">
-            <span aria-hidden="true" className="text-lg">⌕</span>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex w-full items-center gap-3 rounded-2xl border border-[#E4DCE5] bg-white px-4 py-3 text-left text-sm text-[#867989]"
+          >
+            <span aria-hidden="true" className="text-lg">
+              ⌕
+            </span>
             <span className="flex-1">Search designs, services, businesses…</span>
             <span className="text-xs text-[#9C899A]">Search</span>
           </button>
           <div className="flex items-center gap-2">
-            {(['latest','popular'] as CollectiveFeedSort[]).map(option => (
-              <button type="button" key={option}
+            {(['latest', 'popular'] as CollectiveFeedSort[]).map((option) => (
+              <button
+                type="button"
+                key={option}
                 aria-pressed={feedSort === option}
                 onClick={() => {
-                  if (option === feedSort) return;
+                  if (option === feedSort) {
+                    return;
+                  }
                   requestedPageRef.current = '';
-                  listRef.current?.scrollTo({top: 0, behavior: 'auto'});
+                  listRef.current?.scrollTo({ top: 0, behavior: 'auto' });
                   onScrollTopChange?.(0);
                   lastScrollDirectionRef.current = 0;
                   onFeedSortChange(option);
@@ -734,101 +929,139 @@ const Collective: React.FC<CollectiveProps> = ({
                   feedSort === option
                     ? 'bg-[#5F3055] text-white'
                     : 'border border-[#E4DAE5] bg-white text-[#65536A]'
-                }`}>
+                }`}
+              >
                 {option === 'latest' ? 'Latest' : 'Popular'}
               </button>
             ))}
-            <button type="button" onClick={() => {
-              if (activeFilter === 'Reviews') void loadVerifiedReviews(0, feedSort);
-              else void refreshFeed();
-            }}
-              className="ml-auto rounded-full border border-[#E4DAE5] bg-white px-3 py-2 text-xs font-bold text-[#5F3055]">
+            <button
+              type="button"
+              onClick={() => {
+                if (activeFilter === 'Reviews') {
+                  void loadVerifiedReviews(0, feedSort);
+                } else {
+                  void refreshFeed();
+                }
+              }}
+              className="ml-auto rounded-full border border-[#E4DAE5] bg-white px-3 py-2 text-xs font-bold text-[#5F3055]"
+            >
               Refresh ↻
             </button>
           </div>
         </div>
 
-        <div className={`sticky top-0 z-30 h-10 bg-[#F8F9FB] px-2 transition-transform duration-150 md:rounded-2xl md:bg-[#F8F9FB]/98 md:px-0 md:backdrop-blur ${
-          filtersCollapsed && !compactControlsVisible
-            ? 'pointer-events-none -translate-y-full opacity-0' : 'translate-y-0 opacity-100'
-        }`}>
+        <div
+          className={`sticky top-0 z-30 h-10 bg-[#F8F9FB] px-2 transition-transform duration-150 md:rounded-2xl md:bg-[#F8F9FB]/98 md:px-0 md:backdrop-blur ${
+            filtersCollapsed && !compactControlsVisible
+              ? 'pointer-events-none -translate-y-full opacity-0'
+              : 'translate-y-0 opacity-100'
+          }`}
+        >
           <div className="relative h-10">
-          <div
-            className={`absolute inset-0 flex items-center transition-all duration-150 ease-out ${
-              filtersCollapsed
-                ? 'pointer-events-none -translate-y-1 opacity-0'
-                : 'translate-y-0 opacity-100'
-            }`}
-          >
-            <div className="flex w-full items-center gap-1.5 overflow-x-auto scrollbar-hide">
-              {(['All', 'AI Creations', 'Brought to Life', 'Reviews', 'Shop'] as CollectiveFilter[]).map((filter) => (
+            <div
+              className={`absolute inset-0 flex items-center transition-all duration-150 ease-out ${
+                filtersCollapsed
+                  ? 'pointer-events-none -translate-y-1 opacity-0'
+                  : 'translate-y-0 opacity-100'
+              }`}
+            >
+              <div className="flex w-full items-center gap-1.5 overflow-x-auto scrollbar-hide">
+                {(
+                  [
+                    'All',
+                    'AI Creations',
+                    'Brought to Life',
+                    'Reviews',
+                    'Shop',
+                  ] as CollectiveFilter[]
+                ).map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => selectContentFilter(filter)}
+                    className={
+                      activeFilter === filter
+                        ? 'whitespace-nowrap rounded-full border border-[#5F3055] bg-[#5F3055] px-3 py-1.5 text-[11px] font-extrabold text-white'
+                        : 'whitespace-nowrap rounded-full border border-[#E4DCE6] bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#655B68]'
+                    }
+                  >
+                    {filter === 'AI Creations' ? 'AI' : filter}
+                  </button>
+                ))}
                 <button
-                  key={filter}
                   type="button"
-                  onClick={() => selectContentFilter(filter)}
-                  className={
-                    activeFilter === filter
-                      ? 'whitespace-nowrap rounded-full border border-[#5F3055] bg-[#5F3055] px-3 py-1.5 text-[11px] font-extrabold text-white'
-                      : 'whitespace-nowrap rounded-full border border-[#E4DCE6] bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#655B68]'
-                  }
+                  onClick={openSpotlight}
+                  className="whitespace-nowrap rounded-full border border-[#DFD1E1] bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#5F3055]"
+                  aria-label="Open Spotlight shoppable verified videos"
                 >
-                  {filter === 'AI Creations' ? 'AI' : filter}
+                  ▶ Spotlight
                 </button>
-              ))}
-              <button type="button" onClick={openSpotlight}
-                className="whitespace-nowrap rounded-full border border-[#DFD1E1] bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#5F3055]"
-                aria-label="Open Spotlight shoppable verified videos">
-                ▶ Spotlight
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(true)}
+                  className={
+                    appliedFilterCount > 0
+                      ? 'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#5F3055] bg-[#F6F0F5] text-[#5F3055]'
+                      : 'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E4DCE6] bg-white text-[#655B68]'
+                  }
+                  aria-label="Open Collective filters"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
+                  </svg>
+                  {appliedFilterCount > 0 && (
+                    <span className="absolute right-0 top-0 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#5F3055] px-1 text-[8px] font-black text-white">
+                      {appliedFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div
+              className={`absolute inset-0 flex items-center transition-all duration-150 ease-out ${
+                filtersCollapsed
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-1 opacity-0'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setShowFilters(true)}
-                className={
-                  appliedFilterCount > 0
-                    ? 'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#5F3055] bg-[#F6F0F5] text-[#5F3055]'
-                    : 'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E4DCE6] bg-white text-[#655B68]'
-                }
+                className="relative flex h-8 items-center gap-1.5 rounded-full border border-[#E4DCE6] bg-white px-3 text-[11px] font-extrabold text-[#5F3055] shadow-sm active:scale-[0.97] transition-transform"
                 aria-label="Open Collective filters"
               >
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
                   <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
                 </svg>
+                <span>Filters</span>
                 {appliedFilterCount > 0 && (
-                  <span className="absolute right-0 top-0 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#5F3055] px-1 text-[8px] font-black text-white">
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5F3055] px-1 text-[9px] font-black text-white">
                     {appliedFilterCount}
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="ml-2 flex h-8 items-center rounded-full border border-[#E4DCE6] bg-white px-3 text-[11px] font-bold text-[#5F3055]"
+                aria-label="Search Collective"
+              >
+                ⌕ Search
+              </button>
             </div>
-          </div>
-
-          <div
-            className={`absolute inset-0 flex items-center transition-all duration-150 ease-out ${
-              filtersCollapsed
-                ? 'translate-y-0 opacity-100'
-                : 'pointer-events-none translate-y-1 opacity-0'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setShowFilters(true)}
-              className="relative flex h-8 items-center gap-1.5 rounded-full border border-[#E4DCE6] bg-white px-3 text-[11px] font-extrabold text-[#5F3055] shadow-sm active:scale-[0.97] transition-transform"
-              aria-label="Open Collective filters"
-            >
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
-              </svg>
-              <span>Filters</span>
-              {appliedFilterCount > 0 && (
-                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5F3055] px-1 text-[9px] font-black text-white">
-                  {appliedFilterCount}
-                </span>
-              )}
-            </button>
-            <button type="button" onClick={() => setSearchOpen(true)}
-              className="ml-2 flex h-8 items-center rounded-full border border-[#E4DCE6] bg-white px-3 text-[11px] font-bold text-[#5F3055]"
-              aria-label="Search Collective">⌕ Search</button>
-          </div>
           </div>
         </div>
 
@@ -841,16 +1074,19 @@ const Collective: React.FC<CollectiveProps> = ({
                 setRefreshSuggested(false);
                 setCompactControlsVisible(true);
                 lastScrollDirectionRef.current = 0;
-                listRef.current?.scrollTo({top: 0, behavior: 'auto'});
+                listRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+
                 if (pendingNewPosts > 0) {
-                  setTimeline(previous => acceptTimelineUpdates(previous, feedSort));
+                  setTimeline((previous) => acceptTimelineUpdates(previous, feedSort));
                 } else {
                   void refreshFeed();
                 }
               }}
               className="rounded-full bg-[#5F3055] px-4 py-2 text-xs font-bold text-white shadow"
             >
-              {pendingNewPosts > 0 ? `${pendingNewPosts} new post${pendingNewPosts === 1 ? '' : 's'} · Show` : 'Check for new posts'}
+              {pendingNewPosts > 0
+                ? `${pendingNewPosts} new post${pendingNewPosts === 1 ? '' : 's'} · Show`
+                : 'Check for new posts'}
             </button>
           </div>
         )}
@@ -865,16 +1101,32 @@ const Collective: React.FC<CollectiveProps> = ({
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#968A99]">Collective</p>
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#968A99]">
+                    Collective
+                  </p>
                   <h2 className="mt-1 text-xl font-black text-[#251D27]">Filters</h2>
                 </div>
-                <button type="button" onClick={() => setShowFilters(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F2F6] text-xl">×</button>
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F2F6] text-xl"
+                >
+                  ×
+                </button>
               </div>
 
               <div className="mt-5">
                 <div className="text-xs font-extrabold text-[#4B414E]">Content</div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {(['All', 'AI Creations', 'Brought to Life', 'Reviews', 'Shop'] as CollectiveFilter[]).map((filter) => (
+                  {(
+                    [
+                      'All',
+                      'AI Creations',
+                      'Brought to Life',
+                      'Reviews',
+                      'Shop',
+                    ] as CollectiveFilter[]
+                  ).map((filter) => (
                     <button
                       key={filter}
                       type="button"
@@ -923,7 +1175,11 @@ const Collective: React.FC<CollectiveProps> = ({
                     className="mt-2 w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm"
                   >
                     <option value="">All outfits</option>
-                    {outfitOptions.map((outfit) => <option key={outfit} value={outfit}>{outfit}</option>)}
+                    {outfitOptions.map((outfit) => (
+                      <option key={outfit} value={outfit}>
+                        {outfit}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -937,7 +1193,11 @@ const Collective: React.FC<CollectiveProps> = ({
                     className="mt-2 w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm"
                   >
                     <option value="">All styles</option>
-                    {subOutfitOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                    {subOutfitOptions.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -952,17 +1212,42 @@ const Collective: React.FC<CollectiveProps> = ({
                   className="w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm"
                 >
                   <option value="">All countries</option>
-                  {countries.map((country) => <option key={country} value={country}>{country}</option>)}
+                  {countries.map((country) => (
+                    <option key={country} value={country}>
+                      {country}
+                    </option>
+                  ))}
                 </select>
-                <select value={selectedCity} onChange={(event) => setSelectedCity(event.target.value)} className="w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm">
+                <select
+                  value={selectedCity}
+                  onChange={(event) => setSelectedCity(event.target.value)}
+                  className="w-full rounded-2xl border border-[#E4DCE6] bg-white px-4 py-3 text-sm"
+                >
                   <option value="">All cities</option>
-                  {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+                  {cities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="mt-6 flex gap-2">
-                <button type="button" onClick={clearFilters} disabled={appliedFilterCount === 0} className="flex-1 rounded-2xl border border-[#DED5E0] py-3 text-sm font-extrabold text-[#5F3055] disabled:opacity-40">Clear</button>
-                <button type="button" onClick={() => setShowFilters(false)} className="flex-1 rounded-2xl bg-[#5F3055] py-3 text-sm font-extrabold text-white">Show {filteredData.length}</button>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  disabled={appliedFilterCount === 0}
+                  className="flex-1 rounded-2xl border border-[#DED5E0] py-3 text-sm font-extrabold text-[#5F3055] disabled:opacity-40"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(false)}
+                  className="flex-1 rounded-2xl bg-[#5F3055] py-3 text-sm font-extrabold text-white"
+                >
+                  Show {filteredData.length}
+                </button>
               </div>
             </div>
           </div>
@@ -987,42 +1272,58 @@ const Collective: React.FC<CollectiveProps> = ({
           </div>
         )}
         {activeFilter !== 'Shop' && activeFilter !== 'Reviews' && feedError && (
-          <div role="alert" className="mx-3 rounded-2xl border border-[#EDD3D7] bg-[#FFF7F8] p-4 text-sm text-[#9D4C5C]">
+          <div
+            role="alert"
+            className="mx-3 rounded-2xl border border-[#EDD3D7] bg-[#FFF7F8] p-4 text-sm text-[#9D4C5C]"
+          >
             {feedError}
-            <button type="button" onClick={() => void refreshFeed()}
-              className="ml-2 font-bold underline">Retry</button>
-          </div>
-        )}
-        {!loading && !feedError && data.length === 0 &&
-          activeFilter !== 'Shop' && activeFilter !== 'Reviews' &&
-          (activeFilter !== 'All' || reviewCards.length === 0) && (
-          <div className="w-full text-center text-gray-500 py-12">No collective items yet.</div>
-        )}
-        {!loading && data.length > 0 && filteredData.length === 0 &&
-          activeFilter !== 'Shop' && activeFilter !== 'Reviews' &&
-          (activeFilter !== 'All' || (reviewCards.length === 0 &&
-            catalogPosts.length === 0)) && (
-          <div className="mx-3 rounded-[24px] border border-[#E5DDE7] bg-white p-7 text-center md:mx-0">
-            <div className="text-sm font-extrabold text-[#342B36]">No matching posts</div>
-            <div className="mt-1 text-xs text-[#827785]">
-              Try another filter or clear the current filters.
-            </div>
             <button
               type="button"
-              onClick={clearFilters}
-              className="mt-4 rounded-xl border border-[#DED5E0] px-4 py-2.5 text-xs font-extrabold text-[#5F3055]"
+              onClick={() => void refreshFeed()}
+              className="ml-2 font-bold underline"
             >
-              Clear filters
+              Retry
             </button>
-            {pageInfo && !pageInfo.lastPage && onLoadMore && (
-              <button type="button" disabled={loading}
-                onClick={() => onLoadMore()}
-                className="ml-2 mt-4 rounded-xl border border-[#DED5E0] px-4 py-2.5 text-xs font-extrabold text-[#5F3055] disabled:opacity-40">
-                {loading ? 'Loading…' : 'Load more posts'}
-              </button>
-            )}
           </div>
         )}
+        {!loading &&
+          !feedError &&
+          data.length === 0 &&
+          activeFilter !== 'Shop' &&
+          activeFilter !== 'Reviews' &&
+          (activeFilter !== 'All' || reviewCards.length === 0) && (
+            <div className="w-full text-center text-gray-500 py-12">No collective items yet.</div>
+          )}
+        {!loading &&
+          data.length > 0 &&
+          filteredData.length === 0 &&
+          activeFilter !== 'Shop' &&
+          activeFilter !== 'Reviews' &&
+          (activeFilter !== 'All' || (reviewCards.length === 0 && catalogPosts.length === 0)) && (
+            <div className="mx-3 rounded-[24px] border border-[#E5DDE7] bg-white p-7 text-center md:mx-0">
+              <div className="text-sm font-extrabold text-[#342B36]">No matching posts</div>
+              <div className="mt-1 text-xs text-[#827785]">
+                Try another filter or clear the current filters.
+              </div>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-4 rounded-xl border border-[#DED5E0] px-4 py-2.5 text-xs font-extrabold text-[#5F3055]"
+              >
+                Clear filters
+              </button>
+              {pageInfo && !pageInfo.lastPage && onLoadMore && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onLoadMore()}
+                  className="ml-2 mt-4 rounded-xl border border-[#DED5E0] px-4 py-2.5 text-xs font-extrabold text-[#5F3055] disabled:opacity-40"
+                >
+                  {loading ? 'Loading…' : 'Load more posts'}
+                </button>
+              )}
+            </div>
+          )}
         {activeFilter === 'Shop' && (
           <CollectiveCatalogPosts
             key={`shop-${feedSort}-${shopRefreshVersion}`}
@@ -1045,37 +1346,48 @@ const Collective: React.FC<CollectiveProps> = ({
             onDetails={setReviewDetails}
           />
         )}
-        {activeFilter === 'All' ? visibleAllPosts.map((entry, index) => (
-          <div id={entry.kind === 'design' ? `collective-post-${entry.item.id}` :
-            `collective-review-${entry.review.id}`} key={entry.key} className="scroll-mt-12">
-            {entry.kind === 'review' ? (
-              <CollectiveVerifiedReviewCard
-                review={entry.review}
-                onShop={shopReview}
-                onBusiness={openReviewBusiness}
-                onDetails={setReviewDetails}
-              />
-            ) : (
-              <CollectiveCard
-                item={entry.item}
-                priority={index === 0}
-                revealMedia={true}
-                onOpenDesigner={openDesignerStable}
-                onOpenBusinessCreation={onOpenBusinessCreation}
-                onFindBusinesses={onFindBusinesses}
-              />
-            )}
-          </div>
-        )) : filteredData.map((item, index) => (
-          <div id={`collective-post-${item.id}`} key={item.id} className="scroll-mt-12">
-            <CollectiveCard
-              item={item} priority={index === 0} revealMedia={true}
-              onOpenDesigner={openDesignerStable}
-              onOpenBusinessCreation={onOpenBusinessCreation}
-              onFindBusinesses={onFindBusinesses}
-            />
-          </div>
-        ))}
+        {activeFilter === 'All'
+          ? visibleAllPosts.map((entry, index) => (
+              <div
+                id={
+                  entry.kind === 'design'
+                    ? `collective-post-${entry.item.id}`
+                    : `collective-review-${entry.review.id}`
+                }
+                key={entry.key}
+                className="scroll-mt-12"
+              >
+                {entry.kind === 'review' ? (
+                  <CollectiveVerifiedReviewCard
+                    review={entry.review}
+                    onShop={shopReview}
+                    onBusiness={openReviewBusiness}
+                    onDetails={setReviewDetails}
+                  />
+                ) : (
+                  <CollectiveCard
+                    item={entry.item}
+                    priority={index === 0}
+                    revealMedia={true}
+                    onOpenDesigner={openDesignerStable}
+                    onOpenBusinessCreation={onOpenBusinessCreation}
+                    onFindBusinesses={onFindBusinesses}
+                  />
+                )}
+              </div>
+            ))
+          : filteredData.map((item, index) => (
+              <div id={`collective-post-${item.id}`} key={item.id} className="scroll-mt-12">
+                <CollectiveCard
+                  item={item}
+                  priority={index === 0}
+                  revealMedia={true}
+                  onOpenDesigner={openDesignerStable}
+                  onOpenBusinessCreation={onOpenBusinessCreation}
+                  onFindBusinesses={onFindBusinesses}
+                />
+              </div>
+            ))}
         {/* Catalog remains a separate backend-paged source until a unified
             server cursor exists. Put it AFTER loaded Latest cards so a delayed
             catalog fetch never shifts a reader's current post downward. */}
@@ -1088,16 +1400,27 @@ const Collective: React.FC<CollectiveProps> = ({
             onOpenBusiness={openDesignerStable}
           />
         )}
-        {activeFilter !== 'Shop' && activeFilter !== 'Reviews' &&
-          autoPagingStalled && pagingVisibleCount > 0 && pageInfo && !pageInfo.lastPage && onLoadMore && (
-          <div className="flex justify-center px-3 pb-3">
-            <button type="button" disabled={loading} onClick={() => onLoadMore()}
-              className="rounded-xl border border-[#DED5E0] px-4 py-2.5 text-xs font-bold text-[#5F3055] disabled:opacity-40">
-              {loading ? 'Loading…' : 'Load more posts'}
-            </button>
-          </div>
+        {activeFilter !== 'Shop' &&
+          activeFilter !== 'Reviews' &&
+          autoPagingStalled &&
+          pagingVisibleCount > 0 &&
+          pageInfo &&
+          !pageInfo.lastPage &&
+          onLoadMore && (
+            <div className="flex justify-center px-3 pb-3">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => onLoadMore()}
+                className="rounded-xl border border-[#DED5E0] px-4 py-2.5 text-xs font-bold text-[#5F3055] disabled:opacity-40"
+              >
+                {loading ? 'Loading…' : 'Load more posts'}
+              </button>
+            </div>
+          )}
+        {activeFilter !== 'Shop' && activeFilter !== 'Reviews' && (
+          <div ref={pageSentinelRef} aria-hidden="true" className="h-1" />
         )}
-        {activeFilter !== 'Shop' && activeFilter !== 'Reviews' && <div ref={pageSentinelRef} aria-hidden="true" className="h-1"/>}
         {activeFilter !== 'Shop' && activeFilter !== 'Reviews' && loading && data.length > 0 && (
           <div className="flex items-center justify-center py-4 text-sm text-gray-500">
             Loading more…
@@ -1117,32 +1440,46 @@ const Collective: React.FC<CollectiveProps> = ({
         onBusiness={openReviewBusiness}
         onDetails={setReviewDetails}
       />
-      <CollectiveReviewDetailsSheet review={reviewDetails}
+      <CollectiveReviewDetailsSheet
+        review={reviewDetails}
         onClose={() => setReviewDetails(null)}
         onBusiness={openReviewBusiness}
-        onShop={shopReview}/>
-      <CollectiveReviewShopSheet review={reviewToShop}
-        onClose={() => setReviewToShop(null)}/>
+        onShop={shopReview}
+      />
+      <CollectiveReviewShopSheet review={reviewToShop} onClose={() => setReviewToShop(null)} />
       {searchOpen && (
-        <section role="dialog" aria-modal="true" aria-label="Search Collective"
-          onTouchStart={event => event.stopPropagation()}
-          onTouchMove={event => event.stopPropagation()}
-          onTouchEnd={event => event.stopPropagation()}
-          className="fixed inset-0 z-[210] flex flex-col bg-white pb-[calc(5rem+env(safe-area-inset-bottom))]">
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search Collective"
+          onTouchStart={(event) => event.stopPropagation()}
+          onTouchMove={(event) => event.stopPropagation()}
+          onTouchEnd={(event) => event.stopPropagation()}
+          className="fixed inset-0 z-[210] flex flex-col bg-white pb-[calc(5rem+env(safe-area-inset-bottom))]"
+        >
           <div className="flex shrink-0 gap-2 border-b border-[#ECE4ED] p-3">
-            <input type="search" autoFocus value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
+            <input
+              type="search"
+              autoFocus
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search loaded Collective posts"
               aria-label="Search loaded Collective posts"
-              className="min-w-0 flex-1 rounded-xl border border-[#DFD3E1] px-3 py-3 text-sm"/>
-            <button type="button" onClick={() => setSearchOpen(false)}
-              className="rounded-xl px-3 text-sm font-bold text-[#5F3055]">Cancel</button>
+              className="min-w-0 flex-1 rounded-xl border border-[#DFD3E1] px-3 py-3 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setSearchOpen(false)}
+              className="rounded-xl px-3 text-sm font-bold text-[#5F3055]"
+            >
+              Cancel
+            </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <p className="text-xs leading-5 text-[#817586]">
-              Search currently checks the {data.length} posts loaded on this device.
-              Full public search will require a backend search index; missing results
-              do not mean a design is unpublished.
+              Search currently checks the {data.length} posts loaded on this device. Full public
+              search will require a backend search index; missing results do not mean a design is
+              unpublished.
             </p>
             {searchQuery.trim() ? (
               <>
@@ -1150,10 +1487,13 @@ const Collective: React.FC<CollectiveProps> = ({
                   {searchMatches.length} results in loaded posts
                 </h3>
                 <div className="mt-2 space-y-2">
-                  {searchMatches.map(item => (
-                    <button key={item.id} type="button"
+                  {searchMatches.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
                       onClick={() => selectSearchResult(item)}
-                      className="flex w-full items-center gap-3 rounded-xl border border-[#E9E1EA] p-2 text-left">
+                      className="flex w-full items-center gap-3 rounded-xl border border-[#E9E1EA] p-2 text-left"
+                    >
                       {item.images?.[0] && (
                         <img
                           src={
@@ -1164,15 +1504,21 @@ const Collective: React.FC<CollectiveProps> = ({
                           }
                           onError={(event) => {
                             const original = item.images[0];
+
                             if (original && event.currentTarget.src !== original) {
                               event.currentTarget.src = original;
-                              console.warn('[Fiza CDN] Collective search preview unavailable; using original', {
-                                postId: item.id,
-                              });
+                              console.warn(
+                                '[Fiza CDN] Collective search preview unavailable; using original',
+                                {
+                                  postId: item.id,
+                                }
+                              );
                             }
                           }}
-                          alt="" loading="lazy"
-                          className="h-14 w-12 rounded-lg object-contain"/>
+                          alt=""
+                          loading="lazy"
+                          className="h-14 w-12 rounded-lg object-contain"
+                        />
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold">
@@ -1186,12 +1532,18 @@ const Collective: React.FC<CollectiveProps> = ({
                   ))}
                 </div>
               </>
-            ) : <p className="mt-5 text-sm text-[#9B8C9C]">
-              Try a design name, category, business username or city.
-            </p>}
+            ) : (
+              <p className="mt-5 text-sm text-[#9B8C9C]">
+                Try a design name, category, business username or city.
+              </p>
+            )}
             {pageInfo && !pageInfo.lastPage && (
-              <button type="button" disabled={loading} onClick={() => onLoadMore?.()}
-                className="mt-5 w-full rounded-xl border border-[#DACBDD] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => onLoadMore?.()}
+                className="mt-5 w-full rounded-xl border border-[#DACBDD] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40"
+              >
                 {loading ? 'Loading…' : 'Load more posts to search'}
               </button>
             )}

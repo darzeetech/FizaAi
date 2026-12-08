@@ -4,5 +4,11 @@
  */
 export function matchesExploreLocation(value: string | null | undefined, input: string): boolean {
   const query = input.trim().toLocaleLowerCase();
-  return !query || String(value || '').toLocaleLowerCase().includes(query);
+
+  return (
+    !query ||
+    String(value || '')
+      .toLocaleLowerCase()
+      .includes(query)
+  );
 }

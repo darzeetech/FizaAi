@@ -9,7 +9,9 @@ import { currentCartOwner } from '../features/commerce/checkout/checkoutOwner';
 const PrivateWrapper = lazy(() => import('./PrivateWrapper'));
 const CreateOrder = lazy(() => import('../pages/Order/CreateOrder'));
 const FizaAI = lazy(() => import('../pages/Fizaai/FizaApp'));
-const PublicVerifiedReview = lazy(() => import('../pages/Fizaai/CollectivePublicVerifiedReviewPage'));
+const PublicVerifiedReview = lazy(
+  () => import('../pages/Fizaai/CollectivePublicVerifiedReviewPage')
+);
 const ShareFizaai = lazy(() => import('../pages/Fizaai/StudioPublicShareEntry'));
 const FizaaiPublicLayout = lazy(() => import('../pages/Fizaai/publicShare/maine'));
 const CollectivePage = lazy(() => import('../pages/Fizaai/publicShare/collec'));
@@ -21,9 +23,7 @@ const SingleCollectiveCardPage = lazy(
 
 const FizaCartSurface = lazy(() => import('../features/commerce/cart/FizaCartSurface'));
 
-const FizaOrderTrackingPage = lazy(
-  () => import('../pages/Fizaai/FizaOrderTrackingPage')
-);
+const FizaOrderTrackingPage = lazy(() => import('../pages/Fizaai/FizaOrderTrackingPage'));
 
 const RouteFallback = () => (
   <div className="grid min-h-[100dvh] w-full place-items-center bg-[#F8F9FB]">
@@ -41,28 +41,37 @@ const ShareFizaaiRoute = () => withRouteSuspense(<ShareFizaai />);
 /** docs/fiza-public-scroll-modern-share-qa-20261118.md:
  * Public commerce pages reuse the existing owner-isolated Fiza cart and sheet.
  */
-const PublicCommerceRoute = ({ children }: { children: ReactNode }) => withRouteSuspense(
-  <FizaCartProvider owner={currentCartOwner()}>
-    {children}
-    <Suspense fallback={null}><FizaCartSurface /></Suspense>
-  </FizaCartProvider>
-);
+const PublicCommerceRoute = ({ children }: { children: ReactNode }) =>
+  withRouteSuspense(
+    <FizaCartProvider owner={currentCartOwner()}>
+      {children}
+      <Suspense fallback={null}>
+        <FizaCartSurface />
+      </Suspense>
+    </FizaCartProvider>
+  );
 const SinglePortfolioRoute = () => (
-  <PublicCommerceRoute><PublicBusinessProfilePage /></PublicCommerceRoute>
+  <PublicCommerceRoute>
+    <PublicBusinessProfilePage />
+  </PublicCommerceRoute>
 );
 const PublicExploreRoute = () => (
-  <PublicCommerceRoute><ExplorePage /></PublicCommerceRoute>
+  <PublicCommerceRoute>
+    <ExplorePage />
+  </PublicCommerceRoute>
 );
-const SingleCollectiveCardRoute = () =>
-  withRouteSuspense(<SingleCollectiveCardPage />);
+const SingleCollectiveCardRoute = () => withRouteSuspense(<SingleCollectiveCardPage />);
 
 /** docs/fiza-public-share-navigation-qa-20261118.md: review item sheet uses useFizaCart. */
-const PublicVerifiedReviewRoute = () => withRouteSuspense(
-  <FizaCartProvider owner={currentCartOwner()}>
-    <PublicVerifiedReview />
-    <Suspense fallback={null}><FizaCartSurface /></Suspense>
-  </FizaCartProvider>
-);
+const PublicVerifiedReviewRoute = () =>
+  withRouteSuspense(
+    <FizaCartProvider owner={currentCartOwner()}>
+      <PublicVerifiedReview />
+      <Suspense fallback={null}>
+        <FizaCartSurface />
+      </Suspense>
+    </FizaCartProvider>
+  );
 
 const allRoutes = [
   {
@@ -71,9 +80,7 @@ const allRoutes = [
     children: [
       {
         path: 'select-outfit',
-        element: withRouteSuspense(
-          <PrivateWrapper Content={CreateOrderRoute} />
-        ),
+        element: withRouteSuspense(<PrivateWrapper Content={CreateOrderRoute} />),
       },
       {
         path: '',
@@ -97,9 +104,7 @@ const allRoutes = [
       },
       {
         path: '/collective/:hashedId',
-        element: (
-          <PublicWrapper Content={SingleCollectiveCardRoute} showHeader={false} />
-        ),
+        element: <PublicWrapper Content={SingleCollectiveCardRoute} showHeader={false} />,
       },
       {
         path: '/',

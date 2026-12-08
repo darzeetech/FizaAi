@@ -12,7 +12,7 @@ import LegacyShareFizaai from './shareFizaai';
 type PublicGallery = {
   title: string;
   designSource: 'BUSINESS' | 'FREE' | 'UNKNOWN' | string;
-  images: Array<{key: string; label: string; imageUrl: string}>;
+  images: Array<{ key: string; label: string; imageUrl: string }>;
 };
 
 /**
@@ -22,7 +22,7 @@ type PublicGallery = {
  * Legacy designs retain the older preview page when no Studio metadata exists.
  */
 export default function StudioPublicShareEntry() {
-  const { id } = useParams<{id: string}>();
+  const { id } = useParams<{ id: string }>();
   const [gallery, setGallery] = useState<PublicGallery | null>(null);
   const [status, setStatus] = useState<'loading' | 'gallery' | 'legacy' | 'error'>('loading');
 
@@ -31,7 +31,9 @@ export default function StudioPublicShareEntry() {
 
     const load = async () => {
       if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
-        if (alive) setStatus('error');
+        if (alive) {
+          setStatus('error');
+        }
 
         return;
       }
@@ -40,7 +42,10 @@ export default function StudioPublicShareEntry() {
         'link_share/decode_gallery?hashedId=' + encodeURIComponent(id)
       );
 
-      if (!alive) return;
+      if (!alive) {
+        return;
+      }
+
       if (!response?.status) {
         // If the new backend contract is not yet staged, preserve old links.
         setStatus('legacy');
@@ -50,32 +55,40 @@ export default function StudioPublicShareEntry() {
 
       const data = response.data as PublicGallery;
       const images = Array.isArray(data?.images)
-        ? data.images.filter((item) =>
-          typeof item?.imageUrl === 'string' &&
-          /^https:\/\//i.test(item.imageUrl) &&
-          typeof item?.label === 'string' &&
-          typeof item?.key === 'string'
-        ).slice(0, 25)
+        ? data.images
+            .filter(
+              (item) =>
+                typeof item?.imageUrl === 'string' &&
+                /^https:\/\//i.test(item.imageUrl) &&
+                typeof item?.label === 'string' &&
+                typeof item?.key === 'string'
+            )
+            .slice(0, 25)
         : [];
 
-      const isStudio = data?.designSource === 'BUSINESS' ||
-        data?.designSource === 'FREE' || images.length > 1;
+      const isStudio =
+        data?.designSource === 'BUSINESS' || data?.designSource === 'FREE' || images.length > 1;
 
       if (!images.length) {
         setStatus('error');
       } else if (!isStudio) {
         setStatus('legacy');
       } else {
-        setGallery({...data, images});
+        setGallery({ ...data, images });
         setStatus('gallery');
       }
     };
 
     void load();
-    return () => { alive = false; };
+
+    return () => {
+      alive = false;
+    };
   }, [id]);
 
-  if (status === 'legacy') return <LegacyShareFizaai/>;
+  if (status === 'legacy') {
+    return <LegacyShareFizaai />;
+  }
 
   if (status === 'loading') {
     return (
@@ -114,13 +127,15 @@ export default function StudioPublicShareEntry() {
       <div className="mx-auto w-full max-w-2xl px-3 py-5 md:px-6">
         <div className="rounded-3xl border border-[#E8DFE8] bg-white p-3 md:p-5">
           <h1 className="mb-3 text-lg font-extrabold">{gallery.title}</h1>
-          <StudioDesignGallery views={views} title={gallery.title}/>
+          <StudioDesignGallery views={views} title={gallery.title} />
           <p className="mt-3 text-xs text-[#817685]">
             AI-generated visual reference. Swipe to see finalized views and individual pieces.
           </p>
         </div>
-        <a href="/"
-          className="mt-4 block rounded-2xl bg-[#5F3055] px-5 py-3.5 text-center text-sm font-extrabold text-white">
+        <a
+          href="/"
+          className="mt-4 block rounded-2xl bg-[#5F3055] px-5 py-3.5 text-center text-sm font-extrabold text-white"
+        >
           Create with Fiza AI
         </a>
       </div>

@@ -11,6 +11,7 @@ export async function getPublicCommerce<T = any>(
   }
 
   const apiBase = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
+
   if (!apiBase) {
     throw new Error('Darzee public API URL is not configured');
   }

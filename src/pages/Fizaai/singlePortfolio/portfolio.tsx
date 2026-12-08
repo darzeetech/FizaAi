@@ -2,7 +2,10 @@ import React, { useEffect, useState, useRef } from 'react';
 import PublicShareHeader from '../PublicShareHeader';
 import BusinessPolicies from './BusinessPolicies';
 import { publicShareSignupHref } from '../publicShareAuth';
-import { publicBusinessProfileSrc, fallbackPublicBusinessProfileImage } from '../publicBusinessProfileCdn';
+import {
+  publicBusinessProfileSrc,
+  fallbackPublicBusinessProfileImage,
+} from '../publicBusinessProfileCdn';
 import './sidebar.css';
 import location from '../../../assets/images/location_on.png';
 import person from '../../../assets/images/Vector1.png';
@@ -888,11 +891,13 @@ export default function SinglePortfolio({
                           detail?.base_info?.profile_picture_cdn_url,
                           detail?.base_info?.profile_picture_url
                         )}
-                        onError={(event) => fallbackPublicBusinessProfileImage(
-                          event.currentTarget,
-                          detail?.base_info?.profile_picture_cdn_url,
-                          detail?.base_info?.profile_picture_url
-                        )}
+                        onError={(event) =>
+                          fallbackPublicBusinessProfileImage(
+                            event.currentTarget,
+                            detail?.base_info?.profile_picture_cdn_url,
+                            detail?.base_info?.profile_picture_url
+                          )
+                        }
                         alt="profile"
                         className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                       />

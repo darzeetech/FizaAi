@@ -8,12 +8,21 @@ import type { CustomerPaymentActivity } from './customerOrderDetail';
  */
 export function paymentMethodLabel(payment: CustomerPaymentActivity): string {
   const mode = Number(payment.payment_mode);
+
   // The existing Darzee enum uses ordinal 6=STRIPE and 7=RAZORPAY.
-  if (mode === 6) return 'Stripe';
-  if (mode === 7) return 'Razorpay';
+  if (mode === 6) {
+    return 'Stripe';
+  }
+
+  if (mode === 7) {
+    return 'Razorpay';
+  }
 
   const snapshot = String(payment.payment_method_name_snapshot || '').trim();
-  if (snapshot && !/^payment$/i.test(snapshot)) return snapshot;
+
+  if (snapshot && !/^payment$/i.test(snapshot)) {
+    return snapshot;
+  }
 
   const legacy: Record<number, string> = {
     1: 'Cash',
@@ -22,6 +31,7 @@ export function paymentMethodLabel(payment: CustomerPaymentActivity): string {
     4: 'UPI',
     5: 'Other',
   };
+
   return legacy[mode] || 'Payment';
 }
 

@@ -9,7 +9,10 @@
 export type PublicCommerceChannel = 'STOREFRONT' | 'COLLECTIVE';
 
 function withPublicChannel(path: string, channel: PublicCommerceChannel): string {
-  if (channel !== 'COLLECTIVE') return path;
+  if (channel !== 'COLLECTIVE') {
+    return path;
+  }
+
   return `${path}${path.includes('?') ? '&' : '?'}channel=COLLECTIVE`;
 }
 

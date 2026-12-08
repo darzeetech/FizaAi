@@ -20,7 +20,9 @@ function rememberImage(set: Set<string>, url: string) {
   while (set.size > MAX_TRACKED_IMAGES) {
     const oldest = set.values().next().value as string | undefined;
 
-    if (!oldest) break;
+    if (!oldest) {
+      break;
+    }
     set.delete(oldest);
   }
 }
@@ -28,9 +30,7 @@ function rememberImage(set: Set<string>, url: string) {
 function uniqueImageUrls(urls: Array<string | null | undefined>) {
   return Array.from(
     new Set(
-      urls
-        .map((url) => String(url || '').trim())
-        .filter((url): url is string => Boolean(url))
+      urls.map((url) => String(url || '').trim()).filter((url): url is string => Boolean(url))
     )
   );
 }
@@ -55,8 +55,13 @@ export function markImageReady(url?: string | null) {
 export function ensureImageReady(url?: string | null): Promise<boolean> {
   const normalized = String(url || '').trim();
 
-  if (!normalized) return Promise.resolve(false);
-  if (readyImages.has(normalized)) return Promise.resolve(true);
+  if (!normalized) {
+    return Promise.resolve(false);
+  }
+
+  if (readyImages.has(normalized)) {
+    return Promise.resolve(true);
+  }
 
   const existing = inFlightImages.get(normalized);
 
@@ -112,9 +117,8 @@ async function runImageQueue(urls: string[], concurrency: number) {
     }
   };
 
-  const workers = Array.from(
-    { length: Math.min(Math.max(1, concurrency), urls.length) },
-    () => worker()
+  const workers = Array.from({ length: Math.min(Math.max(1, concurrency), urls.length) }, () =>
+    worker()
   );
 
   await Promise.all(workers);
@@ -130,11 +134,7 @@ export async function waitForImageBatch(
     return;
   }
 
-  const {
-    concurrency = 4,
-    timeoutMs = 1400,
-    minimumMs = 180,
-  } = options;
+  const { concurrency = 4, timeoutMs = 1400, minimumMs = 180 } = options;
 
   const startedAt = Date.now();
   let timeoutId: number | null = null;
@@ -143,10 +143,7 @@ export async function waitForImageBatch(
     timeoutId = window.setTimeout(resolve, timeoutMs);
   });
 
-  await Promise.race([
-    runImageQueue(unique, concurrency),
-    timeout,
-  ]);
+  await Promise.race([runImageQueue(unique, concurrency), timeout]);
 
   if (timeoutId !== null) {
     window.clearTimeout(timeoutId);
@@ -181,7 +178,9 @@ export function warmImages(
   let cancelled = false;
 
   const timer = window.setTimeout(() => {
-    if (cancelled) return;
+    if (cancelled) {
+      return;
+    }
 
     void runImageQueue(queue, concurrency);
   }, delayMs);

@@ -1,11 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  FaCompass,
-  FaHeart,
-  FaLayerGroup,
-  FaMagic,
-  FaUser,
-} from 'react-icons/fa';
+import { FaCompass, FaHeart, FaLayerGroup, FaMagic, FaUser } from 'react-icons/fa';
 
 export type MobileNavKey = 'explore' | 'collective' | 'studio' | 'favorites' | 'profile';
 
@@ -27,11 +21,7 @@ export const FIZA_NAV_ITEMS: Array<{
   { key: 'profile', label: 'Profile', icon: <FaUser size={17} /> },
 ];
 
-export default function MobileBottomNav({
-  activeKey,
-  onNavigate,
-  onWarmNavigate,
-}: Props) {
+export default function MobileBottomNav({ activeKey, onNavigate, onWarmNavigate }: Props) {
   const [optimisticKey, setOptimisticKey] = useState<MobileNavKey>(activeKey);
 
   useEffect(() => {

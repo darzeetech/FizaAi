@@ -10,28 +10,38 @@ describe('Fiza order product image recovery', () => {
   };
 
   it('prioritizes product cover and deduplicates safe order images', () => {
-    expect(orderItemPhotoSources({
-      ...item,
-      cloth_image_file_details: ['https://example.test/cover.png', 'javascript:bad()'],
-    })).toEqual([
-      'https://example.test/cover.png',
-      'https://example.test/legacy.png',
-    ]);
+    expect(
+      orderItemPhotoSources({
+        ...item,
+        cloth_image_file_details: ['https://example.test/cover.png', 'javascript:bad()'],
+      })
+    ).toEqual(['https://example.test/cover.png', 'https://example.test/legacy.png']);
   });
 
   it('tries each saved image if the previous URL fails', () => {
     render(<FizaOrderItemPhoto item={item} />);
-    expect(screen.getByAltText('Purchased item')).toHaveAttribute('src', 'https://example.test/cover.png');
+    expect(screen.getByAltText('Purchased item')).toHaveAttribute(
+      'src',
+      'https://example.test/cover.png'
+    );
     fireEvent.error(screen.getByAltText('Purchased item'));
-    expect(screen.getByAltText('Purchased item')).toHaveAttribute('src', 'https://example.test/legacy.png');
+    expect(screen.getByAltText('Purchased item')).toHaveAttribute(
+      'src',
+      'https://example.test/legacy.png'
+    );
     fireEvent.error(screen.getByAltText('Purchased item'));
-    expect(screen.getByAltText('Purchased item')).toHaveAttribute('src', 'https://example.test/saved.png');
+    expect(screen.getByAltText('Purchased item')).toHaveAttribute(
+      'src',
+      'https://example.test/saved.png'
+    );
   });
 
   it('shows a placeholder and asks for fresh signed URLs after all sources fail', () => {
     const refresh = jest.fn();
     render(<FizaOrderItemPhoto item={item} onAllFailed={refresh} />);
-    for (let i = 0; i < 3; i++) fireEvent.error(screen.getByAltText('Purchased item'));
+    for (let i = 0; i < 3; i++) {
+      fireEvent.error(screen.getByAltText('Purchased item'));
+    }
     expect(screen.getByRole('img', { name: 'Item image unavailable' })).toBeInTheDocument();
     expect(refresh).toHaveBeenCalledTimes(1);
   });

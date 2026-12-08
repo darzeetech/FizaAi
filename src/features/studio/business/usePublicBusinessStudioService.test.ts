@@ -62,27 +62,51 @@ describe('verified public Business Studio catalog service', () => {
   });
 
   it('recognizes a currency in a public base-info field without guessing', () => {
-    expect(publicMerchantProfileCurrency({
-      status: true,
-      data: { base_info: { user_name: 'backend12345', currency: 'USD' } },
-    }, 'backend12345')).toBe('USD');
+    expect(
+      publicMerchantProfileCurrency(
+        {
+          status: true,
+          data: { base_info: { user_name: 'backend12345', currency: 'USD' } },
+        },
+        'backend12345'
+      )
+    ).toBe('USD');
   });
 
   it('rejects missing, invalid, mismatched or failed public profile currency responses', () => {
-    expect(publicMerchantProfileCurrency({
-      status: false, data: { commerce: { currency: 'INR' } },
-    }, 'backend12345')).toBeNull();
-    expect(publicMerchantProfileCurrency({
-      status: true, data: { base_info: { user_name: 'someoneelse' }, commerce: { currency: 'INR' } },
-    }, 'backend12345')).toBeNull();
+    expect(
+      publicMerchantProfileCurrency(
+        {
+          status: false,
+          data: { commerce: { currency: 'INR' } },
+        },
+        'backend12345'
+      )
+    ).toBeNull();
+    expect(
+      publicMerchantProfileCurrency(
+        {
+          status: true,
+          data: { base_info: { user_name: 'someoneelse' }, commerce: { currency: 'INR' } },
+        },
+        'backend12345'
+      )
+    ).toBeNull();
     expect(publicMerchantProfileCurrency({ data: { commerce: {} } }, 'backend12345')).toBeNull();
     expect(publicMerchantProfileCurrency(null, 'backend12345')).toBeNull();
   });
 
   it('prefers a real service currency to the profile fallback', () => {
-    expect(resolvePublicLinkedService({
-      ...service, currency: 'USD',
-    }, 173, 'INR')?.priceLabel).toContain('$2,500');
+    expect(
+      resolvePublicLinkedService(
+        {
+          ...service,
+          currency: 'USD',
+        },
+        173,
+        'INR'
+      )?.priceLabel
+    ).toContain('$2,500');
   });
 
   it('rejects an explicit catalog ID mismatch rather than displaying a price or reviews', () => {
@@ -96,9 +120,13 @@ describe('verified public Business Studio catalog service', () => {
   });
 
   it('keeps valid but unpriced services reviewable without inventing a catalog price', () => {
-    const result = resolvePublicLinkedService({
-      ...service, base_price: 0,
-    }, 173);
+    const result = resolvePublicLinkedService(
+      {
+        ...service,
+        base_price: 0,
+      },
+      173
+    );
     expect(result).toEqual({ serviceId: 173, priceLabel: null });
   });
 
@@ -109,11 +137,18 @@ describe('verified public Business Studio catalog service', () => {
   });
 
   it('does not derive a price from a saved private AI recipe', () => {
-    expect(resolvePublicLinkedService({
-      businessStudio: {
-        schema: 1, username: 'merchant1', serviceId: 173,
-        price: 9999,
-      },
-    }, 173)).toBeNull();
+    expect(
+      resolvePublicLinkedService(
+        {
+          businessStudio: {
+            schema: 1,
+            username: 'merchant1',
+            serviceId: 173,
+            price: 9999,
+          },
+        },
+        173
+      )
+    ).toBeNull();
   });
 });

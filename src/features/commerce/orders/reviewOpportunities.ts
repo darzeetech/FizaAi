@@ -30,7 +30,9 @@ const MAX_SAFE_COUNT = 100000;
 export function normalizeReviewRewardOpportunities(
   input: Partial<ReviewRewardOpportunities> | null
 ): ReviewRewardOpportunities | null {
-  if (!input || input.earning_enabled !== true) return null;
+  if (!input || input.earning_enabled !== true) {
+    return null;
+  }
 
   const count = Number(input.eligible_item_count);
   const remaining = Number(input.max_earnable_coins);
@@ -39,27 +41,38 @@ export function normalizeReviewRewardOpportunities(
   const capacity = Number(input.rewardable_coins_total ?? earned + remaining);
 
   if (
-    !Number.isSafeInteger(count) || count < 0 || count > MAX_SAFE_COUNT ||
-    !Number.isSafeInteger(remaining) || remaining < 0 ||
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    count > MAX_SAFE_COUNT ||
+    !Number.isSafeInteger(remaining) ||
+    remaining < 0 ||
     (perItem !== 5 && perItem !== 10) ||
     remaining > count * perItem ||
-    !Number.isSafeInteger(earned) || earned < 0 ||
-    !Number.isSafeInteger(capacity) || capacity !== earned + remaining
+    !Number.isSafeInteger(earned) ||
+    earned < 0 ||
+    !Number.isSafeInteger(capacity) ||
+    capacity !== earned + remaining
   ) {
     return null;
   }
 
   const incoming = Array.isArray(input.items) ? input.items : [];
-  const items = incoming.filter((item) =>
-    item &&
-    Number.isSafeInteger(Number(item.order_id)) && Number(item.order_id) > 0 &&
-    Number.isSafeInteger(Number(item.item_id)) && Number(item.item_id) > 0 &&
-    Number.isSafeInteger(Number(item.remaining_coins)) &&
-    Number(item.remaining_coins) > 0 && Number(item.remaining_coins) <= perItem &&
-    Number.isSafeInteger(Number(item.previously_awarded_coins)) &&
-    Number(item.previously_awarded_coins) >= 0 &&
-    Number(item.previously_awarded_coins) <= 10
-  ).slice(0, 100);
+  const items = incoming
+    .filter(
+      (item) =>
+        item &&
+        Number.isSafeInteger(Number(item.order_id)) &&
+        Number(item.order_id) > 0 &&
+        Number.isSafeInteger(Number(item.item_id)) &&
+        Number(item.item_id) > 0 &&
+        Number.isSafeInteger(Number(item.remaining_coins)) &&
+        Number(item.remaining_coins) > 0 &&
+        Number(item.remaining_coins) <= perItem &&
+        Number.isSafeInteger(Number(item.previously_awarded_coins)) &&
+        Number(item.previously_awarded_coins) >= 0 &&
+        Number(item.previously_awarded_coins) <= 10
+    )
+    .slice(0, 100);
 
   return {
     earning_enabled: true,
@@ -77,5 +90,6 @@ export async function loadReviewRewardOpportunities(): Promise<ReviewRewardOppor
   const result = await consumerHistoryGet<Partial<ReviewRewardOpportunities>>(
     '/consumer/review-opportunities'
   );
+
   return normalizeReviewRewardOpportunities(result);
 }

@@ -14,8 +14,8 @@ export type FizaCartItemRef = {
 
 /** docs/fiza-service-image-attachments.md: IDs, not browser preview URLs. */
 export type FizaServiceImageSource =
-  | {type: 'AI_VERSION'; imageVersionId: number}
-  | {type: 'REVIEW_PHOTO'; reviewId: number; mediaId: number};
+  | { type: 'AI_VERSION'; imageVersionId: number }
+  | { type: 'REVIEW_PHOTO'; reviewId: number; mediaId: number };
 
 export type FizaCartDraft = {
   version: 1;
@@ -40,7 +40,7 @@ export type FizaCartDraft = {
     unitPrice: number;
     optionExtras?: number;
     /** Display-only merchant option surcharges per service unit. Never used for checkout authority. */
-    optionPriceDetails?: Array<{label: string; price: number}>;
+    optionPriceDetails?: Array<{ label: string; price: number }>;
     /** Merchant-provided variant unit, e.g. metre, litre, piece. */
     unit?: string;
     previewOnly?: boolean;

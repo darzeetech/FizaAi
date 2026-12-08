@@ -9,6 +9,7 @@ export function resolvePublicBusinessProfilePreviewUrl(value: unknown): string {
   }
 
   const url = value.trim();
+
   return /^https:\/\/backend\.stage\.darzeeapp\.com\/portfolio\/public-profile-preview\/[1-9]\d*\/[a-f0-9]{24}\.jpg$/.test(
     url
   )

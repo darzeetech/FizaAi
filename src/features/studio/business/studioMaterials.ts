@@ -18,13 +18,17 @@ export function materialPieceIds(
 ): string[] {
   const ids = material.pieceIds?.length
     ? material.pieceIds
-    : material.pieceId ? [material.pieceId] : [];
+    : material.pieceId
+      ? [material.pieceId]
+      : [];
+
   return Array.from(new Set(ids.map(String).filter(Boolean))).sort();
 }
 
 export function normalizeMaterialChoice(choice: StudioMaterialChoice): StudioMaterialChoice {
   const pieces = materialPieceIds(choice);
   const variantId = Number(choice.variantId);
+
   return {
     id: String(choice.id),
     mode: choice.mode === 'order' ? 'order' : 'reference',
@@ -36,44 +40,66 @@ export function normalizeMaterialChoice(choice: StudioMaterialChoice): StudioMat
 }
 
 export function sellableVariants(product: any): any[] {
-  const variants = Array.isArray(product?.variants) ? product.variants
-    : Array.isArray(product?.active_variants) ? product.active_variants : [];
-  return variants.filter((variant: any) =>
-    variant && variant.active !== false && variant.is_active !== false &&
-    variant.available !== false && Number.isSafeInteger(Number(variant.id)) &&
-    Number(variant.id) > 0 &&
-    Number.isFinite(Number(variant.price ?? variant.selling_price)) &&
-    Number(variant.price ?? variant.selling_price) > 0 &&
-    // Only explicitly positive stock counts as confirmed available in Studio.
-    // Null/unspecified stock must be resolved by the real checkout contract.
-    variant.stock != null && Number.isFinite(Number(variant.stock)) &&
-    Number(variant.stock) > 0
+  const variants = Array.isArray(product?.variants)
+    ? product.variants
+    : Array.isArray(product?.active_variants)
+      ? product.active_variants
+      : [];
+
+  return variants.filter(
+    (variant: any) =>
+      variant &&
+      variant.active !== false &&
+      variant.is_active !== false &&
+      variant.available !== false &&
+      Number.isSafeInteger(Number(variant.id)) &&
+      Number(variant.id) > 0 &&
+      Number.isFinite(Number(variant.price ?? variant.selling_price)) &&
+      Number(variant.price ?? variant.selling_price) > 0 &&
+      // Only explicitly positive stock counts as confirmed available in Studio.
+      // Null/unspecified stock must be resolved by the real checkout contract.
+      variant.stock != null &&
+      Number.isFinite(Number(variant.stock)) &&
+      Number(variant.stock) > 0
   );
 }
 
 export function selectedSellableVariant(product: any, variantId?: number | null): any | null {
-  if (!variantId) return null;
-  return sellableVariants(product).find(v => Number(v.id) === variantId) || null;
+  if (!variantId) {
+    return null;
+  }
+
+  return sellableVariants(product).find((v) => Number(v.id) === variantId) || null;
 }
 
 export function variantDescription(variant: any): string {
   const attrs = variant?.variant_attributes || variant?.variantAttributes || {};
   const attrLabel = Object.entries(attrs)
     .filter(([, value]) => value !== null && value !== undefined && String(value).trim())
-    .map(([key, value]) => `${key}: ${String(value)}`).join(' · ');
+    .map(([key, value]) => `${key}: ${String(value)}`)
+    .join(' · ');
+
   return attrLabel || String(variant?.name || variant?.sku || `Variant #${variant?.id || '?'}`);
 }
 
 export function materialReadyForReview(product: any, selection: StudioMaterialChoice): boolean {
-  if (selection.mode !== 'order') return true;
+  if (selection.mode !== 'order') {
+    return true;
+  }
   const variant = selectedSellableVariant(product, selection.variantId);
+
   return Boolean(variant && Number(variant.stock) >= Number(selection.quantity || 1));
 }
 
 /** Public commerce variants already contain a merchant-defined unit string. */
 export function merchantProductUnit(product: any, variant?: any): string {
-  const value = variant?.unit ?? product?.unit?.name ?? product?.unit?.unitName ??
-    product?.unit_name ?? product?.unit;
+  const value =
+    variant?.unit ??
+    product?.unit?.name ??
+    product?.unit?.unitName ??
+    product?.unit_name ??
+    product?.unit;
+
   return typeof value === 'string' ? value.trim().slice(0, 50) : '';
 }
 
@@ -84,6 +110,7 @@ export function productUnitPriceLabel(
 ): string {
   const price = Number(variant?.price ?? variant?.selling_price);
   const unit = merchantProductUnit(product, variant);
+
   return Number.isFinite(price) && price > 0
     ? `${formatMoney(price)}${unit ? ` / ${unit}` : ''}`
     : 'Price unavailable';

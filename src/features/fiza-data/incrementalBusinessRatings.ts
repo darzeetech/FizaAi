@@ -12,6 +12,7 @@ export function missingBusinessRatings<T>(
 ): string[] {
   return Array.from(new Set(usernames)).filter((username) => {
     const existing = cache.get(username);
+
     return !existing || existing.expiresAt <= now;
   });
 }
@@ -24,7 +25,11 @@ export function freshBusinessRatings<T>(
   const result: Record<string, T> = {};
   for (const username of Array.from(new Set(usernames))) {
     const existing = cache.get(username);
-    if (existing && existing.expiresAt > now) result[username] = existing.value;
+
+    if (existing && existing.expiresAt > now) {
+      result[username] = existing.value;
+    }
   }
+
   return result;
 }

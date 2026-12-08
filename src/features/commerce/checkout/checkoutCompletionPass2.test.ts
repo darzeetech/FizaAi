@@ -1,4 +1,9 @@
-import { readCheckoutRecovery, saveCheckoutRecovery, clearCheckoutRecovery, listCheckoutRecoveries } from './checkoutRecovery';
+import {
+  readCheckoutRecovery,
+  saveCheckoutRecovery,
+  clearCheckoutRecovery,
+  listCheckoutRecoveries,
+} from './checkoutRecovery';
 
 describe('checkout recovery never discards paid sessions on a new cart', () => {
   const username = 'staging-merchant';
@@ -12,7 +17,7 @@ describe('checkout recovery never discards paid sessions on a new cart', () => {
       itemLineIds: ['old-cart-item'],
       createdAt: 1,
     });
-    const pointer = listCheckoutRecoveries().find(row => row.username === username);
+    const pointer = listCheckoutRecoveries().find((row) => row.username === username);
     expect(pointer?.recovery.checkoutSessionId).toBe('original-session');
     const saved = readCheckoutRecovery(username);
     expect(saved?.itemLineIds).toEqual(['old-cart-item']);

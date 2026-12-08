@@ -17,10 +17,10 @@ const safeBootstrapAuth = () => {
   try {
     const token = localStorage.getItem('userToken') || localStorage.getItem('token');
 
-    const refreshToken = localStorage.getItem('refreshToken');
-
-    // ❌ Partial / broken auth → clear everything
-    if (!token || !refreshToken) {
+    // A refresh token is optional for some valid Fiza auth responses. Treat the
+    // access token as the source of truth here; requiring both caused a valid
+    // session to be deleted after a remount/back-navigation.
+    if (!token) {
       localStorage.removeItem('isAuthenticated');
       localStorage.removeItem('userToken');
       localStorage.removeItem('token');
@@ -29,13 +29,37 @@ const safeBootstrapAuth = () => {
       localStorage.removeItem('boutique_id');
     }
   } catch {
-    // Absolute fallback
-    localStorage.clear();
+    // If storage is temporarily unavailable, don't wipe unrelated/local Fiza state.
   }
 };
 
 // ✅ Run BEFORE app mounts
 safeBootstrapAuth();
+
+// Capture localhost commerce-preview intent before React Router/PublicWrapper
+// can normalize the URL for an already-authenticated Fiza user. The preview
+// helper later reads this session-scoped flag. It is development-only and
+// never authorizes Darzee commerce APIs or writes.
+const safeBootstrapCommercePreview = () => {
+  if (process.env.NODE_ENV !== 'development') {
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const previewParam = params.get('commercePreview');
+
+    if (previewParam === '1' || previewParam === 'true') {
+      sessionStorage.setItem('fiza-commerce-preview', '1');
+    } else if (previewParam === '0' || previewParam === 'false') {
+      sessionStorage.removeItem('fiza-commerce-preview');
+    }
+  } catch {
+    // Preview is optional; restricted/private storage must not block app boot.
+  }
+};
+
+safeBootstrapCommercePreview();
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 

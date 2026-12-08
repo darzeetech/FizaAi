@@ -1,4 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
+import {
+  publicBusinessProfileSrc,
+  fallbackPublicBusinessProfileImage,
+} from '../publicBusinessProfileCdn';
 // import './sidebar.css';
 import location from '../../../assets/images/location_on.png';
 import person from '../../../assets/images/Vector1.png';
@@ -28,6 +32,7 @@ import { useNavigate } from 'react-router-dom';
 export type Portfolio = {
   id: number;
   profilePictureUrl?: string | null;
+  profilePictureCdnUrl?: string | null;
   coverPictureUrl?: string | null;
   userName: string;
   tailorName: string;
@@ -348,37 +353,41 @@ export default function Lookbook({
     }
   };
 
-  const handleCopyClick = () => {
-    const t = 1;
+  /** docs/fiza-public-share-navigation-qa-20261118.md: always share this public profile. */
+  const publicProfileUrl = () => {
+    const username = String(selected?.userName || detail?.base_info?.user_name || '');
 
-    if (t === 1) {
-      navigate('/');
-
-      return;
-    }
-    navigator.clipboard.writeText(detail?.port_folio_link);
-    alert('Link copied to clipboard!');
+    return /^[a-zA-Z0-9_-]{1,60}$/.test(username)
+      ? window.location.origin + '/designer/' + encodeURIComponent(username)
+      : null;
   };
 
-  const handleShareClick = () => {
-    const t = 1;
+  const handleCopyClick = async () => {
+    const link = publicProfileUrl();
 
-    if (t === 1) {
-      navigate('/');
+    if (!link) {
+      return;
+    }
+    await navigator.clipboard.writeText(link);
+  };
 
+  const handleShareClick = async () => {
+    const link = publicProfileUrl();
+
+    if (!link) {
       return;
     }
 
     if (navigator.share) {
-      navigator
-        .share({
-          title: 'Check Portfolio',
-          url: detail?.port_folio_link,
-        })
-        .catch(() => {});
+      try {
+        await navigator.share({ title: 'Explore this Fiza AI business', url: link });
+      } catch (error: any) {
+        if (error?.name !== 'AbortError') {
+          console.warn('FIZA_PROFILE_SHARE_FAILED');
+        }
+      }
     } else {
-      navigator.clipboard.writeText(detail?.port_folio_link);
-      alert('Link copied! Native share is not supported in this browser.');
+      await navigator.clipboard.writeText(link);
     }
   };
 
@@ -474,7 +483,14 @@ export default function Lookbook({
                 <div className="flex items-center justify-start gap-3 w-full">
                   {p.profilePictureUrl ? (
                     <img
-                      src={p.profilePictureUrl}
+                      src={publicBusinessProfileSrc(p.profilePictureCdnUrl, p.profilePictureUrl)}
+                      onError={(event) =>
+                        fallbackPublicBusinessProfileImage(
+                          event.currentTarget,
+                          p.profilePictureCdnUrl,
+                          p.profilePictureUrl
+                        )
+                      }
                       alt={p.tailorName}
                       className="w-10 h-10 rounded-full object-cover flex-shrink-0"
                     />
@@ -603,7 +619,17 @@ export default function Lookbook({
                   <div className="flex items-center gap-3 w-full  ">
                     {detail?.base_info?.profile_picture_url ? (
                       <img
-                        src={detail?.base_info?.profile_picture_url}
+                        src={publicBusinessProfileSrc(
+                          detail?.base_info?.profile_picture_cdn_url,
+                          detail?.base_info?.profile_picture_url
+                        )}
+                        onError={(event) =>
+                          fallbackPublicBusinessProfileImage(
+                            event.currentTarget,
+                            detail?.base_info?.profile_picture_cdn_url,
+                            detail?.base_info?.profile_picture_url
+                          )
+                        }
                         alt="profile"
                         className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                       />
@@ -690,20 +716,17 @@ export default function Lookbook({
                         }}
                       />
                     )}
-                    {detail?.port_folio_link && (
+                    {publicProfileUrl() && (
                       <img
                         src={glove}
                         alt="whatsapp"
                         className="h-5 md:h-5 aspect-auto cursor-pointer"
                         onClick={() => {
-                          const t = 1;
+                          const link = publicProfileUrl();
 
-                          if (t === 1) {
-                            navigate('/');
-
-                            return;
+                          if (link) {
+                            window.open(link, '_blank', 'noopener,noreferrer');
                           }
-                          window.open(detail?.port_folio_link, '_blank');
                         }}
                       />
                     )}

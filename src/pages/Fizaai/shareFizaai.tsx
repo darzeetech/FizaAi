@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import BulkImageUploadField from '../../components/FormComponents/BulkImageUploadField';
 import './sidebar.css';
 import { useNavigate } from 'react-router-dom';
+import { publicShareSignupHref } from './publicShareAuth';
+import PublicShareHeader from './PublicShareHeader';
 import { toast } from 'react-toastify';
 
 //import Image from "next/image"
@@ -821,7 +823,7 @@ export default function shareFizaaI() {
   };
 
   const handleSingup = () => {
-    navigate('/');
+    navigate(publicShareSignupHref());
   };
 
   return (
@@ -857,111 +859,7 @@ export default function shareFizaaI() {
         {/* signup-popup */}
 
         {/* Header */}
-        <header className="w-full  md:px-6 px-4 py-2 border-b border-gray-200 bg-white sticky top-0 z-50">
-          <div className="flex items-center justify-between w-full mx-auto">
-            {/* Left Section */}
-            <div className="flex items-center justify-between gap-4 w-1/2">
-              {/* Only show these if sidebar is NOT visible */}
-              {!showStudio && (
-                <div className="flex items-center md:justify-between gap-2 md:gap-4  w-[15%] md:w-[40%]">
-                  <img
-                    onClick={handleShowStudio}
-                    src={sidebar}
-                    alt="Sidebar Toggle"
-                    className="h-6 md:h-10 aspect-auto cursor-pointer hidden"
-                  />
-                  <div className="flex  w-[85%] md:w-[60%] md:pl-8 pl-4 ">
-                    {/* Studio Tab */}
-                    <div
-                      onClick={() => {
-                        setSelectedTab('studio');
-                      }}
-                      className={`flex  cursor-pointer pb-2 ${
-                        selectedTab === 'studio' ? 'border-b-2 border-[#4F2945]' : ''
-                      }`}
-                    >
-                      <img src={aiimage} alt="Studio Icon" className="h-6 md:h-7 aspect-auto" />
-                      <h1
-                        className={`text-[1rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                          selectedTab === 'studio' ? 'block' : 'hidden md:block'
-                        }`}
-                      >
-                        Studio
-                      </h1>
-                    </div>
-
-                    {/* Lookbook Tab */}
-                    <div
-                      onClick={() => setSelectedTab('lookbook')}
-                      className={`fle items-center md:gap-2 gap-1 cursor-pointer pb-2 hidden ${
-                        selectedTab === 'lookbook' ? 'border-b-2 border-[#4F2945]' : ''
-                      }`}
-                    >
-                      <img src={lookbook} alt="Lookbook Icon" className="h-6 md:h-10 aspect-auto" />
-                      <h1
-                        className={`text-[.9rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                          selectedTab === 'lookbook' ? 'block' : 'hidden md:block'
-                        }`}
-                      >
-                        Lookbook
-                      </h1>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex  w-[85%] md:w-[60%] ">
-                {/* Studio Tab */}
-                {/* <div
-                  onClick={() => {
-                    setSelectedTab('studio');
-                  }}
-                  className={`flex  cursor-pointer pb-2 ${
-                    selectedTab === 'studio' ? 'border-b-2 border-[#4F2945]' : ''
-                  }`}
-                >
-                  <img src={aiimage} alt="Studio Icon" className="h-6 md:h-7 aspect-auto" />
-                  <h1
-                    className={`text-[1rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                      selectedTab === 'studio' ? 'block' : 'hidden md:block'
-                    }`}
-                  >
-                    Studio
-                  </h1>
-                </div> */}
-
-                {/* Lookbook Tab */}
-                {/* <div
-                  onClick={() => setSelectedTab('lookbook')}
-                  className={`fle items-center md:gap-2 gap-1 cursor-pointer pb-2 hidden ${
-                    selectedTab === 'lookbook' ? 'border-b-2 border-[#4F2945]' : ''
-                  }`}
-                >
-                  <img src={lookbook} alt="Lookbook Icon" className="h-6 md:h-10 aspect-auto" />
-                  <h1
-                    className={`text-[.9rem] md:text-[1.4rem] font-semibold text-[#4F2945] ${
-                      selectedTab === 'lookbook' ? 'block' : 'hidden md:block'
-                    }`}
-                  >
-                    Lookbook
-                  </h1>
-                </div> */}
-              </div>
-            </div>
-
-            {/* Right Section headar */}
-            <div className="flex items-center justify-end gap-2 md:gap-4 w-1/2">
-              <div className="flex items-center gap-2 md:gap-3 py-1.5 rounded-full cursor-pointer transition-all duration-300">
-                <button
-                  onClick={() => handleSingup()}
-                  className="flex items-center bg-[#79539F]  text-white px-3 py-1 rounded-md text-[.8rem] md:text-[1rem] font-medium transition"
-                >
-                  Sign Up
-                </button>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PublicShareHeader section="Shared design" />
 
         {/* {showPopup && <TokenPopup onClose={() => setShowPopup(false)} />} */}
 

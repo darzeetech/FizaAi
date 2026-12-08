@@ -1,35 +1,30 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import _isNil from 'lodash/isNil';
-
-import { getValueFromLocalStorage } from '../utils/common';
-import Header from '../pages/signin/components/Header';
+import { lazy, Suspense, type ComponentType } from 'react';
 
 import { PublicWrapperContent } from './style';
 
+const Header = lazy(() => import('../pages/signin/components/Header'));
+
 type WrapperProps = {
-  Content: React.ComponentType<any>; // Accept any component type
+  Content: ComponentType<any>;
   showHeader?: boolean;
 };
 
-const PublicWrapper = ({ Content, showHeader = true }: WrapperProps) => {
-  const navigate = useNavigate();
-  const token = getValueFromLocalStorage('token');
-
-  useEffect(() => {
-    if (!_isNil(token) && token !== '') {
-      navigate('/');
-    }
-  }, [token]);
-
-  return (
-    <>
-      {showHeader && <Header />}
-      <PublicWrapperContent>
-        <Content />
-      </PublicWrapperContent>
-    </>
-  );
-};
+/**
+ * docs/fiza-public-share-navigation-qa-20261118.md:
+ * Public permalinks remain visible to logged-in and anonymous visitors.
+ * The previous global redirect destroyed share/deep links after sign-in.
+ */
+const PublicWrapper = ({ Content, showHeader = true }: WrapperProps) => (
+  <>
+    {showHeader && (
+      <Suspense fallback={null}>
+        <Header />
+      </Suspense>
+    )}
+    <PublicWrapperContent>
+      <Content />
+    </PublicWrapperContent>
+  </>
+);
 
 export default PublicWrapper;

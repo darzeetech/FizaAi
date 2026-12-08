@@ -32,12 +32,7 @@ const App = () => {
     const boutique_id = getValueFromLocalStorage('boutique_id');
 
     if (!_isNil(boutique_id) && boutique_id !== '') {
-      // 👇 Important:
-      // - We now call "boutique/" (no ID in path)
-      // - apiRequest will automatically:
-      //   - attach Authorization: Bearer <token>
-      //   - attach x-boutique-id: <boutique_id>
-      const response = await api.getRequest('boutique/');
+      const response = await api.getRequest(`boutique/${boutique_id}`);
 
       const { data, status } = response;
       // console.log('boutique response:', response);

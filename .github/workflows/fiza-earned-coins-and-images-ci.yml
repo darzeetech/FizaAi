@@ -1,0 +1,36 @@
+name: Fiza Earn Coins wallet + order images QA (no deployment)
+on:
+  push:
+    branches: [feature/fiza-earned-coin-wallet-v1]
+  pull_request:
+    branches: [feature/fiza-order-image-fallback-v1]
+    paths:
+      - 'src/features/commerce/orders/**'
+      - 'src/features/notifications/MarketplaceNotificationPanel.tsx'
+      - 'src/pages/Fizaai/TokenPopup.tsx'
+      - 'src/pages/Fizaai/aifiza.tsx'
+      - '.github/workflows/fiza-earned-coins-and-images-ci.yml'
+permissions:
+  contents: read
+jobs:
+  wallet-and-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --ignore-scripts
+      - name: Focused wallet and order image tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runTestsByPath src/features/commerce/orders/FizaOrderItemPhoto.test.tsx src/features/commerce/orders/FizaCoinWallet.test.tsx src/features/commerce/orders/reviewOpportunities.test.ts src/features/commerce/orders/customerOrderDetail.test.ts src/features/notifications/MarketplaceNotificationPanel.test.tsx
+      - name: TypeScript compile
+        run: npx tsc --noEmit
+      - name: Frontend bundle (no deployment)
+        env:
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

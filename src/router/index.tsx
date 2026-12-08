@@ -1,203 +1,122 @@
-// import { createBrowserRouter } from 'react-router-dom';
-
-// import Dashboard from '../pages/dashboard';
-// import Login from '../pages/signin';
-// import Profile from '../pages/profile';
-// import CustomerList from '../pages/Customer/CustomerList';
-// import CreateOrder from '../pages/Order/CreateOrder';
-// import OrderList from '../pages/Order/OrderList';
-
-// import PublicWrapper from './PublicWrapper';
-// import PrivateWrapper from './PrivateWrapper';
-// import Addcustomer from '../pages/Customer/CustomerList/Addcustomer';
-// import CustomerOrders from '../pages/Customer/CustomerList/CustomerOrders';
-// import Editcustomer from '../pages/Customer/CustomerList/Editcustomer';
-// import updateProfile from '../pages/profile/updateProfile';
-// import Invoicepdf from '../pages/Invoicepdf';
-// import ItemDetails from '../pages/ItemDetails';
-// import Invoice from '../pages/Invoice';
-// import Imagegenerate from '../pages/Imagegenerate';
-// import FizaAI from '../pages/Fizaai/aifiza';
-import FizaOrderTrackingPage from '../pages/Fizaai/FizaOrderTrackingPage';
-
-// const allRoutes = [
-//   {
-//     path: '/',
-//     element: <PublicWrapper Content={Login} />,
-//   },
-//   {
-//     path: '/login',
-//     element: <PublicWrapper Content={Login} />,
-//   },
-//   {
-//     path: '/onboarding',
-//     element: <PublicWrapper Content={Profile} />,
-//   },
-//   {
-//     path: '/profile',
-//     element: <PrivateWrapper Content={Profile} />,
-//   },
-//   {
-//     path: '/editprofile',
-//     element: <PrivateWrapper Content={updateProfile} />,
-//   },
-//   {
-//     path: '/dashboard',
-//     element: <PrivateWrapper Content={Dashboard} />,
-//   },
-//   {
-//     path: '/orders-list',
-//     element: <PrivateWrapper Content={OrderList} />,
-//   },
-//   {
-//     path: '/customers',
-//     element: <PrivateWrapper Content={CustomerList} />,
-//   },
-//   {
-//     path: '/selectcustomer',
-//     element: <PrivateWrapper Content={CustomerOrders} />,
-//   },
-//   {
-//     path: '/addcustomer',
-//     element: <PrivateWrapper Content={Addcustomer} />,
-//   },
-//   {
-//     path: '/editcustomer',
-//     element: <PrivateWrapper Content={Editcustomer} />,
-//   },
-//   {
-//     path: '/select-customer',
-//     element: <PrivateWrapper Content={CreateOrder} />,
-//   },
-//   {
-//     path: '/select-outfit',
-//     element: <PrivateWrapper Content={CreateOrder} />,
-//   },
-//   {
-//     path: '/orders/:id?/:itemId?',
-//     element: <PrivateWrapper Content={CreateOrder} />,
-//   },
-//   {
-//     path: '/order_tracking/:tracking_id?/is_invoice=true',
-//     element: <PublicWrapper Content={Invoice} showHeader={false} />,
-//   },
-//   {
-//     path: '/order_tracking/:tracking_id?',
-//     element: <PublicWrapper Content={Invoicepdf} showHeader={false} />,
-//   },
-//   {
-//     path: '/item_detail_tracking/:tracking_id?',
-//     element: <PublicWrapper Content={ItemDetails} showHeader={false} />,
-//   },
-//   {
-//     path: '/image',
-//     element: <PublicWrapper Content={Imagegenerate} showHeader={false} />,
-//   },
-//   {
-//     path: '/aifiza',
-//     element: <PublicWrapper Content={FizaAI} showHeader={false} />,
-//   },
-// ];
-
-// const routes = createBrowserRouter(
-//   allRoutes.map((route) => {
-//     return route;
-//   })
-// );
-
-// export default routes;
-
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 
-import RootLayout from './RootLayout'; // adjust path as necessary
-
-// import Dashboard from '../pages/dashboard';
-// import Login from '../pages/signin';
-// import Profile from '../pages/profile';
-// import CustomerList from '../pages/Customer/CustomerList';
-import CreateOrder from '../pages/Order/CreateOrder';
-// import OrderList from '../pages/Order/OrderList';
-
 import PublicWrapper from './PublicWrapper';
-import PrivateWrapper from './PrivateWrapper';
-// import Addcustomer from '../pages/Customer/CustomerList/Addcustomer';
-// import CustomerOrders from '../pages/Customer/CustomerList/CustomerOrders';
-// import Editcustomer from '../pages/Customer/CustomerList/Editcustomer';
-// import updateProfile from '../pages/profile/updateProfile';
-// import Invoicepdf from '../pages/Invoicepdf';
-// import ItemDetails from '../pages/ItemDetails';
-// import Invoice from '../pages/Invoice';
+import RootLayout from './RootLayout';
+import { FizaCartProvider } from '../features/commerce';
+import { currentCartOwner } from '../features/commerce/checkout/checkoutOwner';
 
-import FizaAI from '../pages/Fizaai/aifiza';
-import ShareFizaai from '../pages/Fizaai/shareFizaai';
-import FizaaiPublicLayout from '../pages/Fizaai/publicShare/maine';
-import CollectivePage from '../pages/Fizaai/publicShare/collec';
-import ExplorePage from '../pages/Fizaai/publicShare/design';
-import singleportfolio from '../pages/Fizaai/singlePortfolio/portfolio';
-import SingleCollectiveCardPage from '../pages/Fizaai/singlepublicCollective/collective';
-// Ensure this import is correct
+const PrivateWrapper = lazy(() => import('./PrivateWrapper'));
+const CreateOrder = lazy(() => import('../pages/Order/CreateOrder'));
+const FizaAI = lazy(() => import('../pages/Fizaai/FizaApp'));
+const PublicVerifiedReview = lazy(
+  () => import('../pages/Fizaai/CollectivePublicVerifiedReviewPage')
+);
+const ShareFizaai = lazy(() => import('../pages/Fizaai/StudioPublicShareEntry'));
+const FizaaiPublicLayout = lazy(() => import('../pages/Fizaai/publicShare/maine'));
+const CollectivePage = lazy(() => import('../pages/Fizaai/publicShare/collec'));
+const ExplorePage = lazy(() => import('../pages/Fizaai/publicShare/design'));
+const PublicBusinessProfilePage = lazy(() => import('../pages/Fizaai/PublicBusinessProfilePage'));
+const SingleCollectiveCardPage = lazy(
+  () => import('../pages/Fizaai/singlepublicCollective/collective')
+);
+
+const FizaCartSurface = lazy(() => import('../features/commerce/cart/FizaCartSurface'));
+
+const FizaOrderTrackingPage = lazy(() => import('../pages/Fizaai/FizaOrderTrackingPage'));
+
+const RouteFallback = () => (
+  <div className="grid min-h-[100dvh] w-full place-items-center bg-[#F8F9FB]">
+    <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#E5DDE7] border-t-[#5F3055]" />
+  </div>
+);
+
+const withRouteSuspense = (content: ReactNode) => (
+  <Suspense fallback={<RouteFallback />}>{content}</Suspense>
+);
+
+const CreateOrderRoute = () => withRouteSuspense(<CreateOrder />);
+const FizaAIRoute = () => withRouteSuspense(<FizaAI />);
+const ShareFizaaiRoute = () => withRouteSuspense(<ShareFizaai />);
+/** docs/fiza-public-scroll-modern-share-qa-20261118.md:
+ * Public commerce pages reuse the existing owner-isolated Fiza cart and sheet.
+ */
+const PublicCommerceRoute = ({ children }: { children: ReactNode }) =>
+  withRouteSuspense(
+    <FizaCartProvider owner={currentCartOwner()}>
+      {children}
+      <Suspense fallback={null}>
+        <FizaCartSurface />
+      </Suspense>
+    </FizaCartProvider>
+  );
+const SinglePortfolioRoute = () => (
+  <PublicCommerceRoute>
+    <PublicBusinessProfilePage />
+  </PublicCommerceRoute>
+);
+const PublicExploreRoute = () => (
+  <PublicCommerceRoute>
+    <ExplorePage />
+  </PublicCommerceRoute>
+);
+const SingleCollectiveCardRoute = () => withRouteSuspense(<SingleCollectiveCardPage />);
+
+/** docs/fiza-public-share-navigation-qa-20261118.md: review item sheet uses useFizaCart. */
+const PublicVerifiedReviewRoute = () =>
+  withRouteSuspense(
+    <FizaCartProvider owner={currentCartOwner()}>
+      <PublicVerifiedReview />
+      <Suspense fallback={null}>
+        <FizaCartSurface />
+      </Suspense>
+    </FizaCartProvider>
+  );
 
 const allRoutes = [
   {
     path: '/',
-    element: <RootLayout />, // Root layout with FaviconController and Outlet
+    element: <RootLayout />,
     children: [
-      // { path: 'login', element: <PublicWrapper Content={Login} /> },
-      // { path: 'login', element: <PublicWrapper Content={Login} /> },
-      // { path: 'onboarding', element: <PublicWrapper Content={Profile} /> },
-      // { path: 'profile', element: <PrivateWrapper Content={Profile} /> },
-      // { path: 'editprofile', element: <PrivateWrapper Content={updateProfile} /> },
-      // { path: 'dashboard', element: <PrivateWrapper Content={Dashboard} /> },
-      // { path: 'orders-list', element: <PrivateWrapper Content={OrderList} /> },
-      // { path: 'customers', element: <PrivateWrapper Content={CustomerList} /> },
-      // { path: 'selectcustomer', element: <PrivateWrapper Content={CustomerOrders} /> },
-      // { path: 'addcustomer', element: <PrivateWrapper Content={Addcustomer} /> },
-      // { path: 'editcustomer', element: <PrivateWrapper Content={Editcustomer} /> },
-      // { path: 'select-customer', element: <PrivateWrapper Content={CreateOrder} /> },
-      { path: 'select-outfit', element: <PrivateWrapper Content={CreateOrder} /> },
-      // { path: 'orders/:id?/:itemId?', element: <PrivateWrapper Content={CreateOrder} /> },
-      // {
-      //   path: 'order_tracking/:tracking_id?/is_invoice=true',
-      //   element: <PublicWrapper Content={Invoice} showHeader={false} />,
-      // },
-      // {
-      //   path: 'order_tracking/:tracking_id?',
-      //   element: <PublicWrapper Content={Invoicepdf} showHeader={false} />,
-      // },
-      // {
-      //   path: 'item_detail_tracking/:tracking_id?',
-      //   element: <PublicWrapper Content={ItemDetails} showHeader={false} />,
-      // },
-
-      { path: '', element: <PublicWrapper Content={FizaAI} showHeader={false} /> },
       {
-        path: 'order_tracking/:trackingId',
-        element: <FizaOrderTrackingPage />,
+        path: 'select-outfit',
+        element: withRouteSuspense(<PrivateWrapper Content={CreateOrderRoute} />),
+      },
+      {
+        path: '',
+        element: <PublicWrapper Content={FizaAIRoute} showHeader={false} />,
       },
       {
         path: '/:idd/:id',
-        element: <PublicWrapper Content={ShareFizaai} showHeader={false} />,
+        element: <PublicWrapper Content={ShareFizaaiRoute} showHeader={false} />,
       },
       {
         path: '/designer/:username',
-        element: <PublicWrapper Content={singleportfolio} showHeader={false} />,
+        element: <PublicWrapper Content={SinglePortfolioRoute} showHeader={false} />,
+      },
+      {
+        path: 'order_tracking/:trackingId',
+        element: withRouteSuspense(<FizaOrderTrackingPage />),
+      },
+      {
+        path: '/reviews/:reviewId',
+        element: <PublicWrapper Content={PublicVerifiedReviewRoute} showHeader={false} />,
       },
       {
         path: '/collective/:hashedId',
-        element: <PublicWrapper Content={SingleCollectiveCardPage} showHeader={false} />,
+        element: <PublicWrapper Content={SingleCollectiveCardRoute} showHeader={false} />,
       },
-
       {
         path: '/',
-        element: <FizaaiPublicLayout />,
+        element: withRouteSuspense(<FizaaiPublicLayout />),
         children: [
           {
             path: 'collective',
-            element: <CollectivePage />,
+            element: withRouteSuspense(<CollectivePage />),
           },
           {
             path: 'explore',
-            element: <ExplorePage />,
+            element: <PublicExploreRoute />,
           },
         ],
       },

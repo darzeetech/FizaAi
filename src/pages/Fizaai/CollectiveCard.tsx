@@ -34,7 +34,7 @@ import {
   type FreeDesignReference,
 } from '../../features/studio/business/collectiveDesignRouting';
 import { isTrustedBusiness } from '../../features/fiza-business/trustedBusiness';
-import { isImageReady, markImageReady, warmImages } from '../../features/fiza-data/imagePreload';
+import { isImageReady, markImageReady } from '../../features/fiza-data/imagePreload';
 import GlassMediaLoader from '../../features/fiza-media/GlassMediaLoader';
 import CollectiveCommentsSheet from '../../features/commerce/collective/CollectiveCommentsSheet';
 import CollectivePostFooter, {
@@ -273,7 +273,7 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
       },
       {
         root,
-        rootMargin: '320px 0px',
+        rootMargin: '160px 0px',
       }
     );
 
@@ -282,31 +282,8 @@ const CollectiveCard: React.FC<CollectiveCardProps> = ({
     return () => observer.disconnect();
   }, [nearViewport, priority]);
 
-  useEffect(() => {
-    if (!nearViewport || totalImages < 2) {
-      return;
-    }
-
-    const nextIndex = currentImageIndex + 1;
-    const nextUrl =
-      resolvePublishedPreviewUrl(item.thumbnailUrls?.[nextIndex], apiBase) ||
-      resolvePublishedPreviewUrl(item.displayUrls?.[nextIndex], apiBase) ||
-      item.images[nextIndex];
-
-    if (!nextUrl) {
-      return;
-    }
-
-    return warmImages([nextUrl], { concurrency: 1 });
-  }, [
-    apiBase,
-    currentImageIndex,
-    item.images,
-    item.thumbnailUrls,
-    item.displayUrls,
-    nearViewport,
-    totalImages,
-  ]);
+  // docs/fiza-image-delivery-performance-20261208.md: do not fetch other
+  // gallery originals speculatively; request only the selected image.
 
   const openMobileDetails = () => {
     setShowMobileDetails(true);

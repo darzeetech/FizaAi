@@ -130,9 +130,42 @@ const mockFetchJson = (data: any) => {
 };
 
 describe('Fiza customer order tracking', () => {
+  const originalBaseUrl = process.env.REACT_APP_BASE_API_URL;
+
+  afterEach(() => {
+    if (originalBaseUrl === undefined) {
+      delete process.env.REACT_APP_BASE_API_URL;
+    } else {
+      process.env.REACT_APP_BASE_API_URL = originalBaseUrl;
+    }
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     globalThis.fetch = jest.fn() as jest.Mock;
+  });
+
+  test.each([
+    'https://backend.stage.darzeeapp.com',
+    'https://backend.stage.darzeeapp.com/',
+  ])('uses valid tracking and eligibility URLs with base %s', async (baseUrl) => {
+    process.env.REACT_APP_BASE_API_URL = baseUrl;
+    mockFetchJson(fullOrderResponse);
+
+    renderPage('/order_tracking/tracking-123?is_invoice=false');
+
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        'https://backend.stage.darzeeapp.com/tracking/track/tracking-123/review-eligibility',
+        expect.any(Object)
+      );
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        'https://backend.stage.darzeeapp.com/tracking/track/tracking-123?is_invoice=false',
+        expect.any(Object)
+      );
+    });
+
+    expect(await screen.findByText('Custom Shirt')).toBeInTheDocument();
   });
 
   test('invoice item opens financial breakdown only', async () => {

@@ -18,8 +18,12 @@ const publicTrackingRequest = async (
   path: string,
   init: RequestInit = {}
 ): Promise<{ status: boolean; data: any; message: string }> => {
-  const baseUrl = process.env.REACT_APP_BASE_API_URL || '';
-  const response = await fetch(path.startsWith('http') ? path : baseUrl + path, {
+  // docs/fiza-tracking-api-url-20261208.md: join with exactly one slash.
+  const baseUrl = (process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
+  const url = /^https?:\/\//i.test(path)
+    ? path
+    : `${baseUrl}/${path.replace(/^\/+/, '')}`;
+  const response = await fetch(url, {
     ...init,
     headers: {
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),

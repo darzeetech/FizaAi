@@ -21,9 +21,10 @@ import PublicCommerceReviews, {
   type ReviewRating,
 } from '../../features/commerce/reviews/PublicCommerceReviews';
 import { isTrustedBusiness } from '../../features/fiza-business/trustedBusiness';
-import { isImageReady, markImageReady, warmImages } from '../../features/fiza-data/imagePreload';
+import { isImageReady, markImageReady } from '../../features/fiza-data/imagePreload';
+import { resolvePublicDirectoryCardPreview } from './publicDirectoryCardPreview';
+import { publicBusinessProfileSrc } from './publicBusinessProfileCdn';
 import GlassMediaLoader from '../../features/fiza-media/GlassMediaLoader';
-import { useImageBatchReady } from '../../features/fiza-media/useImageBatchReady';
 import {
   freshBusinessRatings,
   missingBusinessRatings,
@@ -97,7 +98,6 @@ function SmoothBusinessImage({
   alt = '',
   className = '',
   eager = false,
-  reveal = true,
 }: {
   src?: string | null;
   fallbackSrc?: string | null;
@@ -105,7 +105,6 @@ function SmoothBusinessImage({
   alt?: string;
   className?: string;
   eager?: boolean;
-  reveal?: boolean;
 }) {
   const initialSrc = src || fallbackSrc || '';
   const [activeSrc, setActiveSrc] = useState(initialSrc);
@@ -119,24 +118,8 @@ function SmoothBusinessImage({
     setFailed(!next);
   }, [src, fallbackSrc]);
 
-  useEffect(() => {
-    if (reveal && isImageReady(activeSrc)) {
-      setLoaded(true);
-    }
-  }, [activeSrc, reveal]);
-
-  useEffect(() => {
-    if (loaded || !fallbackSrc || activeSrc === fallbackSrc) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      setActiveSrc(fallbackSrc);
-      setLoaded(false);
-    }, 2000);
-
-    return () => window.clearTimeout(timer);
-  }, [activeSrc, fallbackSrc, loaded]);
+  // docs/fiza-image-delivery-performance-20261208.md: fall back only on an actual
+  // image error, not a slow preview request that is still downloading.
 
   if (failed || !activeSrc) {
     return (
@@ -152,7 +135,7 @@ function SmoothBusinessImage({
     );
   }
 
-  const visible = loaded && reveal;
+  const visible = loaded;
 
   return (
     <div
@@ -547,32 +530,8 @@ export default function MarketplaceExplore({
     ratingsByUsername,
   ]);
 
-  const initialExploreBatchUrls = useMemo(
-    () =>
-      visiblePortfolios
-        .slice(0, 4)
-        .flatMap((portfolio) => [
-          portfolioExploreCover(portfolio),
-          portfolio.profilePictureUrl || '',
-        ])
-        .filter(Boolean),
-    [visiblePortfolios]
-  );
-
-  const initialExploreBatchReady = useImageBatchReady(initialExploreBatchUrls, {
-    concurrency: 4,
-    timeoutMs: 1400,
-    minimumMs: 180,
-  });
-
-  useEffect(() => {
-    const warmUrls = visiblePortfolios
-      .slice(4, 8)
-      .flatMap((portfolio) => [portfolioExploreCover(portfolio), portfolio.profilePictureUrl || ''])
-      .filter(Boolean);
-
-    return warmImages(warmUrls, { concurrency: 3, delayMs: 100 });
-  }, [visiblePortfolios]);
+  // docs/fiza-image-delivery-performance-20261208.md: each card reveals as its
+  // own image loads; no speculative preload of full-size images or batch gate.
 
   const businessFilterCount =
     Number(activeFilter !== 'All') +
@@ -1297,7 +1256,23 @@ export default function MarketplaceExplore({
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             {visiblePortfolios.map((portfolio, index) => {
               const location = businessLocation(portfolio);
-              const exploreCover = portfolioExploreCover(portfolio);
+              const originalCover = portfolioExploreCover(portfolio);
+              const exploreCover =
+                resolvePublicDirectoryCardPreview(
+                  portfolio.coverPicturePreviewUrl,
+                  portfolio.id,
+                  'cover'
+                ) || originalCover;
+              const avatar =
+                resolvePublicDirectoryCardPreview(
+                  portfolio.profilePicturePreviewUrl,
+                  portfolio.id,
+                  'avatar'
+                ) ||
+                publicBusinessProfileSrc(
+                  portfolio.profilePictureCdnUrl,
+                  portfolio.profilePictureUrl
+                );
 
               return (
                 <div
@@ -1337,9 +1312,9 @@ export default function MarketplaceExplore({
                     {exploreCover ? (
                       <SmoothBusinessImage
                         src={exploreCover}
+                        fallbackSrc={originalCover}
                         fallbackLabel={portfolio.tailorName || portfolio.userName}
-                        eager={index < 4}
-                        reveal={index >= 4 || initialExploreBatchReady}
+                        eager={index < 2}
                         className="h-full w-full"
                       />
                     ) : (
@@ -1353,13 +1328,13 @@ export default function MarketplaceExplore({
 
                   <div className="p-4">
                     <div className="flex items-start gap-3">
-                      {portfolio.profilePictureUrl ? (
+                      {avatar ? (
                         <div className="h-12 w-12 overflow-hidden rounded-2xl border border-[#ECE5EE] bg-[#F3EEFF]">
                           <SmoothBusinessImage
-                            src={portfolio.profilePictureUrl}
+                            src={avatar}
+                            fallbackSrc={portfolio.profilePictureUrl}
                             fallbackLabel={portfolio.tailorName || portfolio.userName}
-                            eager={index < 4}
-                            reveal={index >= 4 || initialExploreBatchReady}
+                            eager={index < 2}
                             className="h-full w-full"
                           />
                         </div>

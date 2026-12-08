@@ -48,6 +48,9 @@ export type Portfolio = {
   profilePictureUrl?: string | null;
   profilePictureCdnUrl?: string | null;
   coverPictureUrl?: string | null;
+  // docs/fiza-image-delivery-performance-20261208.md: additive directory previews.
+  coverPicturePreviewUrl?: string | null;
+  profilePicturePreviewUrl?: string | null;
   userName: string;
   tailorName: string;
   city?: string | null;

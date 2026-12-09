@@ -1,4 +1,7 @@
-import { publicProductPrecision, publicVariantStock } from '../../commerce/cart/createFizaCartDraft';
+import {
+  publicProductPrecision,
+  publicVariantStock,
+} from '../../commerce/cart/createFizaCartDraft';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FaCheckCircle,

@@ -17,3 +17,7 @@ Head dbc86b9: public catalog checks failed Prettier in BusinessAIStudio.tsx; cor
 
 ## Remaining formatting diagnosis
 CI on c25b473 still flags BusinessAIStudio.tsx in the public catalog Prettier check. The local runner cannot resolve the npm registry, so the formatter could not be run locally. The existing read-only catalog CI now emits the exact formatter diff after a failed check; the original check remains mandatory and failing status is preserved. This is diagnostic only, not a formatting pass or production deployment. No database or configuration changes.
+
+
+## Exact formatter correction
+The public catalog CI diagnostic at head 6598593 (run 48398577011, job 148641664177) emitted a single Prettier difference in BusinessAIStudio.tsx: the imported decimal product helpers must use a multiline import. Applied that exact diff without changing behavior. TypeScript validation ran before the formatting failure; full new CI and browser/payment validation remain pending. No schema, flags, or deployment changes.

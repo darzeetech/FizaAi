@@ -23,7 +23,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit --pretty false
-      - run: npx prettier --check src/features/commerce/catalog/FizaCatalogCover.tsx src/features/commerce/collective/reviewCatalogPrice.ts src/features/commerce/collective/reviewCatalogPrice.test.ts src/features/studio/business/BusinessAIStudio.tsx src/features/studio/business/BusinessDiscovery.tsx src/features/studio/business/usePublicBusinessStudioService.ts
+      - name: Check formatting
+        id: prettier
+        run: npx prettier --check src/features/commerce/catalog/FizaCatalogCover.tsx src/features/commerce/collective/reviewCatalogPrice.ts src/features/commerce/collective/reviewCatalogPrice.test.ts src/features/studio/business/BusinessAIStudio.tsx src/features/studio/business/BusinessDiscovery.tsx src/features/studio/business/usePublicBusinessStudioService.ts
+      - name: Show exact Studio formatting difference
+        if: ${{ failure() && steps.prettier.outcome == 'failure' }}
+        run: |
+          file=src/features/studio/business/BusinessAIStudio.tsx
+          npx prettier "$file" > "$RUNNER_TEMP/studio-formatted.tsx"
+          diff -u "$file" "$RUNNER_TEMP/studio-formatted.tsx" || true
       - run: npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/api/paths.test.ts src/features/commerce/collective/reviewCatalogPrice.test.ts src/features/studio/business/usePublicBusinessStudioService.test.ts
         env:
           CI: 'true'

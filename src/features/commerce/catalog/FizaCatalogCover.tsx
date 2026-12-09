@@ -14,6 +14,7 @@ const detailImageRequests = new Map<string, Promise<string[]>>();
  * TEMPORARY customer-safe cover fallback for services with no catalog cover.
  * Long term the catalog API should return the first available piece image.
  * Never use another business's Portfolio or a merchant token.
+ * docs/fiza-public-catalog-channel-consistency-20261208.md: same channel as Shop.
  */
 function loadDetailImages(username: string, item: Item): Promise<string[]> {
   const id = item.id ?? item.backendId;
@@ -26,8 +27,8 @@ function loadDetailImages(username: string, item: Item): Promise<string[]> {
 
   const path =
     item.type === 'service'
-      ? commerceApiPaths.customerServiceDetails(username, id)
-      : commerceApiPaths.customerProductDetails(username, id);
+      ? commerceApiPaths.customerServiceDetails(username, id, 'COLLECTIVE')
+      : commerceApiPaths.customerProductDetails(username, id, 'COLLECTIVE');
   const request = getPublicCommerce(path)
     .then((response) =>
       galleryImages(normalizeCustomerCommerceDetail(item, response.data || {}, item.type)).map(

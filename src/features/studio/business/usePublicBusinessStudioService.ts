@@ -216,7 +216,9 @@ function loadService(username: string, serviceId: number) {
     return existing.value;
   }
 
-  const value = getPublicCommerce(commerceApiPaths.customerServiceDetails(username, serviceId))
+  const value = getPublicCommerce(
+    commerceApiPaths.customerServiceDetails(username, serviceId, 'COLLECTIVE')
+  )
     .then(async (response) => {
       const service = resolvePublicLinkedService(response.data, serviceId);
 

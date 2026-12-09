@@ -635,7 +635,9 @@ export default function BusinessAIStudio({
     setBusy('catalog');
     setError('');
     try {
-      const response = await getPublicCommerce(commerceApiPaths.customerCatalog(handle, page, 24));
+      const response = await getPublicCommerce(
+        commerceApiPaths.customerCatalog(handle, page, 24, 'COLLECTIVE')
+      );
       const entries = normalizeCommerceCatalogResponse(response.data) as CatalogItem[];
       const pages = Math.max(
         Number(response.data?.products?.totalPages || 1),
@@ -845,15 +847,19 @@ export default function BusinessAIStudio({
     setNotice('');
     try {
       const response = await getPublicCommerce(
-        commerceApiPaths.customerServiceDetails(handle, item.id)
+        commerceApiPaths.customerServiceDetails(handle, item.id, 'COLLECTIVE')
       );
       const service = normalizeCustomerCommerceDetail(item, response.data, 'service');
       const loaded = await Promise.all(
         (service.pieces || []).map(async (piece: any, i: number) => {
           const id = String(piece?.id || i);
           const [measurements, stitchOptions] = await Promise.allSettled([
-            getPublicCommerce(commerceApiPaths.customerServiceMeasurements(handle, id)),
-            getPublicCommerce(commerceApiPaths.customerServiceStitchOptions(handle, id)),
+            getPublicCommerce(
+              commerceApiPaths.customerServiceMeasurements(handle, id, 'COLLECTIVE')
+            ),
+            getPublicCommerce(
+              commerceApiPaths.customerServiceStitchOptions(handle, id, 'COLLECTIVE')
+            ),
           ]);
 
           return {
@@ -906,7 +912,7 @@ export default function BusinessAIStudio({
             }
             try {
               const response = await getPublicCommerce(
-                commerceApiPaths.customerProductDetails(handle, entry.id)
+                commerceApiPaths.customerProductDetails(handle, entry.id, 'COLLECTIVE')
               );
               const summary = products.find((candidate) => String(candidate.id) === entry.id) || {
                 id: Number(entry.id),
@@ -1052,7 +1058,7 @@ export default function BusinessAIStudio({
           creation.materials.slice(0, 20).map(async (recipe) => {
             try {
               const details = await getPublicCommerce(
-                commerceApiPaths.customerProductDetails(handle, recipe.productId)
+                commerceApiPaths.customerProductDetails(handle, recipe.productId, 'COLLECTIVE')
               );
               const summary = products.find(
                 (candidate) => Number(candidate.id) === recipe.productId
@@ -1163,7 +1169,7 @@ export default function BusinessAIStudio({
     setVariantLoading((current) => ({ ...current, [key]: true }));
     try {
       const response = await getPublicCommerce(
-        commerceApiPaths.customerProductDetails(username, key)
+        commerceApiPaths.customerProductDetails(username, key, 'COLLECTIVE')
       );
       const details = normalizeCustomerCommerceDetail(
         product,
@@ -1834,7 +1840,7 @@ export default function BusinessAIStudio({
     setError('');
     try {
       const response = await getPublicCommerce(
-        commerceApiPaths.customerProductDetails(username, choice.product.id)
+        commerceApiPaths.customerProductDetails(username, choice.product.id, 'COLLECTIVE')
       );
       const current: CatalogItem = normalizeCustomerCommerceDetail(
         choice.product,

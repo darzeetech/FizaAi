@@ -1,0 +1,32 @@
+name: Fiza public catalog channel checks (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/commerce/catalog/FizaCatalogCover.tsx'
+      - 'src/features/commerce/collective/reviewCatalogPrice*'
+      - 'src/features/studio/business/**'
+      - '.github/workflows/fiza-public-catalog-channel-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit --pretty false
+      - run: npx prettier --check src/features/commerce/catalog/FizaCatalogCover.tsx src/features/commerce/collective/reviewCatalogPrice.ts src/features/commerce/collective/reviewCatalogPrice.test.ts src/features/studio/business/BusinessAIStudio.tsx src/features/studio/business/BusinessDiscovery.tsx src/features/studio/business/usePublicBusinessStudioService.ts
+      - run: npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/api/paths.test.ts src/features/commerce/collective/reviewCatalogPrice.test.ts src/features/studio/business/usePublicBusinessStudioService.test.ts
+        env:
+          CI: 'true'
+      - run: npm run build
+        env:
+          CI: 'false'

@@ -45,10 +45,30 @@ describe('verified review current public catalog pricing', () => {
     });
     const item = review({ businessUsername: 'service-for-price' });
     expect(await readReviewedCatalogPrice(item)).toMatch(/^From ₹8,100/);
-    expect(getDetail).toHaveBeenCalledWith('public/commerce/service-for-price/services/190');
+    expect(getDetail).toHaveBeenCalledWith(
+      'public/commerce/service-for-price/services/190?channel=COLLECTIVE'
+    );
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('portfolio/fetch-by-username?username=service-for-price'),
       expect.objectContaining({ credentials: 'omit' })
+    );
+  });
+
+  it('reads linked products in the Collective publication channel', async () => {
+    getDetail.mockResolvedValue({
+      status: true,
+      message: '',
+      data: { item: { id: 193, base_selling_price: 2500, currency: 'INR' } },
+    });
+    await readReviewedCatalogPrice(
+      review({
+        businessUsername: 'collective-product',
+        catalogItemType: 'product',
+        catalogItemId: 193,
+      })
+    );
+    expect(getDetail).toHaveBeenCalledWith(
+      'public/commerce/collective-product/products/193?channel=COLLECTIVE'
     );
   });
 

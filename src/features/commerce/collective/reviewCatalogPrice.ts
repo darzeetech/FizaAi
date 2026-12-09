@@ -92,8 +92,8 @@ export function readReviewedCatalogPrice(review: VerifiedCollectiveReview): Prom
     const username = review.businessUsername;
     const path =
       review.catalogItemType === 'product'
-        ? commerceApiPaths.customerProductDetails(username, id)
-        : commerceApiPaths.customerServiceDetails(username, id);
+        ? commerceApiPaths.customerProductDetails(username, id, 'COLLECTIVE')
+        : commerceApiPaths.customerServiceDetails(username, id, 'COLLECTIVE');
     const [result, profileCurrency] = await Promise.all([
       getPublicCommerce(path),
       merchantCurrency(username).catch(() => null),

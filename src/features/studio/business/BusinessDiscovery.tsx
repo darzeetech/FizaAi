@@ -299,7 +299,7 @@ export default function BusinessDiscovery({
           throw new Error('This service has no valid public ID.');
         }
         const details = await getPublicCommerce(
-          commerceApiPaths.customerServiceDetails(business.userName, id)
+          commerceApiPaths.customerServiceDetails(business.userName, id, 'COLLECTIVE')
         );
 
         if (!cancelled) {
@@ -564,7 +564,8 @@ export default function BusinessDiscovery({
                         commerceApiPaths.customerCatalog(
                           business.userName,
                           servicePageNumber,
-                          CATALOG_PAGE_SIZE
+                          CATALOG_PAGE_SIZE,
+                          'COLLECTIVE'
                         )
                       );
                       pagesChecked++;

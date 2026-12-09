@@ -37,8 +37,8 @@ describe('verified public Business Studio catalog service', () => {
     const result = resolvePublicLinkedService(stageSuit, 190, 'INR');
     expect(result).toEqual({
       serviceId: 190,
-      priceLabel: 'From ₹8,100',
-      priceRangeLabel: '₹8,100 – ₹9,250',
+      priceLabel: 'From ₹8,100.00',
+      priceRangeLabel: '₹8,100.00 – ₹9,250.00',
     });
   });
 

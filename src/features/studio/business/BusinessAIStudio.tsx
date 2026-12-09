@@ -1677,10 +1677,14 @@ export default function BusinessAIStudio({
 
       return;
     }
-    if (Object.values(chosenMaterials).some((choice) =>
-      choice.mode === 'order' && publicProductPrecision(choice.product) > 0
-    )) {
-      setError('Measured materials must be purchased separately. Design approval with measured materials is not yet supported.');
+    if (
+      Object.values(chosenMaterials).some(
+        (choice) => choice.mode === 'order' && publicProductPrecision(choice.product) > 0
+      )
+    ) {
+      setError(
+        'Measured materials must be purchased separately. Design approval with measured materials is not yet supported.'
+      );
 
       return;
     }
@@ -3911,9 +3915,13 @@ export default function BusinessAIStudio({
                                 const desired = Number(event.target.value);
                                 const scaled = desired * 10 ** precision;
 
-                                if (!event.target.value || desired < step || desired > available ||
-                                    !Number.isSafeInteger(Math.round(scaled)) ||
-                                    Math.abs(scaled - Math.round(scaled)) >= 1e-6) {
+                                if (
+                                  !event.target.value ||
+                                  desired < step ||
+                                  desired > available ||
+                                  !Number.isSafeInteger(Math.round(scaled)) ||
+                                  Math.abs(scaled - Math.round(scaled)) >= 1e-6
+                                ) {
                                   return;
                                 }
                                 setChosenMaterials((current) => ({

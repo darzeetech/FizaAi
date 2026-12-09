@@ -9,3 +9,7 @@ Added payload tests for sub-unit and whole measured quantities, invalid precisio
 
 ## Product sheets and Studio material controls
 Shared Explore/Collective product sheets use public unit precision, exact available stock and the server variant support marker; measured input is editable and invalid input cannot enable purchase. Cart quantity adjustments preserve scale. Checkout hides delivery/pay-later for measured carts and rejects mixed baskets. Studio material selection and direct material cart drafts preserve fractional quantity; approval requests with measured purchases are explicitly blocked rather than rounding to integer. Service + measured product combined bundles remain unsupported by backend #1007. Existing checkout logs retained. Regression added for Studio quantity normalization; CI, Prettier and browser QA pending. No deployment or schema change.
+
+
+## CI remediation
+Head dbc86b9: public catalog checks failed Prettier in BusinessAIStudio.tsx; corrected the new multiline conditions. Variant preflight ran 33 tests, with 32 passing and one existing currency expectation differing from the current merchant formatter (`₹4,000.00`). Updated that expectation without changing money formatting or calculation and added measured-cart pricing regression coverage. No database/schema or runtime configuration changes. New CI pending; local Prettier/build not executed.

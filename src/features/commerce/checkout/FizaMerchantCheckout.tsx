@@ -134,7 +134,9 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
 
   const active = queue[index] || null;
   const finished = !active;
-  const hasMeasuredProducts = Boolean(active?.items.some((item) => exactProductPrecision(item) > 0));
+  const hasMeasuredProducts = Boolean(
+    active?.items.some((item) => exactProductPrecision(item) > 0)
+  );
   const estimated = active ? merchantSubtotal(active.items) : null;
   const result = active ? results[active.key] : undefined;
   const hasToken = Boolean(readFizaCustomerToken());
@@ -322,8 +324,10 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
       return;
     }
 
-    if (hasMeasuredProducts && (fulfillment !== 'pickup' ||
-        active.items.some((item) => exactProductPrecision(item) === 0))) {
+    if (
+      hasMeasuredProducts &&
+      (fulfillment !== 'pickup' || active.items.some((item) => exactProductPrecision(item) === 0))
+    ) {
       setError('Please check out measured products separately using pickup.');
 
       return;
@@ -984,22 +988,24 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
                   <section className="rounded-3xl border border-[#E8E2EA] bg-white p-4">
                     <h3 className="text-sm font-extrabold">2. Delivery method</h3>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      {(['pickup', 'delivery'] as const).filter((option) => !hasMeasuredProducts || option === 'pickup').map((option) => (
-                        <button
-                          type="button"
-                          key={option}
-                          disabled={working || Boolean(review)}
-                          aria-pressed={fulfillment === option}
-                          onClick={() => setFulfillment(option)}
-                          className={`rounded-xl border p-3 text-sm font-bold capitalize ${
-                            fulfillment === option
-                              ? 'border-[#5B5FEC] bg-[#F1EFFF]'
-                              : 'border-[#E8E2EA]'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
+                      {(['pickup', 'delivery'] as const)
+                        .filter((option) => !hasMeasuredProducts || option === 'pickup')
+                        .map((option) => (
+                          <button
+                            type="button"
+                            key={option}
+                            disabled={working || Boolean(review)}
+                            aria-pressed={fulfillment === option}
+                            onClick={() => setFulfillment(option)}
+                            className={`rounded-xl border p-3 text-sm font-bold capitalize ${
+                              fulfillment === option
+                                ? 'border-[#5B5FEC] bg-[#F1EFFF]'
+                                : 'border-[#E8E2EA]'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        ))}
                     </div>
                     {fulfillment === 'delivery' && (
                       <div className="mt-3 space-y-2">

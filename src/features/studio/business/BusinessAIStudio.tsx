@@ -1680,6 +1680,7 @@ export default function BusinessAIStudio({
 
       return;
     }
+
     if (
       Object.values(chosenMaterials).some(
         (choice) => choice.mode === 'order' && publicProductPrecision(choice.product) > 0

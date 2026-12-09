@@ -21,3 +21,7 @@ CI on c25b473 still flags BusinessAIStudio.tsx in the public catalog Prettier ch
 
 ## Exact formatter correction
 The public catalog CI diagnostic at head 6598593 (run 48398577011, job 148641664177) emitted a single Prettier difference in BusinessAIStudio.tsx: the imported decimal product helpers must use a multiline import. Applied that exact diff without changing behavior. TypeScript validation ran before the formatting failure; full new CI and browser/payment validation remain pending. No schema, flags, or deployment changes.
+
+
+## Release build lint correction
+Collective staging CI run 48398960753 failed at the production build lint stage. Applied all exact Prettier and blank-line corrections from job 148643039619 to seven affected source files, verifying each replacement against the original source offsets. No business logic, schema, environment or deployment changes. Re-run build and regression tests on the new head; verification pending.

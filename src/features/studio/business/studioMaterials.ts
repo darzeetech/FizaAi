@@ -1,4 +1,8 @@
-import { exactVariantSupported, publicProductPrecision, publicVariantStock } from '../../commerce/cart/createFizaCartDraft';
+import {
+  exactVariantSupported,
+  publicProductPrecision,
+  publicVariantStock,
+} from '../../commerce/cart/createFizaCartDraft';
 
 /**
  * Business Studio uses merchant-authored product variants as design inputs.
@@ -37,9 +41,10 @@ export function normalizeMaterialChoice(choice: StudioMaterialChoice): StudioMat
     pieceId: pieces[0] || null,
     pieceIds: pieces,
     variantId: Number.isSafeInteger(variantId) && variantId > 0 ? variantId : null,
-    quantity: Number.isFinite(Number(choice.quantity)) && Number(choice.quantity) > 0
-      ? Math.min(9999, Number(choice.quantity))
-      : 1,
+    quantity:
+      Number.isFinite(Number(choice.quantity)) && Number(choice.quantity) > 0
+        ? Math.min(9999, Number(choice.quantity))
+        : 1,
   };
 }
 
@@ -95,9 +100,13 @@ export function materialReadyForReview(product: any, selection: StudioMaterialCh
   const quantity = Number(selection.quantity ?? 1);
   const scaled = quantity * 10 ** publicProductPrecision(product);
 
-  return Boolean(variant && quantity > 0 && Number.isSafeInteger(Math.round(scaled)) &&
-    Math.abs(scaled - Math.round(scaled)) < 1e-6 &&
-    Number(publicVariantStock(variant)) >= quantity);
+  return Boolean(
+    variant &&
+      quantity > 0 &&
+      Number.isSafeInteger(Math.round(scaled)) &&
+      Math.abs(scaled - Math.round(scaled)) < 1e-6 &&
+      Number(publicVariantStock(variant)) >= quantity
+  );
 }
 
 /** Public commerce variants already contain a merchant-defined unit string. */

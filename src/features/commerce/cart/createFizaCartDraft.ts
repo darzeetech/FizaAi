@@ -21,7 +21,10 @@ type CreateFizaCartDraftInput = {
 export function exactProductPrecision(item: Pick<FizaCartDraft, 'item' | 'quantityPrecision'>) {
   const precision = Number(item.quantityPrecision ?? 0);
 
-  return item.item.type === 'product' && Number.isInteger(precision) && precision >= 1 && precision <= 3
+  return item.item.type === 'product' &&
+    Number.isInteger(precision) &&
+    precision >= 1 &&
+    precision <= 3
     ? precision
     : 0;
 }
@@ -33,23 +36,29 @@ export function validCartQuantity(
   const precision = exactProductPrecision(item);
   const scaled = quantity * 10 ** precision;
 
-  return Number.isFinite(quantity) &&
+  return (
+    Number.isFinite(quantity) &&
     quantity > 0 &&
     Number.isSafeInteger(Math.round(scaled)) &&
-    Math.abs(scaled - Math.round(scaled)) < 1e-6;
+    Math.abs(scaled - Math.round(scaled)) < 1e-6
+  );
 }
 
 /** Public product metadata is the unit authority, not the display label. */
 export function publicProductPrecision(product: any): number {
   const value = Number(
-    product?.quantity_precision ?? product?.quantityPrecision ?? product?.unit?.quantity_precision ?? 0
+    product?.quantity_precision ??
+      product?.quantityPrecision ??
+      product?.unit?.quantity_precision ??
+      0
   );
 
   return Number.isInteger(value) && value >= 1 && value <= 3 ? value : 0;
 }
 
 export function publicVariantStock(variant: any): number | null {
-  const value = variant?.available_stock_decimal ?? variant?.availableStockDecimal ?? variant?.stock;
+  const value =
+    variant?.available_stock_decimal ?? variant?.availableStockDecimal ?? variant?.stock;
 
   return value == null || !Number.isFinite(Number(value)) ? null : Number(value);
 }

@@ -228,7 +228,10 @@ export default function FizaCommerceItemSheet({
   const isProduct = item?.type === 'product';
   const quantityPrecision = isProduct ? publicProductPrecision(item) : 0;
   const quantityStep = 10 ** -quantityPrecision;
-  const quantityIdentity = { item: { type: item?.type || 'service', id: item?.id, name: item?.name || '' }, quantityPrecision };
+  const quantityIdentity = {
+    item: { type: item?.type || 'service', id: item?.id, name: item?.name || '' },
+    quantityPrecision,
+  };
   const reviewCatalogId = Number(item?.backendId ?? item?.id);
   const canShowVerifiedItemReviews =
     !previewEnabled &&
@@ -251,7 +254,8 @@ export default function FizaCommerceItemSheet({
     return validCartQuantity(quantityIdentity, initial) ? initial : 1;
   });
   const [quantityText, setQuantityText] = useState(() => String(quantity));
-  const quantityInputValid = !quantityPrecision ||
+  const quantityInputValid =
+    !quantityPrecision ||
     (/^\d+(?:\.\d+)?$/.test(quantityText) &&
       validCartQuantity(quantityIdentity, Number(quantityText)) &&
       Number(quantityText) === quantity);
@@ -456,10 +460,12 @@ export default function FizaCommerceItemSheet({
 
     const stock = publicVariantStock(selectedVariant);
 
-    return quantityInputValid &&
+    return (
+      quantityInputValid &&
       validCartQuantity(quantityIdentity, quantity) &&
       (!quantityPrecision || exactVariantSupported(selectedVariant)) &&
-      (stock === null ? !quantityPrecision : stock >= quantity);
+      (stock === null ? !quantityPrecision : stock >= quantity)
+    );
   }, [
     isProduct,
     variantGroups,
@@ -1292,11 +1298,18 @@ export default function FizaCommerceItemSheet({
                     );
                   })}
 
-                  {quantityPrecision > 0 && (!quantityInputValid || (selectedVariant && !exactVariantSupported(selectedVariant))) && (
-                    <p role="status" className="rounded-2xl bg-[#FFF7E8] px-3 py-2.5 text-xs font-bold text-[#8B6418]">
-                      {!quantityInputValid ? 'Enter a valid measured quantity.' : 'Measured product checkout is not available for this variant yet.'}
-                    </p>
-                  )}
+                  {quantityPrecision > 0 &&
+                    (!quantityInputValid ||
+                      (selectedVariant && !exactVariantSupported(selectedVariant))) && (
+                      <p
+                        role="status"
+                        className="rounded-2xl bg-[#FFF7E8] px-3 py-2.5 text-xs font-bold text-[#8B6418]"
+                      >
+                        {!quantityInputValid
+                          ? 'Enter a valid measured quantity.'
+                          : 'Measured product checkout is not available for this variant yet.'}
+                      </p>
+                    )}
                   {!productReady && variantGroups.length > 0 && (
                     <p className="rounded-2xl bg-[#FFF7E8] px-3 py-2.5 text-xs font-bold text-[#8B6418]">
                       Select all required variants to continue.
@@ -1310,7 +1323,10 @@ export default function FizaCommerceItemSheet({
                         type="button"
                         disabled={lockProductConfiguration || quantity <= quantityStep}
                         onClick={() => {
-                          const next = Math.max(quantityStep, Number((quantity - 1).toFixed(quantityPrecision)));
+                          const next = Math.max(
+                            quantityStep,
+                            Number((quantity - 1).toFixed(quantityPrecision))
+                          );
                           setQuantity(next);
                           setQuantityText(String(next));
                         }}
@@ -1330,14 +1346,19 @@ export default function FizaCommerceItemSheet({
                             const raw = event.target.value;
                             setQuantityText(raw);
 
-                            if (/^\d+(?:\.\d+)?$/.test(raw) && validCartQuantity(quantityIdentity, Number(raw))) {
+                            if (
+                              /^\d+(?:\.\d+)?$/.test(raw) &&
+                              validCartQuantity(quantityIdentity, Number(raw))
+                            ) {
                               setQuantity(Number(raw));
                             }
                           }}
                           className="w-20 bg-transparent text-center text-sm font-bold text-[#25223A]"
                         />
                       ) : (
-                        <strong className="min-w-9 text-center text-sm text-[#25223A]">{quantity}</strong>
+                        <strong className="min-w-9 text-center text-sm text-[#25223A]">
+                          {quantity}
+                        </strong>
                       )}
                       <button
                         type="button"
@@ -1348,7 +1369,9 @@ export default function FizaCommerceItemSheet({
                         }
                         onClick={() => {
                           const stock = publicVariantStock(selectedVariant);
-                          const next = Number(Math.min(quantity + 1, stock ?? quantity + 1).toFixed(quantityPrecision));
+                          const next = Number(
+                            Math.min(quantity + 1, stock ?? quantity + 1).toFixed(quantityPrecision)
+                          );
                           setQuantity(next);
                           setQuantityText(String(next));
                         }}

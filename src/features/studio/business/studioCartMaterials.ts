@@ -1,4 +1,7 @@
-import { createFizaCartDraft, publicProductPrecision } from '../../commerce/cart/createFizaCartDraft';
+import {
+  createFizaCartDraft,
+  publicProductPrecision,
+} from '../../commerce/cart/createFizaCartDraft';
 import { materialReadyForReview, selectedSellableVariant } from './studioMaterials';
 import type { StudioMaterialChoice } from './studioMaterials';
 

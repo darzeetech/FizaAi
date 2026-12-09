@@ -860,7 +860,15 @@ export default function FizaCartSurface() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setQuantity(line.lineId, Math.max(10 ** -exactProductPrecision(line), Number((line.quantity - 1).toFixed(exactProductPrecision(line)))))
+                                    setQuantity(
+                                      line.lineId,
+                                      Math.max(
+                                        10 ** -exactProductPrecision(line),
+                                        Number(
+                                          (line.quantity - 1).toFixed(exactProductPrecision(line))
+                                        )
+                                      )
+                                    )
                                   }
                                   className="h-9 w-9 font-bold text-[#5F3055]"
                                   aria-label="Decrease quantity"
@@ -872,7 +880,14 @@ export default function FizaCartSurface() {
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => setQuantity(line.lineId, Number((line.quantity + 1).toFixed(exactProductPrecision(line))))}
+                                  onClick={() =>
+                                    setQuantity(
+                                      line.lineId,
+                                      Number(
+                                        (line.quantity + 1).toFixed(exactProductPrecision(line))
+                                      )
+                                    )
+                                  }
                                   className="h-9 w-9 font-bold text-[#5F3055]"
                                   aria-label="Increase quantity"
                                 >

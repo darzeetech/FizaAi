@@ -23,6 +23,8 @@ export type FizaCartDraft = {
   merchant: FizaCartMerchant;
   item: FizaCartItemRef;
   quantity: number;
+  /** Merchant-provided precision for measured products; absent means whole units. */
+  quantityPrecision?: number;
   configuration: unknown;
   /** Persisted reference identity for service checkout only. */
   serviceImageSources?: FizaServiceImageSource[];

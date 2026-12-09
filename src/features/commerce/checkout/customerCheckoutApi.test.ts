@@ -51,6 +51,39 @@ describe('Fiza multi-merchant customer checkout payload', () => {
     expect(JSON.stringify(body)).not.toMatch(/customer_id|boutique_id|price|amount|currency/i);
   });
 
+  it('preserves measured quantities and rejects mixed or unsupported quantities', () => {
+    const draft = createFizaCartDraft({
+      boutiqueId: 121,
+      portfolioId: null,
+      username: 'boutique-a',
+      item: { id: 755, name: 'Fabric', type: 'product' },
+      quantity: 0.75,
+      quantityPrecision: 3,
+      configuration: { backendVariantId: 920 },
+    });
+
+    expect(buildCustomerCheckoutItems([draft])).toEqual([{
+      origin_type: 'PRODUCT',
+      readymade_outfit_id: 755,
+      readymade_variant_id: 920,
+      quantity_decimal: '0.750',
+    }]);
+    expect(buildCustomerCheckoutItems([{ ...draft, quantity: 2 }])[0])
+      .toHaveProperty('quantity_decimal', '2.000');
+    expect(() => buildCustomerCheckoutItems([{ ...draft, quantity: 0.7501 }])).toThrow();
+    expect(() => buildCustomerCheckoutItems([{ ...draft, quantityPrecision: undefined }])).toThrow();
+    expect(() => buildCustomerCheckoutItems([draft, { ...draft, quantityPrecision: undefined, quantity: 1 }])).toThrow('separately');
+    expect(() => buildCustomerCheckoutPrepareBody({
+      username: 'boutique-a',
+      idempotencyKey: 'decimal-delivery',
+      provider: 'STRIPE',
+      fulfillment: 'delivery',
+      addressId: 1,
+      customer: { first_name: 'Verified', last_name: 'Customer' },
+      items: [draft],
+    })).toThrow('pickup');
+  });
+
   it('preserves piece-specific measurements and real option labels', () => {
     const draft = createFizaCartDraft({
       boutiqueId: 121,

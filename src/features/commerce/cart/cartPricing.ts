@@ -1,5 +1,6 @@
 import { merchantMoney, normalizedBusinessCurrency } from '../pricing/businessCurrency';
 import type { FizaCartDraft } from './types';
+import { validCartQuantity } from './createFizaCartDraft';
 
 export function cartLinePrice(item: FizaCartDraft) {
   const base = Number(item.display?.basePrice);
@@ -10,8 +11,7 @@ export function cartLinePrice(item: FizaCartDraft) {
     base <= 0 ||
     !Number.isFinite(unit) ||
     unit <= 0 ||
-    !Number.isSafeInteger(item.quantity) ||
-    item.quantity <= 0
+    !validCartQuantity(item, item.quantity)
   ) {
     return null;
   }

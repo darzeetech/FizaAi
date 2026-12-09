@@ -57,6 +57,24 @@ describe('Deferred payment initialization', () => {
       )
     ).toThrow();
   });
+  it('accepts server-authorized LIVE on the staging hostname without changing the quote', () => {
+    const reviewed: PreparedCustomerCheckout = { ...quote, payment_mode: 'LIVE' };
+    const started: PreparedCustomerCheckout = {
+      ...payment,
+      payment_mode: 'LIVE',
+      razorpay: { key_id: 'rzp_live_abc', razorpay_order_id: 'order_original' },
+    };
+
+    expect(() => assertPaymentInitializationMatchesQuote(reviewed, started, stage)).not.toThrow();
+    expect(() =>
+      assertPaymentInitializationMatchesQuote(reviewed, { ...payment, payment_mode: 'LIVE' }, stage)
+    ).toThrow();
+    expect(() =>
+      assertPaymentInitializationMatchesQuote(reviewed, { ...started, payment_mode: 'TEST' }, stage)
+    ).toThrow();
+    expect(() => assertPaymentInitializationMatchesQuote(quote, started, stage)).toThrow();
+  });
+
   it('accepts a live Razorpay key on the production API', () => {
     const live = {
       ...payment,

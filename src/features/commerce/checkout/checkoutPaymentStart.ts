@@ -12,6 +12,7 @@ export function assertPaymentInitializationMatchesQuote(
     !reviewed.checkout_session_id ||
     reviewed.checkout_session_id !== started.checkout_session_id ||
     reviewed.provider !== started.provider ||
+    reviewed.payment_mode !== started.payment_mode ||
     reviewed.currency !== started.currency ||
     reviewed.amount !== started.amount ||
     reviewed.items_subtotal !== started.items_subtotal ||
@@ -27,7 +28,12 @@ export function assertPaymentInitializationMatchesQuote(
   if (
     started.provider === 'RAZORPAY' &&
     (!started.razorpay?.razorpay_order_id ||
-      !commercePaymentKeyAllowed('RAZORPAY', started.razorpay?.key_id, apiBase))
+      !commercePaymentKeyAllowed(
+        'RAZORPAY',
+        started.razorpay?.key_id,
+        apiBase,
+        started.payment_mode
+      ))
   ) {
     throw new Error('Razorpay payment was not safely initialized for the configured environment.');
   }
@@ -36,7 +42,12 @@ export function assertPaymentInitializationMatchesQuote(
     started.provider === 'STRIPE' &&
     (!started.stripe?.payment_intent_id ||
       !started.stripe?.client_secret ||
-      !commercePaymentKeyAllowed('STRIPE', started.stripe?.publish_key, apiBase))
+      !commercePaymentKeyAllowed(
+        'STRIPE',
+        started.stripe?.publish_key,
+        apiBase,
+        started.payment_mode
+      ))
   ) {
     throw new Error('Stripe payment was not safely initialized for the configured environment.');
   }

@@ -27,7 +27,8 @@ export function commerceEnvironment(base: string): 'stage' | 'production' | null
 export function commercePaymentKeyAllowed(
   provider: 'RAZORPAY' | 'STRIPE',
   key: unknown,
-  base = process.env.REACT_APP_BASE_API_URL || ''
+  base = process.env.REACT_APP_BASE_API_URL || '',
+  serverMode?: unknown
 ): boolean {
   const environment = commerceEnvironment(base);
 
@@ -35,7 +36,18 @@ export function commercePaymentKeyAllowed(
     return false;
   }
 
-  const mode = environment === 'production' ? 'live' : 'test';
+  // docs/fiza-server-checkout-mode-20261209.md: only the backend can
+  // authorize live payments on the mixed staging-host/production-profile setup.
+  // An older backend with no field retains the original strict hostname rule.
+  if (serverMode !== undefined && serverMode !== 'LIVE' && serverMode !== 'TEST') {
+    return false;
+  }
+  const mode =
+    serverMode === undefined
+      ? environment === 'production'
+        ? 'live'
+        : 'test'
+      : serverMode.toLowerCase();
   const prefix = provider === 'RAZORPAY' ? 'rzp' : 'pk';
 
   return new RegExp('^' + prefix + '_' + mode + '_[A-Za-z0-9]+$').test(key);

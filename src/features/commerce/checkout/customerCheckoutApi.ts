@@ -6,6 +6,7 @@ type CheckoutProvider = 'RAZORPAY' | 'STRIPE' | 'PAY_LATER';
 
 export type CustomerCheckoutCapabilities = {
   currency: string;
+  payment_mode?: 'TEST' | 'LIVE';
   providers: CheckoutProvider[];
   default_provider?: CheckoutProvider;
   razorpay_connected?: boolean;
@@ -17,6 +18,7 @@ export type PreparedCustomerCheckout = {
   checkout_session_id: string;
   status: string;
   provider: CheckoutProvider;
+  payment_mode?: 'TEST' | 'LIVE';
   amount: number;
   shipping_charge: number;
   currency: string;

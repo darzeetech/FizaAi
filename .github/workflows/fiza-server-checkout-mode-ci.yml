@@ -1,0 +1,28 @@
+name: Fiza server checkout mode validation (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/commerce/api/commerceEnvironment*'
+      - 'src/features/commerce/checkout/**'
+      - '.github/workflows/fiza-server-checkout-mode-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit --pretty false
+      - run: npx prettier --check src/features/commerce/api/commerceEnvironment.ts src/features/commerce/api/commerceEnvironment.test.ts src/features/commerce/checkout/customerCheckoutApi.ts src/features/commerce/checkout/paymentGateways.ts src/features/commerce/checkout/checkoutPaymentStart.ts src/features/commerce/checkout/checkoutPaymentStart.test.ts
+      - run: npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/api/commerceEnvironment.test.ts src/features/commerce/checkout/checkoutPaymentStart.test.ts src/features/commerce/checkout/customerCheckoutApi.test.ts src/features/commerce/checkout/checkoutRecovery.test.ts
+        env:
+          CI: 'true'

@@ -47,8 +47,9 @@ export async function payMerchantCheckout(
       throw new Error('Razorpay checkout is not configured for this business.');
     }
 
-    // Use the server-provided merchant key in the configured API environment.
-    if (!commercePaymentKeyAllowed('RAZORPAY', key)) {
+    // Use the provider key only in the server-authorized runtime mode.
+    if (!commercePaymentKeyAllowed('RAZORPAY', key, undefined, prepared.payment_mode)) {
+      console.warn('FIZA_CHECKOUT_PAYMENT_MODE_MISMATCH', { provider: 'RAZORPAY' });
       throw new Error('Razorpay key does not match the configured payment environment.');
     }
     await loadScript('https://checkout.razorpay.com/v1/checkout.js', () =>
@@ -107,7 +108,8 @@ export async function payMerchantCheckout(
     throw new Error('Stripe checkout is not configured for this business.');
   }
 
-  if (!commercePaymentKeyAllowed('STRIPE', data.publish_key)) {
+  if (!commercePaymentKeyAllowed('STRIPE', data.publish_key, undefined, prepared.payment_mode)) {
+    console.warn('FIZA_CHECKOUT_PAYMENT_MODE_MISMATCH', { provider: 'STRIPE' });
     throw new Error('Stripe key does not match the configured payment environment.');
   }
   await loadScript('https://js.stripe.com/v3/', () => Boolean((window as any).Stripe));

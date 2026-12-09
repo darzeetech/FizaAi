@@ -39,6 +39,25 @@ export function validCartQuantity(
     Math.abs(scaled - Math.round(scaled)) < 1e-6;
 }
 
+/** Public product metadata is the unit authority, not the display label. */
+export function publicProductPrecision(product: any): number {
+  const value = Number(
+    product?.quantity_precision ?? product?.quantityPrecision ?? product?.unit?.quantity_precision ?? 0
+  );
+
+  return Number.isInteger(value) && value >= 1 && value <= 3 ? value : 0;
+}
+
+export function publicVariantStock(variant: any): number | null {
+  const value = variant?.available_stock_decimal ?? variant?.availableStockDecimal ?? variant?.stock;
+
+  return value == null || !Number.isFinite(Number(value)) ? null : Number(value);
+}
+
+export function exactVariantSupported(variant: any): boolean {
+  return variant?.online_checkout_supported === true || variant?.onlineCheckoutSupported === true;
+}
+
 export function createFizaCartDraft(input: CreateFizaCartDraftInput): FizaCartDraft {
   const precision = exactProductPrecision(input);
   const quantity = Number(input.quantity ?? 1);

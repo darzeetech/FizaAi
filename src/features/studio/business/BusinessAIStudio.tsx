@@ -1,3 +1,4 @@
+import { publicProductPrecision, publicVariantStock } from '../../commerce/cart/createFizaCartDraft';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FaCheckCircle,
@@ -1676,6 +1677,14 @@ export default function BusinessAIStudio({
 
       return;
     }
+    if (Object.values(chosenMaterials).some((choice) =>
+      choice.mode === 'order' && publicProductPrecision(choice.product) > 0
+    )) {
+      setError('Measured materials must be purchased separately. Design approval with measured materials is not yet supported.');
+
+      return;
+    }
+
     const materialRecords = Object.values(chosenMaterials).map((choice) => ({
       productId: Number(choice.product.backendId || choice.product.id) || null,
       variantId: choice.variantId ? Number(choice.variantId) : null,
@@ -3827,6 +3836,8 @@ export default function BusinessAIStudio({
                       focusedChoice.variantId
                     );
                     const unit = merchantProductUnit(focusedChoice.product, variant);
+                    const precision = publicProductPrecision(focusedChoice.product);
+                    const step = 10 ** -precision;
 
                     return (
                       <div className="space-y-3">
@@ -3858,7 +3869,7 @@ export default function BusinessAIStudio({
                                 {productUnitPriceLabel(focusedChoice.product, item, (amount) =>
                                   merchantMoney(amount, currency)
                                 )}{' '}
-                                · {item.stock}{' '}
+                                · {publicVariantStock(item)}{' '}
                                 {merchantProductUnit(focusedChoice.product, item) || 'units'}{' '}
                                 available
                               </option>
@@ -3879,7 +3890,7 @@ export default function BusinessAIStudio({
                               merchantMoney(amount, currency)
                             )}
                             {' · '}
-                            {variant.stock} {unit || 'units'} available
+                            {publicVariantStock(variant)} {unit || 'units'} available
                           </p>
                         )}
                         {focusedChoice.mode === 'order' && (
@@ -3890,19 +3901,26 @@ export default function BusinessAIStudio({
                             <input
                               id="studio-product-quantity"
                               type="number"
-                              min={1}
-                              max={variant ? Number(variant.stock) : 1}
-                              step={1}
+                              min={step}
+                              max={publicVariantStock(variant) ?? step}
+                              step={step}
                               disabled={!variant}
                               value={focusedChoice.quantity || 1}
                               onChange={(event) => {
-                                const available = Math.floor(Number(variant?.stock) || 1);
-                                const desired = Math.floor(Number(event.target.value) || 1);
+                                const available = publicVariantStock(variant) ?? 0;
+                                const desired = Number(event.target.value);
+                                const scaled = desired * 10 ** precision;
+
+                                if (!event.target.value || desired < step || desired > available ||
+                                    !Number.isSafeInteger(Math.round(scaled)) ||
+                                    Math.abs(scaled - Math.round(scaled)) >= 1e-6) {
+                                  return;
+                                }
                                 setChosenMaterials((current) => ({
                                   ...current,
                                   [focusedProductId]: {
                                     ...current[focusedProductId],
-                                    quantity: Math.max(1, Math.min(available, desired)),
+                                    quantity: desired,
                                   },
                                 }));
                               }}

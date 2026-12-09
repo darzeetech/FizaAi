@@ -1,4 +1,4 @@
-import { createFizaCartDraft } from '../../commerce/cart/createFizaCartDraft';
+import { createFizaCartDraft, publicProductPrecision } from '../../commerce/cart/createFizaCartDraft';
 import { materialReadyForReview, selectedSellableVariant } from './studioMaterials';
 import type { StudioMaterialChoice } from './studioMaterials';
 
@@ -102,7 +102,8 @@ export function buildReadyMaterialCartDrafts(
         portfolioId: merchant.portfolioId,
         username: merchant.username,
         item: { id: product.backendId || product.id, type: 'product', name },
-        quantity: material.quantity || 1,
+        quantity: material.quantity ?? 1,
+        quantityPrecision: publicProductPrecision(product) || undefined,
         configuration: {
           variants: selections,
           backendVariantId: Number(variant.id),

@@ -5,3 +5,7 @@ Adds optional merchant quantity precision to the shared Fiza cart draft; preserv
 
 ## Validation
 Added payload tests for sub-unit and whole measured quantities, invalid precision, mixed cart and delivery rejection. Existing CI and build not yet executed for this branch. Existing checkout logging retained; no customer or payment data added to logs. Do not deploy independently of backend availability. This is the shared cart/checkout contract slice, not complete end-to-end UI enablement.
+
+
+## Product sheets and Studio material controls
+Shared Explore/Collective product sheets use public unit precision, exact available stock and the server variant support marker; measured input is editable and invalid input cannot enable purchase. Cart quantity adjustments preserve scale. Checkout hides delivery/pay-later for measured carts and rejects mixed baskets. Studio material selection and direct material cart drafts preserve fractional quantity; approval requests with measured purchases are explicitly blocked rather than rounding to integer. Service + measured product combined bundles remain unsupported by backend #1007. Existing checkout logs retained. Regression added for Studio quantity normalization; CI, Prettier and browser QA pending. No deployment or schema change.

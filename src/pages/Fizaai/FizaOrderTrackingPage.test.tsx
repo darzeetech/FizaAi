@@ -145,11 +145,9 @@ describe('Fiza customer order tracking', () => {
     globalThis.fetch = jest.fn() as jest.Mock;
   });
 
-  test.each([
-    'https://backend.stage.darzeeapp.com',
-    'https://backend.stage.darzeeapp.com/',
-  ])('uses valid tracking and eligibility URLs with base %s', async (baseUrl) => {
-    process.env.REACT_APP_BASE_API_URL = baseUrl;
+  test.each([false, true])('uses valid tracking URLs (trailing slash: %s)', async (slash) => {
+    const origin = 'https://backend.stage.darzeeapp.com';
+    process.env.REACT_APP_BASE_API_URL = slash ? origin + '/' : origin;
     mockFetchJson(fullOrderResponse);
 
     renderPage('/order_tracking/tracking-123?is_invoice=false');
@@ -214,7 +212,8 @@ describe('Fiza customer order tracking', () => {
     expect(screen.getByText('Chest')).toBeInTheDocument();
     expect(screen.getByText('40')).toBeInTheDocument();
     expect(screen.getByText('Options')).toBeInTheDocument();
-    expect(screen.getByText('Collar')).toBeInTheDocument();
+    // Collar is shown in both financial breakdown and piece options.
+    expect(screen.getAllByText('Collar')).toHaveLength(2);
     expect(screen.getAllByText('Spread').length).toBeGreaterThan(0);
   });
 });

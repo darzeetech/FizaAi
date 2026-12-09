@@ -31,7 +31,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit --pretty false
       - name: Scoped Prettier
-        run: npx prettier --check src/pages/Fizaai/publicDirectoryCardPreview.ts src/pages/Fizaai/publicDirectoryCardPreview.test.ts
+        run: npx prettier --check src/pages/Fizaai/publicDirectoryCardPreview.ts src/pages/Fizaai/publicDirectoryCardPreview.test.ts src/pages/Fizaai/FizaOrderTrackingPage.tsx src/pages/Fizaai/FizaOrderTrackingPage.test.tsx
       - name: Preview, feed and tracking regression tests
         env:
           CI: 'true'

@@ -41,6 +41,7 @@ import {
 import { approvalAddressPayload, type ApprovalAddressDraft } from './approvalRequestAddress';
 import { advancePaymentAction, originalCheckoutAction } from './advancePaymentAction';
 import { boutiqueOrderNumber } from './customerOrderReference';
+import BusinessPolicies from '../../../pages/Fizaai/singlePortfolio/BusinessPolicies';
 
 type Props = {
   username: string;
@@ -1541,6 +1542,9 @@ export default function FizaAiApprovalPanel({
                         <strong>{money(amount, quote.currency)}</strong>
                       </div>
                     ))}
+                    {selected.status === 'APPROVED' && (
+                      <BusinessPolicies key={username} username={username} />
+                    )}
                     {quote.fulfillmentType === 'DELIVERY' && (
                       <div className="rounded-xl bg-[#F8F2F9] p-3 text-xs text-[#5E4C63]">
                         <strong>Merchant-approved delivery</strong>
@@ -1611,12 +1615,20 @@ export default function FizaAiApprovalPanel({
                               {m.mode === 'CUSTOMER_SUPPLIED'
                                 ? 'Customer-supplied material'
                                 : m.productName || 'Merchant fabric'}
-                              {m.variantName ? ' · ' + m.variantName : ''} · Qty {m.quantity || 1}
+                              {m.variantName ? ' · ' + m.variantName : ''} · Qty{' '}
+                              {m.quantityDecimal ?? m.quantity ?? 1}
+                              {m.quantityDecimal != null && m.quantityUnit
+                                ? ' ' + m.quantityUnit
+                                : ''}
                             </span>
                             <strong>
-                              {m.mode === 'PURCHASE' && m.unitPrice != null
-                                ? money(m.unitPrice * (m.quantity || 1), quote.currency)
-                                : 'Not charged'}
+                              {m.mode === 'PURCHASE' &&
+                              m.quantityDecimal != null &&
+                              m.lineSubtotal != null
+                                ? money(m.lineSubtotal, quote.currency)
+                                : m.mode === 'PURCHASE' && m.unitPrice != null
+                                  ? money(m.unitPrice * (m.quantity || 1), quote.currency)
+                                  : 'Not charged'}
                             </strong>
                           </div>
                         ))}

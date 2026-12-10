@@ -98,11 +98,20 @@ export type MerchantApprovedQuote = {
   instructions?: string;
   materialsSubtotal?: number;
   serviceSubtotal?: number;
+  purchasedProductTax?: number;
+  priceTaxMode?: string;
   materials?: Array<{
     productName?: string;
     variantName?: string;
     mode?: string;
     quantity?: number;
+    quantityDecimal?: string;
+    quantityPrecision?: number;
+    quantityUnit?: string;
+    lineSubtotal?: number;
+    lineTax?: number;
+    lineTotal?: number;
+    currency?: string;
     pieceIds?: string[];
     unitPrice?: number;
   }>;
@@ -244,6 +253,131 @@ export function submittedCustomerQuote(
   return quote as CustomerSubmittedQuote;
 }
 
+/**
+ * docs/fiza-ai-approval-decimal-quote-20261209.md
+ * Measured quotes carry server-frozen net, tax and gross amounts. Never
+ * reconstruct those amounts from the old integer quantity or a display price.
+ * Read-only validation: the backend still owns quote acceptance and payment.
+ */
+function exactPurchaseLinesReconcile(q: Record<string, any>): boolean {
+  const cents = (value: unknown): number | null => {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      return null;
+    }
+
+    const minor = Math.round(value * 100);
+
+    return Number.isSafeInteger(minor) && Math.abs(value * 100 - minor) < 0.0001
+      ? minor
+      : null;
+  };
+  const rows = q.materials;
+
+  if (
+    !Array.isArray(rows) ||
+    !rows.length ||
+    rows.length > 30 ||
+    (q.priceTaxMode !== undefined && q.priceTaxMode !== 'EXCLUSIVE_COMPONENTS_V1')
+  ) {
+    return false;
+  }
+
+  let net = 0;
+  let tax = 0;
+  const variants = new Set<number>();
+
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') {
+      return false;
+    }
+
+    const measured = row.quantityDecimal != null || row.quantity_decimal != null;
+
+    if (row.mode !== 'PURCHASE') {
+      if (measured) {
+        return false;
+      }
+
+      continue;
+    }
+
+    if (
+      typeof row.productId !== 'number' ||
+      !id(row.productId) ||
+      typeof row.variantId !== 'number' ||
+      !id(row.variantId) ||
+      variants.has(row.variantId) ||
+      row.currency !== q.currency ||
+      !Number.isFinite(row.unitPrice) ||
+      row.unitPrice <= 0
+    ) {
+      return false;
+    }
+
+    variants.add(row.variantId);
+
+    if (measured) {
+      const match =
+        typeof row.quantityDecimal === 'string'
+          ? /^(0|[1-9][0-9]{0,14})(?:\.([0-9]{1,3}))?$/.exec(row.quantityDecimal)
+          : null;
+
+      if (
+        !match ||
+        row.quantity_decimal != null ||
+        row.quantity != null ||
+        !Number.isInteger(row.quantityPrecision) ||
+        row.quantityPrecision < 1 ||
+        row.quantityPrecision > 3 ||
+        (match[2] || '').length > row.quantityPrecision ||
+        !/[1-9]/.test(row.quantityDecimal) ||
+        typeof row.quantityUnit !== 'string' ||
+        !row.quantityUnit.trim()
+      ) {
+        return false;
+      }
+    } else if (
+      row.quantityPrecision !== 0 ||
+      !Number.isSafeInteger(row.quantity) ||
+      row.quantity < 1 ||
+      row.quantity > 9999
+    ) {
+      return false;
+    }
+
+    const lineNet = cents(row.lineSubtotal);
+    const lineTax = cents(row.lineTax);
+    const lineGross = cents(row.lineTotal);
+
+    if (
+      lineNet === null ||
+      lineTax === null ||
+      lineGross === null ||
+      lineNet + lineTax !== lineGross ||
+      (!measured && cents(row.unitPrice * row.quantity) !== lineNet)
+    ) {
+      return false;
+    }
+
+    net += lineNet;
+    tax += lineTax;
+  }
+
+  const service = cents(q.serviceSubtotal);
+  const quotedTax = cents(q.tax);
+
+  return (
+    Number.isSafeInteger(net) &&
+    Number.isSafeInteger(tax) &&
+    net === cents(q.materialsSubtotal) &&
+    tax === cents(q.purchasedProductTax) &&
+    quotedTax !== null &&
+    quotedTax >= tax &&
+    service !== null &&
+    service + net === cents(q.subtotal)
+  );
+}
+
 export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApprovedQuote | null {
   if (
     !['APPROVED', 'CHECKED_OUT'].includes(approval.status) ||
@@ -275,7 +409,17 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
     return null;
   }
 
-  if (q.materialsSubtotal != null || q.serviceSubtotal != null) {
+  const hasExactPurchase =
+    Array.isArray(q.materials) &&
+    q.materials.some(
+      (row: any) => row?.quantityDecimal != null || row?.quantity_decimal != null
+    );
+
+  if (hasExactPurchase) {
+    if (!exactPurchaseLinesReconcile(q)) {
+      return null;
+    }
+  } else if (q.materialsSubtotal != null || q.serviceSubtotal != null) {
     if (
       typeof q.materialsSubtotal !== 'number' ||
       typeof q.serviceSubtotal !== 'number' ||

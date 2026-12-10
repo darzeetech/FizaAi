@@ -471,3 +471,123 @@ describe('Older saved design approval lookup', () => {
     expect(canonicalApprovalPayload(original)).not.toBe(canonicalApprovalPayload(changed));
   });
 });
+
+describe('Measured approved quotation compatibility', () => {
+  const fabric = {
+    mode: 'PURCHASE',
+    productId: 22,
+    variantId: 9,
+    productName: 'Fabric',
+    quantityDecimal: '2.500',
+    quantityPrecision: 3,
+    quantityUnit: 'Meter (m)',
+    unitPrice: 100,
+    lineSubtotal: 250,
+    lineTax: 12.5,
+    lineTotal: 262.5,
+    currency: 'INR',
+  };
+  const buttons = {
+    mode: 'PURCHASE',
+    productId: 23,
+    variantId: 10,
+    productName: 'Buttons',
+    quantity: 6,
+    quantityPrecision: 0,
+    unitPrice: 10,
+    lineSubtotal: 60,
+    lineTax: 0,
+    lineTotal: 60,
+    currency: 'INR',
+  };
+  const proposal = {
+    sourceServiceId: 123,
+    priceTaxMode: 'EXCLUSIVE_COMPONENTS_V1',
+    materials: [fabric, buttons],
+    serviceSubtotal: 200,
+    materialsSubtotal: 310,
+    subtotal: 510,
+    purchasedProductTax: 12.5,
+    tax: 12.5,
+    delivery: 0,
+    discount: 70,
+    total: 452.5,
+    requiredAdvance: 100,
+    currency: 'INR',
+    fulfillmentType: 'PICKUP',
+  };
+  const approval = (patch: Record<string, unknown> = {}) => ({
+    ...quote,
+    approvedTotal: 452.5,
+    requiredAdvance: 100,
+    approvedProposalJson: JSON.stringify({ ...proposal, ...patch }),
+  });
+
+  it('retains signed decimal quantity, unit and subtotal alongside whole-unit materials', () => {
+    const reviewed = reviewedMerchantQuote(approval());
+
+    expect(reviewed?.materials?.[0].quantityDecimal).toBe('2.500');
+    expect(reviewed?.materials?.[0].quantityUnit).toBe('Meter (m)');
+    expect(reviewed?.materials?.[0].lineSubtotal).toBe(250);
+    expect(reviewed?.materials?.[1].quantity).toBe(6);
+    expect(reviewed?.purchasedProductTax).toBe(12.5);
+    expect(reviewed?.total).toBe(452.5);
+  });
+
+  it('uses the signed line subtotal rather than recalculating the display unit price', () => {
+    const rounded = {
+      ...fabric,
+      quantityDecimal: '0.375',
+      unitPrice: 99.99,
+      lineSubtotal: 37.5,
+      lineTax: 1.88,
+      lineTotal: 39.38,
+    };
+    const adjusted = {
+      ...proposal,
+      materials: [rounded, buttons],
+      materialsSubtotal: 97.5,
+      subtotal: 297.5,
+      purchasedProductTax: 1.88,
+      tax: 1.88,
+      discount: 0,
+      total: 299.38,
+    };
+
+    expect(
+      reviewedMerchantQuote({
+        ...approval(adjusted),
+        approvedTotal: 299.38,
+      })?.materials?.[0].lineSubtotal
+    ).toBe(37.5);
+  });
+
+  it.each([
+    { quantity: 1 },
+    { quantityDecimal: 2.5 },
+    { quantityDecimal: '2.5001' },
+    { quantityDecimal: '0.000' },
+    { quantityPrecision: 1 },
+    { quantityUnit: '' },
+    { lineSubtotal: null },
+    { lineTax: 13 },
+    { currency: 'USD' },
+  ])('rejects malformed measured material %j', (patch) => {
+    expect(
+      reviewedMerchantQuote(approval({ materials: [{ ...fabric, ...patch }, buttons] }))
+    ).toBeNull();
+  });
+
+  it('rejects a changed whole line, tax floor, duplicate variant and unsupported price mode', () => {
+    expect(
+      reviewedMerchantQuote(approval({ materials: [fabric, { ...buttons, lineTotal: 59 }] }))
+    ).toBeNull();
+    expect(reviewedMerchantQuote(approval({ purchasedProductTax: 10 }))).toBeNull();
+    expect(
+      reviewedMerchantQuote(approval({ materials: [fabric, { ...buttons, variantId: 9 }] }))
+    ).toBeNull();
+    expect(
+      reviewedMerchantQuote(approval({ priceTaxMode: 'INCLUSIVE_COMPONENTS_V1' }))
+    ).toBeNull();
+  });
+});

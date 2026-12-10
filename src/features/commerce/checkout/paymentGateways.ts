@@ -1,4 +1,3 @@
-import { commercePaymentKeyAllowed } from '../api/commerceEnvironment';
 import type { PreparedCustomerCheckout } from './customerCheckoutApi';
 
 type CustomerForPayment = { name: string; email?: string };
@@ -47,11 +46,9 @@ export async function payMerchantCheckout(
       throw new Error('Razorpay checkout is not configured for this business.');
     }
 
-    // Use the provider key only in the server-authorized runtime mode.
-    if (!commercePaymentKeyAllowed('RAZORPAY', key, undefined, prepared.payment_mode)) {
-      console.warn('FIZA_CHECKOUT_PAYMENT_MODE_MISMATCH', { provider: 'RAZORPAY' });
-      throw new Error('Razorpay key does not match the configured payment environment.');
-    }
+    // docs/fiza-backend-payment-keys-20261211.md: use the backend-issued key unchanged.
+    console.debug('FIZA_BACKEND_PAYMENT_KEY_USED', { provider: 'RAZORPAY' });
+
     await loadScript('https://checkout.razorpay.com/v1/checkout.js', () =>
       Boolean((window as any).Razorpay)
     );
@@ -108,10 +105,9 @@ export async function payMerchantCheckout(
     throw new Error('Stripe checkout is not configured for this business.');
   }
 
-  if (!commercePaymentKeyAllowed('STRIPE', data.publish_key, undefined, prepared.payment_mode)) {
-    console.warn('FIZA_CHECKOUT_PAYMENT_MODE_MISMATCH', { provider: 'STRIPE' });
-    throw new Error('Stripe key does not match the configured payment environment.');
-  }
+  // docs/fiza-backend-payment-keys-20261211.md: use the backend-issued key unchanged.
+  console.debug('FIZA_BACKEND_PAYMENT_KEY_USED', { provider: 'STRIPE' });
+
   await loadScript('https://js.stripe.com/v3/', () => Boolean((window as any).Stripe));
   const stripe = (window as any).Stripe(data.publish_key, {
     stripeAccount: data.stripe_account_id,

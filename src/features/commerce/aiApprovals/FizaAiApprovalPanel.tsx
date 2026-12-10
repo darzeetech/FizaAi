@@ -41,6 +41,7 @@ import {
 import { approvalAddressPayload, type ApprovalAddressDraft } from './approvalRequestAddress';
 import { advancePaymentAction, originalCheckoutAction } from './advancePaymentAction';
 import { boutiqueOrderNumber } from './customerOrderReference';
+import BusinessPolicies from '../../../pages/Fizaai/singlePortfolio/BusinessPolicies';
 
 type Props = {
   username: string;
@@ -1541,6 +1542,9 @@ export default function FizaAiApprovalPanel({
                         <strong>{money(amount, quote.currency)}</strong>
                       </div>
                     ))}
+                    {selected.status === 'APPROVED' && (
+                      <BusinessPolicies key={username} username={username} />
+                    )}
                     {quote.fulfillmentType === 'DELIVERY' && (
                       <div className="rounded-xl bg-[#F8F2F9] p-3 text-xs text-[#5E4C63]">
                         <strong>Merchant-approved delivery</strong>

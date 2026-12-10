@@ -33,6 +33,7 @@ import { readFizaCheckoutOwner } from './checkoutOwner';
 import { assertCheckoutPriceReview } from './checkoutPriceReview';
 import { assertPaymentInitializationMatchesQuote } from './checkoutPaymentStart';
 import PublicCommerceReviews from '../reviews/PublicCommerceReviews';
+import BusinessPolicies from '../../../pages/Fizaai/singlePortfolio/BusinessPolicies';
 
 type Props = {
   keys: string[];
@@ -1159,6 +1160,7 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
                         </div>
                       )}
                     </div>
+                    <BusinessPolicies key={active.username} username={active.username} />
                     {phase && (
                       <p role="status" className="mt-3 text-xs text-[#5B5FEC]">
                         {phase}

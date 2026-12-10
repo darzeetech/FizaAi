@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getPublicCommerce } from '../api/publicCommerceRead';
 import { catalogItemDescription } from '../catalog/itemDescription';
+import BusinessPolicies from '../../../pages/Fizaai/singlePortfolio/BusinessPolicies';
 import { merchantMoney, normalizedBusinessCurrency } from '../pricing/businessCurrency';
 import { normalizePieceConfig, type PieceConfig } from './normalizePieceConfig';
 import FizaPdpGallery from './FizaPdpGallery';
@@ -1184,6 +1185,10 @@ export default function FizaCommerceItemSheet({
                     {description}
                   </p>
                 </section>
+              )}
+
+              {merchant.customerSafe && merchant.username && (
+                <BusinessPolicies key={merchant.username} username={merchant.username} />
               )}
 
               {socialActions && presentation === 'collective' && (

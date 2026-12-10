@@ -95,3 +95,8 @@ describe('Business Studio materials without backend writes', () => {
     ).toBe(true);
   });
 });
+
+// docs/fiza-decimal-customer-checkout-20261209.md
+it('preserves sub-unit studio material quantities without integer rounding', () => {
+  expect(normalizeMaterialChoice({ id: 'fabric', mode: 'order', pieceId: null, quantity: 0.75 }).quantity).toBe(0.75);
+});

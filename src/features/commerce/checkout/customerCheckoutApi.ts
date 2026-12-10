@@ -1,3 +1,4 @@
+import { exactProductPrecision, validCartQuantity } from '../cart/createFizaCartDraft';
 import { commerceEnvironment } from '../api/commerceEnvironment';
 import { getValueFromLocalStorage } from '../../../utils/common';
 import type { FizaCartDraft } from '../cart/types';
@@ -307,10 +308,16 @@ function buildMeasurements(item: FizaCartDraft): any | null {
  * are never trusted from browser cart state.
  */
 export function buildCustomerCheckoutItems(items: FizaCartDraft[]): any[] {
+  const measured = items.some((item) => exactProductPrecision(item) > 0);
+
+  if (measured && !items.every((item) => exactProductPrecision(item) > 0)) {
+    throw new Error('Please check out measured products separately from other items.');
+  }
+
   return items.map((item) => {
     const id = positiveId(item.item.id);
 
-    if (!id || item.quantity < 1 || !Number.isSafeInteger(item.quantity)) {
+    if (!id || !validCartQuantity(item, item.quantity)) {
       throw new Error(`Invalid Darzee cart item: ${item.item.name}.`);
     }
 
@@ -325,7 +332,9 @@ export function buildCustomerCheckoutItems(items: FizaCartDraft[]): any[] {
         origin_type: 'PRODUCT',
         readymade_outfit_id: id,
         readymade_variant_id: variantId,
-        quantity: item.quantity,
+        ...(exactProductPrecision(item)
+          ? { quantity_decimal: item.quantity.toFixed(exactProductPrecision(item)) }
+          : { quantity: item.quantity }),
       };
     }
 
@@ -412,6 +421,13 @@ type CustomerCheckoutPrepareArgs = {
 
 /** Pure contract builder: the opt-in is visible and testable without network access. */
 export function buildCustomerCheckoutPrepareBody(args: CustomerCheckoutPrepareArgs) {
+  if (
+    args.items.some((item) => exactProductPrecision(item) > 0) &&
+    (args.fulfillment !== 'pickup' || args.provider === 'PAY_LATER')
+  ) {
+    throw new Error('Measured products currently require pickup and online payment.');
+  }
+
   return {
     idempotency_key: args.idempotencyKey,
     payment_provider: args.provider,

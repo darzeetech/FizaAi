@@ -11,7 +11,13 @@ import { isSafeUploadedItemImage, prepareItemImageReference } from './clientImag
 import FizaMeasurementReference from './FizaMeasurementReference';
 import FizaOptionImage from './FizaOptionImage';
 import { commerceApiPaths } from '../api/paths';
-import { createFizaCartDraft } from '../cart/createFizaCartDraft';
+import {
+  createFizaCartDraft,
+  exactVariantSupported,
+  publicProductPrecision,
+  publicVariantStock,
+  validCartQuantity,
+} from '../cart/createFizaCartDraft';
 import { useFizaCart } from '../cart/FizaCartContext';
 import type { FizaCartDraft } from '../cart/types';
 import { getPreviewServicePieceConfiguration } from '../preview/previewCommerce';
@@ -220,6 +226,12 @@ export default function FizaCommerceItemSheet({
   const primaryImage = images[0] || '';
   const currency = normalizedBusinessCurrency(item?.currency) || '';
   const isProduct = item?.type === 'product';
+  const quantityPrecision = isProduct ? publicProductPrecision(item) : 0;
+  const quantityStep = 10 ** -quantityPrecision;
+  const quantityIdentity = {
+    item: { type: item?.type || 'service', id: item?.id, name: item?.name || '' },
+    quantityPrecision,
+  };
   const reviewCatalogId = Number(item?.backendId ?? item?.id);
   const canShowVerifiedItemReviews =
     !previewEnabled &&
@@ -236,9 +248,18 @@ export default function FizaCommerceItemSheet({
       : '');
   const pieces = useMemo(() => (Array.isArray(item?.pieces) ? item.pieces : []), [item]);
 
-  const [quantity, setQuantity] = useState(() =>
-    Math.max(1, Math.min(9999, Math.floor(Number(initialProductQuantity) || 1)))
-  );
+  const [quantity, setQuantity] = useState(() => {
+    const initial = Number(initialProductQuantity);
+
+    return validCartQuantity(quantityIdentity, initial) ? initial : 1;
+  });
+  const [quantityText, setQuantityText] = useState(() => String(quantity));
+  const quantityInputValid =
+    !quantityPrecision ||
+    (/^\d+(?:\.\d+)?$/.test(quantityText) &&
+      validCartQuantity(quantityIdentity, Number(quantityText)) &&
+      Number(quantityText) === quantity);
+
   const [productSelections, setProductSelections] = useState<Record<string, string>>(() =>
     selectionsFromMerchantVariant(item, initialProductVariantId)
   );
@@ -437,9 +458,14 @@ export default function FizaCommerceItemSheet({
       return false;
     }
 
-    const stock = selectedVariant?.stock;
+    const stock = publicVariantStock(selectedVariant);
 
-    return stock === null || stock === undefined || Number(stock) >= quantity;
+    return (
+      quantityInputValid &&
+      validCartQuantity(quantityIdentity, quantity) &&
+      (!quantityPrecision || exactVariantSupported(selectedVariant)) &&
+      (stock === null ? !quantityPrecision : stock >= quantity)
+    );
   }, [
     isProduct,
     variantGroups,
@@ -447,6 +473,8 @@ export default function FizaCommerceItemSheet({
     productSelections,
     selectedVariant,
     quantity,
+    quantityPrecision,
+    quantityInputValid,
   ]);
 
   const activePieceIndex = Math.max(
@@ -779,6 +807,7 @@ export default function FizaCommerceItemSheet({
         name: item?.name || item?.title || 'Shop item',
       },
       quantity,
+      quantityPrecision: quantityPrecision || undefined,
       configuration: currentConfiguration(),
       serviceImageSources,
       display: {
@@ -1269,6 +1298,18 @@ export default function FizaCommerceItemSheet({
                     );
                   })}
 
+                  {quantityPrecision > 0 &&
+                    (!quantityInputValid ||
+                      (selectedVariant && !exactVariantSupported(selectedVariant))) && (
+                      <p
+                        role="status"
+                        className="rounded-2xl bg-[#FFF7E8] px-3 py-2.5 text-xs font-bold text-[#8B6418]"
+                      >
+                        {!quantityInputValid
+                          ? 'Enter a valid measured quantity.'
+                          : 'Measured product checkout is not available for this variant yet.'}
+                      </p>
+                    )}
                   {!productReady && variantGroups.length > 0 && (
                     <p className="rounded-2xl bg-[#FFF7E8] px-3 py-2.5 text-xs font-bold text-[#8B6418]">
                       Select all required variants to continue.
@@ -1280,24 +1321,60 @@ export default function FizaCommerceItemSheet({
                     <div className="flex items-center rounded-full border border-[#DDD7E0]">
                       <button
                         type="button"
-                        disabled={lockProductConfiguration || quantity <= 1}
-                        onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                        disabled={lockProductConfiguration || quantity <= quantityStep}
+                        onClick={() => {
+                          const next = Math.max(
+                            quantityStep,
+                            Number((quantity - 1).toFixed(quantityPrecision))
+                          );
+                          setQuantity(next);
+                          setQuantityText(String(next));
+                        }}
                         className="h-11 w-11 text-lg font-bold text-[#5F3055] disabled:opacity-30"
                         aria-label="Decrease quantity"
                       >
                         −
                       </button>
-                      <strong className="min-w-9 text-center text-sm text-[#25223A]">
-                        {quantity}
-                      </strong>
+                      {quantityPrecision ? (
+                        <input
+                          aria-label="Measured product quantity"
+                          inputMode="decimal"
+                          type="text"
+                          disabled={lockProductConfiguration}
+                          value={quantityText}
+                          onChange={(event) => {
+                            const raw = event.target.value;
+                            setQuantityText(raw);
+
+                            if (
+                              /^\d+(?:\.\d+)?$/.test(raw) &&
+                              validCartQuantity(quantityIdentity, Number(raw))
+                            ) {
+                              setQuantity(Number(raw));
+                            }
+                          }}
+                          className="w-20 bg-transparent text-center text-sm font-bold text-[#25223A]"
+                        />
+                      ) : (
+                        <strong className="min-w-9 text-center text-sm text-[#25223A]">
+                          {quantity}
+                        </strong>
+                      )}
                       <button
                         type="button"
                         disabled={
                           lockProductConfiguration ||
-                          (selectedVariant?.stock != null &&
-                            quantity >= Number(selectedVariant.stock))
+                          (publicVariantStock(selectedVariant) !== null &&
+                            quantity >= Number(publicVariantStock(selectedVariant)))
                         }
-                        onClick={() => setQuantity((current) => current + 1)}
+                        onClick={() => {
+                          const stock = publicVariantStock(selectedVariant);
+                          const next = Number(
+                            Math.min(quantity + 1, stock ?? quantity + 1).toFixed(quantityPrecision)
+                          );
+                          setQuantity(next);
+                          setQuantityText(String(next));
+                        }}
                         className="h-11 w-11 text-lg font-bold text-[#5F3055] disabled:opacity-30"
                         aria-label="Increase quantity"
                       >

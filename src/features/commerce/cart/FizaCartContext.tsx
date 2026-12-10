@@ -1,3 +1,4 @@
+import { exactProductPrecision, validCartQuantity } from './createFizaCartDraft';
 import {
   createContext,
   useCallback,
@@ -248,17 +249,20 @@ export function FizaCartProvider({
   }, []);
 
   const setQuantity = useCallback((lineId: string, quantity: number) => {
-    const nextQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
-
     setItems((current) =>
-      current.map((item) =>
-        item.lineId === lineId
-          ? {
-              ...item,
-              quantity: nextQuantity,
-            }
-          : item
-      )
+      current.map((item) => {
+        if (item.lineId !== lineId) {
+          return item;
+        }
+
+        const precision = exactProductPrecision(item);
+        const factor = 10 ** precision;
+        const nextQuantity = Math.max(1 / factor, Number(quantity));
+
+        return validCartQuantity(item, nextQuantity)
+          ? { ...item, quantity: Math.round(nextQuantity * factor) / factor }
+          : item;
+      })
     );
   }, []);
 

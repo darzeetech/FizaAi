@@ -3,6 +3,7 @@ import { FaArrowLeft, FaCheckCircle, FaLock, FaShoppingBag } from 'react-icons/f
 
 import { useFizaCart, type FizaCartLine, type FizaCartViewGroup } from '../cart/FizaCartContext';
 import { cartLinePrice, displayMoney, merchantSubtotal } from '../cart/cartPricing';
+import { exactProductPrecision } from '../cart/createFizaCartDraft';
 import { validateCurrentProductPrices } from './productPricePreflight';
 import { normalizedBusinessCurrency } from '../pricing/businessCurrency';
 import {
@@ -133,13 +134,17 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
 
   const active = queue[index] || null;
   const finished = !active;
+  const hasMeasuredProducts = Boolean(
+    active?.items.some((item) => exactProductPrecision(item) > 0)
+  );
   const estimated = active ? merchantSubtotal(active.items) : null;
   const result = active ? results[active.key] : undefined;
   const hasToken = Boolean(readFizaCustomerToken());
   const countPlaced = Object.values(results).filter((value) => value.status === 'placed').length;
   const providers = (capabilities?.providers || []).filter(
     (value): value is 'RAZORPAY' | 'STRIPE' | 'PAY_LATER' =>
-      ['RAZORPAY', 'STRIPE', 'PAY_LATER'].includes(value)
+      ['RAZORPAY', 'STRIPE', 'PAY_LATER'].includes(value) &&
+      (!hasMeasuredProducts || value !== 'PAY_LATER')
   );
 
   useEffect(() => {
@@ -195,7 +200,9 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
         }
         setCapabilities(cap);
         const options = Array.isArray(cap?.providers) ? cap.providers : [];
-        const defaultProvider = cap.default_provider || options[0];
+        const defaultProvider = hasMeasuredProducts
+          ? options.find((option) => option !== 'PAY_LATER')
+          : cap.default_provider || options[0];
 
         if (defaultProvider && ['RAZORPAY', 'STRIPE', 'PAY_LATER'].includes(defaultProvider)) {
           setProvider(defaultProvider);
@@ -313,6 +320,15 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
 
     if (!hasToken) {
       setError('Sign in to Fiza and verify your phone before checkout.');
+
+      return;
+    }
+
+    if (
+      hasMeasuredProducts &&
+      (fulfillment !== 'pickup' || active.items.some((item) => exactProductPrecision(item) === 0))
+    ) {
+      setError('Please check out measured products separately using pickup.');
 
       return;
     }
@@ -972,22 +988,24 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
                   <section className="rounded-3xl border border-[#E8E2EA] bg-white p-4">
                     <h3 className="text-sm font-extrabold">2. Delivery method</h3>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      {(['pickup', 'delivery'] as const).map((option) => (
-                        <button
-                          type="button"
-                          key={option}
-                          disabled={working || Boolean(review)}
-                          aria-pressed={fulfillment === option}
-                          onClick={() => setFulfillment(option)}
-                          className={`rounded-xl border p-3 text-sm font-bold capitalize ${
-                            fulfillment === option
-                              ? 'border-[#5B5FEC] bg-[#F1EFFF]'
-                              : 'border-[#E8E2EA]'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
+                      {(['pickup', 'delivery'] as const)
+                        .filter((option) => !hasMeasuredProducts || option === 'pickup')
+                        .map((option) => (
+                          <button
+                            type="button"
+                            key={option}
+                            disabled={working || Boolean(review)}
+                            aria-pressed={fulfillment === option}
+                            onClick={() => setFulfillment(option)}
+                            className={`rounded-xl border p-3 text-sm font-bold capitalize ${
+                              fulfillment === option
+                                ? 'border-[#5B5FEC] bg-[#F1EFFF]'
+                                : 'border-[#E8E2EA]'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        ))}
                     </div>
                     {fulfillment === 'delivery' && (
                       <div className="mt-3 space-y-2">

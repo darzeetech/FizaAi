@@ -26,7 +26,24 @@ describe('Fiza cart price estimates', () => {
       amount: 4000,
       currency: 'INR',
     });
-    expect(displayMoney(4000, '₹')).toBe('₹4,000');
+    expect(displayMoney(4000, '₹')).toBe('₹4,000.00');
+  });
+
+  it('prices measured product quantities without whole-unit rounding', () => {
+    const measured = createFizaCartDraft({
+      boutiqueId: 1,
+      portfolioId: 1,
+      username: 'merchant',
+      item: { id: 99, name: 'Fabric', type: 'product' },
+      configuration: { backendVariantId: 12 },
+      quantity: 0.75,
+      quantityPrecision: 3,
+      display: { imageUrl: '', currency: 'INR', basePrice: 200, unitPrice: 200 },
+    });
+
+    expect(cartLinePrice(measured)).toBe(150);
+    expect(merchantSubtotal([measured])).toEqual({ amount: 150, currency: 'INR' });
+    expect(cartLinePrice({ ...measured, quantity: 0.7501 })).toBeNull();
   });
 
   it('rejects missing business currencies rather than defaulting to rupees', () => {

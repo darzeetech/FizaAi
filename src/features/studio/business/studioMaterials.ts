@@ -1,3 +1,9 @@
+import {
+  exactVariantSupported,
+  publicProductPrecision,
+  publicVariantStock,
+} from '../../commerce/cart/createFizaCartDraft';
+
 /**
  * Business Studio uses merchant-authored product variants as design inputs.
  * This is NOT a stock reservation or a merchant approval contract.
@@ -35,7 +41,10 @@ export function normalizeMaterialChoice(choice: StudioMaterialChoice): StudioMat
     pieceId: pieces[0] || null,
     pieceIds: pieces,
     variantId: Number.isSafeInteger(variantId) && variantId > 0 ? variantId : null,
-    quantity: Math.max(1, Math.min(9999, Math.floor(Number(choice.quantity) || 1))),
+    quantity:
+      Number.isFinite(Number(choice.quantity)) && Number(choice.quantity) > 0
+        ? Math.min(9999, Number(choice.quantity))
+        : 1,
   };
 }
 
@@ -58,9 +67,9 @@ export function sellableVariants(product: any): any[] {
       Number(variant.price ?? variant.selling_price) > 0 &&
       // Only explicitly positive stock counts as confirmed available in Studio.
       // Null/unspecified stock must be resolved by the real checkout contract.
-      variant.stock != null &&
-      Number.isFinite(Number(variant.stock)) &&
-      Number(variant.stock) > 0
+      (publicProductPrecision(product) === 0 || exactVariantSupported(variant)) &&
+      publicVariantStock(variant) !== null &&
+      Number(publicVariantStock(variant)) > 0
   );
 }
 
@@ -88,7 +97,16 @@ export function materialReadyForReview(product: any, selection: StudioMaterialCh
   }
   const variant = selectedSellableVariant(product, selection.variantId);
 
-  return Boolean(variant && Number(variant.stock) >= Number(selection.quantity || 1));
+  const quantity = Number(selection.quantity ?? 1);
+  const scaled = quantity * 10 ** publicProductPrecision(product);
+
+  return Boolean(
+    variant &&
+      quantity > 0 &&
+      Number.isSafeInteger(Math.round(scaled)) &&
+      Math.abs(scaled - Math.round(scaled)) < 1e-6 &&
+      Number(publicVariantStock(variant)) >= quantity
+  );
 }
 
 /** Public commerce variants already contain a merchant-defined unit string. */

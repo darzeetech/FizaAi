@@ -1611,12 +1611,20 @@ export default function FizaAiApprovalPanel({
                               {m.mode === 'CUSTOMER_SUPPLIED'
                                 ? 'Customer-supplied material'
                                 : m.productName || 'Merchant fabric'}
-                              {m.variantName ? ' · ' + m.variantName : ''} · Qty {m.quantity || 1}
+                              {m.variantName ? ' · ' + m.variantName : ''} · Qty{' '}
+                              {m.quantityDecimal ?? m.quantity ?? 1}
+                              {m.quantityDecimal != null && m.quantityUnit
+                                ? ' ' + m.quantityUnit
+                                : ''}
                             </span>
                             <strong>
-                              {m.mode === 'PURCHASE' && m.unitPrice != null
-                                ? money(m.unitPrice * (m.quantity || 1), quote.currency)
-                                : 'Not charged'}
+                              {m.mode === 'PURCHASE' &&
+                              m.quantityDecimal != null &&
+                              m.lineSubtotal != null
+                                ? money(m.lineSubtotal, quote.currency)
+                                : m.mode === 'PURCHASE' && m.unitPrice != null
+                                  ? money(m.unitPrice * (m.quantity || 1), quote.currency)
+                                  : 'Not charged'}
                             </strong>
                           </div>
                         ))}

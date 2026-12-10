@@ -267,9 +267,7 @@ function exactPurchaseLinesReconcile(q: Record<string, any>): boolean {
 
     const minor = Math.round(value * 100);
 
-    return Number.isSafeInteger(minor) && Math.abs(value * 100 - minor) < 0.0001
-      ? minor
-      : null;
+    return Number.isSafeInteger(minor) && Math.abs(value * 100 - minor) < 0.0001 ? minor : null;
   };
   const rows = q.materials;
 
@@ -411,9 +409,7 @@ export function reviewedMerchantQuote(approval: CustomerAiApproval): MerchantApp
 
   const hasExactPurchase =
     Array.isArray(q.materials) &&
-    q.materials.some(
-      (row: any) => row?.quantityDecimal != null || row?.quantity_decimal != null
-    );
+    q.materials.some((row: any) => row?.quantityDecimal != null || row?.quantity_decimal != null);
 
   if (hasExactPurchase) {
     if (!exactPurchaseLinesReconcile(q)) {

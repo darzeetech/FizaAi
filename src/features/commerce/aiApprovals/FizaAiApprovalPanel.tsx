@@ -1618,7 +1618,8 @@ export default function FizaAiApprovalPanel({
                                 : ''}
                             </span>
                             <strong>
-                              {m.mode === 'PURCHASE' && m.quantityDecimal != null &&
+                              {m.mode === 'PURCHASE' &&
+                              m.quantityDecimal != null &&
                               m.lineSubtotal != null
                                 ? money(m.lineSubtotal, quote.currency)
                                 : m.mode === 'PURCHASE' && m.unitPrice != null

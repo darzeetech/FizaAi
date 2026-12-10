@@ -3326,7 +3326,10 @@ export default function BusinessAIStudio({
                       : 'Buy with this business · Review service'}
                 </button>
                 {savedAiDesignRequiresApproval && approvalActionError && (
-                  <p role="alert" className="mt-2 rounded-xl bg-[#FFF6F7] p-3 text-xs text-[#94445A]">
+                  <p
+                    role="alert"
+                    className="mt-2 rounded-xl bg-[#FFF6F7] p-3 text-xs text-[#94445A]"
+                  >
                     {approvalActionError}
                   </p>
                 )}

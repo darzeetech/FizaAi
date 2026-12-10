@@ -92,6 +92,7 @@ import {
   normalizeMaterialChoice,
   selectedSellableVariant,
   sellableVariants,
+  studioApprovalMaterial,
   variantDescription,
 } from './studioMaterials';
 import {
@@ -329,6 +330,7 @@ export default function BusinessAIStudio({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [aiApprovalOpen, setAiApprovalOpen] = useState(false);
+  const [approvalActionError, setApprovalActionError] = useState('');
   const [aiApprovalDraft, setAiApprovalDraft] = useState<StudioApprovalDraft | null>(null);
   const [activeAiApproval, setActiveAiApproval] = useState<CustomerAiApproval | null>(null);
   const [approvalLookupPending, setApprovalLookupPending] = useState(false);
@@ -1646,11 +1648,11 @@ export default function BusinessAIStudio({
   };
 
   const openCustomerAiApproval = () => {
-    setError('');
+    setApprovalActionError('');
     setAiApprovalDraft(null);
 
     if (!FIZA_AI_APPROVAL_ENABLED || !username || !selectedService || !merchant.customerSafe) {
-      setError('This business is not yet available for AI design approval.');
+      setApprovalActionError('This business is not yet available for AI design approval.');
 
       return;
     }
@@ -1665,7 +1667,7 @@ export default function BusinessAIStudio({
       mainVersionForViews?.isInspiration ||
       (!generatedImage && !verifiedOwnerHistoryVersion)
     ) {
-      setError(
+      setApprovalActionError(
         'Generate and save a Fiza design with this business, or restore a saved original from Version History.'
       );
 
@@ -1674,32 +1676,24 @@ export default function BusinessAIStudio({
     const selectedImages = selectedPublicViewIds(rootId);
 
     if (selectedImages.length > 4) {
-      setError(
+      setApprovalActionError(
         'The approval checkout supports your original image and up to four views. Reduce your selected views before requesting approval.'
       );
 
       return;
     }
 
-    if (
-      Object.values(chosenMaterials).some(
-        (choice) => choice.mode === 'order' && publicProductPrecision(choice.product) > 0
-      )
-    ) {
-      setError(
-        'Measured materials must be purchased separately. Design approval with measured materials is not yet supported.'
-      );
+    let materialRecords: StudioApprovalDraft['materials'];
+
+    try {
+      materialRecords = Object.values(chosenMaterials).map(studioApprovalMaterial);
+    } catch (reason: any) {
+      console.warn('FIZA_STUDIO_APPROVAL_MATERIAL_VALIDATION_FAILED');
+      setApprovalActionError(reason?.message || 'Review your selected materials.');
 
       return;
     }
 
-    const materialRecords = Object.values(chosenMaterials).map((choice) => ({
-      productId: Number(choice.product.backendId || choice.product.id) || null,
-      variantId: choice.variantId ? Number(choice.variantId) : null,
-      pieceIds: materialPieceIds(choice),
-      quantity: Math.max(1, Number(choice.quantity) || 1),
-      mode: choice.mode === 'order' ? ('PURCHASE' as const) : ('REFERENCE' as const),
-    }));
     const descriptions = configurationDescriptions();
     const requestedOptions = Object.fromEntries(
       descriptions.map((label, index) => ['Selection ' + (index + 1), String(label)])
@@ -3309,6 +3303,7 @@ export default function BusinessAIStudio({
                     savedAiDesignRequiresApproval
                       ? activeAiApproval || approvalLookupFailed
                         ? () => {
+                            setApprovalActionError('');
                             setAiApprovalDraft(null);
                             setAiApprovalOpen(true);
                           }
@@ -3330,6 +3325,11 @@ export default function BusinessAIStudio({
                       ? 'Review design with this business'
                       : 'Buy with this business · Review service'}
                 </button>
+                {savedAiDesignRequiresApproval && approvalActionError && (
+                  <p role="alert" className="mt-2 rounded-xl bg-[#FFF6F7] p-3 text-xs text-[#94445A]">
+                    {approvalActionError}
+                  </p>
+                )}
                 {savedAiDesignRequiresApproval && activeAiApproval && (
                   <p className="mt-2 text-[11px] text-[#867A88]">
                     Request #{activeAiApproval.id} · {activeAiApproval.status.replace('_', ' ')}.

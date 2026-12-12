@@ -26,19 +26,22 @@ export const publishedPolicySections = (data: Record<string, unknown> | null) =>
 
 // docs/shared-business-policies-v1.md: consume only published customer-safe policies.
 const BusinessPolicies = ({ username }: { username: string }) => {
-  const [data, setData] = useState<Record<string, unknown> | null>(null);
+  const [snapshot, setSnapshot] = useState<{
+    username: string;
+    data: Record<string, unknown>;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    setData(null);
+    setSnapshot(null);
 
-    if (username && process.env.REACT_APP_SHARED_BUSINESS_POLICIES_ENABLED === 'true') {
+    if (username) {
       void api
         .getRequest('public/commerce/' + encodeURIComponent(username) + '/policies')
         .then((response) => {
           if (active && response.status && response.data?.published === true) {
-            setData(response.data);
+            setSnapshot({ username, data: response.data });
           }
         })
         .catch(() => {
@@ -54,7 +57,7 @@ const BusinessPolicies = ({ username }: { username: string }) => {
     };
   }, [username]);
 
-  const sections = publishedPolicySections(data);
+  const sections = publishedPolicySections(snapshot?.username === username ? snapshot.data : null);
 
   if (!sections.length) {
     return null;

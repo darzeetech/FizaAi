@@ -34,7 +34,8 @@ export type MaterialProposal = {
   productId: number | null;
   variantId: number | null;
   pieceIds: string[];
-  quantity: number;
+  quantity?: number;
+  quantityDecimal?: string;
   mode: 'PURCHASE' | 'REFERENCE' | 'CATALOG' | 'CUSTOMER_SUPPLIED';
 };
 
@@ -507,8 +508,20 @@ export function approvalSubmission(draft: StudioApprovalDraft) {
     throw new Error('Too many materials, Options or instructions for the request.');
   }
   for (const material of draft.materials) {
+    const exact = material.quantityDecimal !== undefined;
+    const validQuantity = exact
+      ? material.mode === 'PURCHASE' &&
+        material.quantity === undefined &&
+        typeof material.quantityDecimal === 'string' &&
+        /^(0|[1-9][0-9]{0,14})(\.[0-9]{1,3})?$/.test(material.quantityDecimal) &&
+        /[1-9]/.test(material.quantityDecimal)
+      : typeof material.quantity === 'number' &&
+        Number.isSafeInteger(material.quantity) &&
+        material.quantity >= 1 &&
+        material.quantity <= 9999;
+
     if (
-      !id(material.quantity) ||
+      !validQuantity ||
       !Array.isArray(material.pieceIds) ||
       material.pieceIds.length > 12 ||
       material.pieceIds.some((x) => !/^[a-zA-Z0-9_-]{1,80}$/.test(x)) ||

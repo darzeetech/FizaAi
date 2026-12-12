@@ -170,6 +170,40 @@ describe('Fiza customer AI approval contract and safety', () => {
     ).toBe('REFERENCE');
   });
 
+  it('submits mixed whole and measured purchased materials without rounding or client prices', () => {
+    const measured = {
+      productId: 99,
+      variantId: 20,
+      pieceIds: ['blazer'],
+      mode: 'PURCHASE' as const,
+      quantityDecimal: '0.750',
+    };
+    const whole = { ...draft.materials[0], mode: 'PURCHASE' as const };
+
+    expect(approvalSubmission({ ...draft, materials: [whole, measured] }).materials).toEqual([
+      whole,
+      measured,
+    ]);
+    expect(
+      approvalSubmission({ ...draft, materials: [{ ...measured, quantityDecimal: '1.000' }] })
+        .materials[0]
+    ).not.toHaveProperty('quantity');
+    ['0', '0.000', '-1', '1e2', '0.1234', '01', '1000000000000000'].forEach((quantityDecimal) => {
+      expect(() =>
+        approvalSubmission({ ...draft, materials: [{ ...measured, quantityDecimal }] })
+      ).toThrow();
+    });
+    expect(() =>
+      approvalSubmission({ ...draft, materials: [{ ...measured, quantity: 1 }] })
+    ).toThrow();
+    expect(() =>
+      approvalSubmission({ ...draft, materials: [{ ...measured, mode: 'REFERENCE' }] })
+    ).toThrow();
+    expect(() =>
+      approvalSubmission({ ...draft, materials: [{ ...whole, quantity: 0.75 }] })
+    ).toThrow();
+  });
+
   it('does not silently truncate a large gallery or accept repeated/root child image IDs', () => {
     expect(() =>
       approvalSubmission({ ...draft, selectedImageVersionIds: [1, 2, 3, 4, 5] })

@@ -3,6 +3,7 @@ import {
   publicProductPrecision,
   publicVariantStock,
 } from '../../commerce/cart/createFizaCartDraft';
+import type { MaterialProposal } from '../../commerce/aiApprovals/customerAiApprovalApi';
 
 /**
  * Business Studio uses merchant-authored product variants as design inputs.
@@ -132,4 +133,54 @@ export function productUnitPriceLabel(
   return Number.isFinite(price) && price > 0
     ? `${formatMoney(price)}${unit ? ` / ${unit}` : ''}`
     : 'Price unavailable';
+}
+
+/** docs/fiza-studio-exact-approval-submit-20261210.md: preserve the catalogue unit on submission. */
+export function studioApprovalMaterial(
+  choice: StudioMaterialChoice & { product: any }
+): MaterialProposal {
+  const productId = Number(choice.product.backendId || choice.product.id);
+  const variantId = choice.variantId ? Number(choice.variantId) : null;
+  const quantity = Number(choice.quantity ?? 1);
+  const precision = publicProductPrecision(choice.product);
+  const identity = {
+    productId,
+    variantId,
+    pieceIds: materialPieceIds(choice),
+  };
+
+  if (!Number.isSafeInteger(productId) || productId <= 0) {
+    throw new Error('Review the selected merchant material before requesting approval.');
+  }
+
+  if (choice.mode !== 'order') {
+    // A visual reference is not a measured purchase. Do not attach an exact quantity.
+    return {
+      ...identity,
+      mode: 'REFERENCE',
+      quantity: Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 9999 ? quantity : 1,
+    };
+  }
+
+  if (!materialReadyForReview(choice.product, choice) || quantity > 9999) {
+    throw new Error(
+      'Review the material variant, quantity and available stock before requesting approval.'
+    );
+  }
+
+  if (precision > 0) {
+    const quantityDecimal = quantity.toFixed(precision);
+
+    if (Number(quantityDecimal) !== quantity) {
+      throw new Error('Enter a quantity matching the merchant material unit precision.');
+    }
+
+    return { ...identity, mode: 'PURCHASE', quantityDecimal };
+  }
+
+  if (!Number.isSafeInteger(quantity)) {
+    throw new Error('Enter a whole quantity for this material.');
+  }
+
+  return { ...identity, mode: 'PURCHASE', quantity };
 }

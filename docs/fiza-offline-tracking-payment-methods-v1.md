@@ -14,3 +14,6 @@ Added helper regression tests. Build, Prettier, test execution and screenshots n
 
 ## CI follow-up
 Initial My Orders and service-image checks passed; two validation checks failed on Prettier. Applied the exact formatter corrections reported by CI to modified files. New helper test still requires explicit execution. Follow-up CI and visual QA pending.
+
+## Focused CI follow-up
+Added feature-specific, no-deployment PR checks for scoped Prettier, ESLint, TypeScript, regression tests and production bundle. Existing Web staff-work job is branch-specific and skips this feature. Visual QA and live verification still required.

@@ -1,0 +1,44 @@
+name: fiza-offline-receiving focused QA (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/commerce/orders/ManualPaymentMethods.tsx'
+      - 'src/features/commerce/orders/ManualPaymentMethods.test.tsx'
+      - 'src/features/commerce/orders/balancePaymentMethods.ts'
+      - 'src/features/commerce/orders/FizaOrderDetailsContent.tsx'
+      - 'src/pages/Fizaai/FizaOrderTrackingPage.tsx'
+      - '.github/workflows/fiza-offline-receiving-ci.yml'
+      - 'docs/fiza-offline-tracking-payment-methods-v1.md'
+permissions:
+  contents: read
+jobs:
+  feature-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Scoped formatting
+        run: npx prettier --check src/features/commerce/orders/ManualPaymentMethods.tsx src/features/commerce/orders/ManualPaymentMethods.test.tsx src/features/commerce/orders/balancePaymentMethods.ts src/features/commerce/orders/FizaOrderDetailsContent.tsx src/pages/Fizaai/FizaOrderTrackingPage.tsx
+      - name: Scoped lint diagnostics
+        if: ${{ !cancelled() }}
+        run: npx eslint src/features/commerce/orders/ManualPaymentMethods.tsx src/features/commerce/orders/ManualPaymentMethods.test.tsx src/features/commerce/orders/balancePaymentMethods.ts src/features/commerce/orders/FizaOrderDetailsContent.tsx src/pages/Fizaai/FizaOrderTrackingPage.tsx
+      - name: TypeScript
+        if: ${{ !cancelled() }}
+        run: npx tsc --noEmit --pretty false
+      - name: Regression tests
+        if: ${{ !cancelled() }}
+        run: npm test -- --watchAll=false --runInBand --runTestsByPath src/features/commerce/orders/ManualPaymentMethods.test.tsx src/pages/Fizaai/FizaOrderTrackingPage.test.tsx
+      - name: Production bundle (no deployment)
+        if: ${{ !cancelled() }}
+        run: npm run build

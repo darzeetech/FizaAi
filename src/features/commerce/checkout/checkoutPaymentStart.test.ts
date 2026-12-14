@@ -54,7 +54,10 @@ describe('Deferred payment initialization', () => {
       assertPaymentInitializationMatchesQuote(quote, { ...payment, amount: 12400 })
     ).toThrow();
     expect(() =>
-      assertPaymentInitializationMatchesQuote(quote, { ...payment, checkout_session_id: 'chk_wrong' })
+      assertPaymentInitializationMatchesQuote(quote, {
+        ...payment,
+        checkout_session_id: 'chk_wrong',
+      })
     ).toThrow();
     expect(() =>
       assertPaymentInitializationMatchesQuote(quote, { ...payment, line_items: [] })

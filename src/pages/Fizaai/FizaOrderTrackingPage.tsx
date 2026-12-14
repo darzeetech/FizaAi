@@ -7,7 +7,7 @@ import {
   FaShareAlt,
   FaTimes,
 } from 'react-icons/fa';
-import QRCode from 'react-qr-code';
+import ManualPaymentMethods, { receivingMethods } from '../../features/commerce/orders/ManualPaymentMethods';
 import FizaTrackingReviewDemo from './FizaTrackingReviewDemo';
 import { isReviewItemDelivered } from './trackingReviewRules';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -323,20 +323,6 @@ const statusClasses = (status: any) => {
   return 'bg-[#F3F1F5] text-[#706875]';
 };
 
-const getUpiId = (link: any) => {
-  const raw = String(link || '');
-  const match = raw.match(/[?&]pa=([^&]+)/i);
-
-  if (!match?.[1]) {
-    return '';
-  }
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-};
-
 const FizaOrderTrackingPage: React.FC = () => {
   const { trackingId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -352,7 +338,6 @@ const FizaOrderTrackingPage: React.FC = () => {
   const [error, setError] = useState('');
   const [invoiceLink, setInvoiceLink] = useState('');
   const [loadingInvoice, setLoadingInvoice] = useState(false);
-  const [copiedUpi, setCopiedUpi] = useState(false);
   const [invoiceDetailItems, setInvoiceDetailItems] = useState<AnyRecord[]>([]);
   const [loadingInvoiceItem, setLoadingInvoiceItem] = useState(false);
   const [zoomImage, setZoomImage] = useState('');
@@ -532,9 +517,11 @@ const FizaOrderTrackingPage: React.FC = () => {
   );
   const pricingItem = invoiceOnly ? selectedInvoiceSummary || selectedItem : selectedItem;
 
-  const paymentLink =
-    balance > 0 ? invoice?.payment_link || invoice?.redirect_payment_link || '' : '';
-  const upiId = getUpiId(paymentLink || invoice?.redirect_payment_link);
+  const manualMethods = receivingMethods(
+    invoice?.manual_payment_methods,
+    invoice?.payment_link,
+    invoice?.redirect_payment_link
+  );
 
   const address = useMemo(() => {
     const raw = invoice?.boutique_address;
@@ -654,18 +641,6 @@ const FizaOrderTrackingPage: React.FC = () => {
     setZoomed(false);
   };
 
-  const copyUpiId = async () => {
-    if (!upiId) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(upiId);
-      setCopiedUpi(true);
-      window.setTimeout(() => setCopiedUpi(false), 1600);
-    } catch {
-      // Clipboard access can be unavailable in some browsers.
-    }
-  };
 
   if (loading) {
     return (
@@ -925,39 +900,7 @@ const FizaOrderTrackingPage: React.FC = () => {
               </span>
             </div>
 
-            {paymentLink ? (
-              <div className="mt-5 grid gap-4 sm:grid-cols-[150px_1fr] sm:items-center">
-                <div className="mx-auto rounded-2xl border border-[#EEEAF1] bg-white p-3">
-                  <QRCode value={String(paymentLink)} size={124} />
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold text-[#322B36]">Pay via UPI</div>
-                  <p className="mt-1 text-xs leading-5 text-[#817A86]">
-                    Scan the QR code or open your UPI app on this phone.
-                  </p>
-                  {upiId && (
-                    <button
-                      type="button"
-                      onClick={() => void copyUpiId()}
-                      className="mt-3 rounded-xl bg-[#F7F5F8] px-3 py-2 text-left text-xs font-bold text-[#625A67]"
-                    >
-                      {copiedUpi ? 'UPI ID copied' : `UPI ID · ${upiId}`}
-                    </button>
-                  )}
-                  <a
-                    href={String(paymentLink)}
-                    className="mt-3 flex w-full items-center justify-center rounded-2xl bg-[#5F3055] px-4 py-3 text-sm font-extrabold text-white"
-                  >
-                    Pay {formatMoney(balance, currency)} via UPI
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm leading-6 text-[#817A86]">
-                A payment link is not available for this invoice. Please contact the business for
-                payment.
-              </p>
-            )}
+            <ManualPaymentMethods methods={manualMethods} />
           </section>
         ) : (
           <section className="rounded-3xl border border-[#DDEFE5] bg-[#F4FBF7] p-5">

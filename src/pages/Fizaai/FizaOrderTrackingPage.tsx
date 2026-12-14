@@ -7,7 +7,9 @@ import {
   FaShareAlt,
   FaTimes,
 } from 'react-icons/fa';
-import ManualPaymentMethods, { receivingMethods } from '../../features/commerce/orders/ManualPaymentMethods';
+import ManualPaymentMethods, {
+  receivingMethods,
+} from '../../features/commerce/orders/ManualPaymentMethods';
 import FizaTrackingReviewDemo from './FizaTrackingReviewDemo';
 import { isReviewItemDelivered } from './trackingReviewRules';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -640,7 +642,6 @@ const FizaOrderTrackingPage: React.FC = () => {
     setZoomLabel('');
     setZoomed(false);
   };
-
 
   if (loading) {
     return (

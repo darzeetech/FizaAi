@@ -11,3 +11,6 @@ ManualPaymentMethods.receivingMethods/safeReceivingLink, MethodCard, FizaOrderTr
 
 ## Validation
 Added helper regression tests. Build, Prettier, test execution and screenshots not run in connector session. Backend PR #1070 prerequisite for new public methods; test stage, production host authorization, legacy fallback, paid/part-paid orders, broken QR, mobile and desktop. Do not merge or deploy before QA.
+
+## CI follow-up
+Initial My Orders and service-image checks passed; two validation checks failed on Prettier. Applied the exact formatter corrections reported by CI to modified files. New helper test still requires explicit execution. Follow-up CI and visual QA pending.

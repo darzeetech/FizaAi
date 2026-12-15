@@ -1,4 +1,5 @@
 import { getValueFromLocalStorage } from '../../../utils/common';
+import { commerceEnvironment } from '../api/commerceEnvironment';
 
 /**
  * The merchant username + Darzee Order ID come only from the authenticated
@@ -94,8 +95,8 @@ export async function loadCustomerOrderDetail(
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Secure customer order details are restricted to Darzee staging.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Secure customer order details require an approved Darzee API environment.');
   }
 
   const response = await fetch(

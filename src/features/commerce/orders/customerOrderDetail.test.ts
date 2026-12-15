@@ -43,6 +43,28 @@ describe('Fiza customer order detail source routing', () => {
     );
   });
 
+  it('loads authenticated details from the approved production API', async () => {
+    process.env.REACT_APP_BASE_API_URL = 'https://backend.darzeeapp.com/';
+
+    await loadCustomerOrderDetail('diamondjewellery', 4112, 'FIZA_AI');
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://backend.darzeeapp.com/consumer/orders/4112/details',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer verified.test.token' }),
+      })
+    );
+  });
+
+  it('rejects unapproved API origins before sending customer credentials', async () => {
+    process.env.REACT_APP_BASE_API_URL = 'https://backend.darzeeapp.com.example.org/';
+
+    await expect(loadCustomerOrderDetail('diamondjewellery', 4112, 'FIZA_AI')).rejects.toThrow(
+      'approved Darzee API environment'
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it.each(['STOREFRONT', 'DARZEE_POS', null] as const)(
     'preserves the Storefront/POS route for source %s',
     async (source) => {

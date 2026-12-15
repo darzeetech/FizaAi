@@ -11,6 +11,7 @@ import {
   createDeliveryAddress,
   ensureMerchantCustomer,
   getCheckoutCapabilities,
+  isOnlineOrderingPaused,
   getCheckoutStatus,
   cancelCustomerCheckout,
   loadDeliveryAddresses,
@@ -142,6 +143,11 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
   const result = active ? results[active.key] : undefined;
   const hasToken = Boolean(readFizaCustomerToken());
   const countPlaced = Object.values(results).filter((value) => value.status === 'placed').length;
+  const onlineOrderingPaused = isOnlineOrderingPaused(capabilities);
+  const savedRecovery = active ? readCheckoutRecovery(active.username) : null;
+  const canCheckPreviousOrder = Boolean(
+    savedRecovery && !isUnstartedCheckoutRecovery(savedRecovery)
+  );
   const providers = (capabilities?.providers || []).filter(
     (value): value is 'RAZORPAY' | 'STRIPE' | 'PAY_LATER' =>
       ['RAZORPAY', 'STRIPE', 'PAY_LATER'].includes(value) &&
@@ -431,6 +437,12 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
         throw new Error(
           'Previous checkout has no confirmed session reference. Open Cart for recovery help before a new payment.'
         );
+      }
+
+      // docs/fiza-online-order-credit-availability-20261214.md: recovery runs first.
+      if (isOnlineOrderingPaused(capabilities)) {
+        console.info('DARZEE_FIZA_NEW_CHECKOUT_RESTRICTED');
+        throw new Error('This business is temporarily not accepting new online orders.');
       }
 
       // docs/fiza-variant-checkout-preflight-20261124.md: validate only a fresh quote,
@@ -1184,6 +1196,21 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
                         {phase}
                       </p>
                     )}
+                    {onlineOrderingPaused && (
+                      <div
+                        role="status"
+                        className="mt-3 rounded-xl bg-[#FFF1F1] p-3 text-xs text-[#A14444]"
+                      >
+                        <strong>Online ordering temporarily unavailable</strong>
+                        <p className="mt-1">
+                          This business is temporarily not accepting new online orders. Your cart is
+                          saved. You can continue browsing or contact the business directly.
+                        </p>
+                        {canCheckPreviousOrder && (
+                          <p className="mt-1">You can still check an earlier payment.</p>
+                        )}
+                      </div>
+                    )}
                     {error && (
                       <div
                         role="alert"
@@ -1199,7 +1226,8 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
                         loading ||
                         !hasToken ||
                         !capabilities ||
-                        !providers.includes(provider)
+                        !providers.includes(provider) ||
+                        (onlineOrderingPaused && !canCheckPreviousOrder)
                       }
                       onClick={() => void placeMerchantOrder()}
                       className="mt-4 w-full rounded-2xl bg-[#5B5FEC] py-3.5 text-sm font-extrabold text-white disabled:bg-[#E8E3EB] disabled:text-[#8B8290]"
@@ -1208,9 +1236,16 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
                         ? 'Processing this business…'
                         : readCheckoutRecovery(active.username)?.paymentCompleted
                           ? 'Retry order sync — do not pay again'
-                          : review
-                            ? `Pay ${displayMoney(Number(review.amount), review.currency)} securely`
-                            : 'Review final taxes and total'}
+                          : onlineOrderingPaused
+                            ? canCheckPreviousOrder
+                              ? 'Check previous checkout'
+                              : 'Ordering temporarily unavailable'
+                            : review
+                              ? `Pay ${displayMoney(
+                                  Number(review.amount),
+                                  review.currency
+                                )} securely`
+                              : 'Review final taxes and total'}
                     </button>
                     <p className="mt-2 text-[11px] text-[#897E8F]">
                       The merchant's payment gateway charges only for this merchant. If payment

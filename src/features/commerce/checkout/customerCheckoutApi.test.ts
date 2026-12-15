@@ -2,7 +2,19 @@ import { createFizaCartDraft } from '../cart/createFizaCartDraft';
 import {
   buildCustomerCheckoutItems,
   buildCustomerCheckoutPrepareBody,
+  isOnlineOrderingPaused,
 } from './customerCheckoutApi';
+
+describe('online ordering availability', () => {
+  it('only blocks an explicit false, preserving older backend compatibility', () => {
+    const baseline = { currency: 'INR', providers: [] };
+    expect(isOnlineOrderingPaused({ ...baseline, online_ordering_available: false })).toBe(true);
+    expect(isOnlineOrderingPaused({ ...baseline, onlineOrderingAvailable: false })).toBe(true);
+    expect(isOnlineOrderingPaused({ ...baseline, online_ordering_available: true })).toBe(false);
+    expect(isOnlineOrderingPaused(baseline)).toBe(false);
+    expect(isOnlineOrderingPaused(null)).toBe(false);
+  });
+});
 
 describe('Fiza multi-merchant customer checkout payload', () => {
   it('opts into quote-first without providing browser amounts or merchant ownership', () => {

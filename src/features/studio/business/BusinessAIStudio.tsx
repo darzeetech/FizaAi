@@ -113,7 +113,7 @@ type BusinessStudioStep = 1 | 2 | 3 | 4 | 5;
 const STEP_TITLES = [
   'Business & service',
   'Customize',
-  'Catalog products',
+  'Materials (optional)',
   'Review & generate',
   'Your creation',
 ];
@@ -277,6 +277,7 @@ export default function BusinessAIStudio({
   const [products, setProducts] = useState<CatalogItem[]>([]);
   const [catalogPage, setCatalogPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [emptyProductCatalog, setEmptyProductCatalog] = useState(false);
   const [selectedService, setSelectedService] = useState<any | null>(null);
   const [config, setConfig] = useState<Record<string, PieceConfig>>({});
   const [options, setOptions] = useState<Record<string, string | number | string[]>>({});
@@ -598,9 +599,10 @@ export default function BusinessAIStudio({
     chosenMaterials[focusedProductId || '']?.product ||
     null;
   const focusedChoice = focusedProductId ? chosenMaterials[focusedProductId] : null;
+  const skipEmptyMaterials = emptyProductCatalog && selectedProducts.length === 0;
 
   const goToStep = (next: BusinessStudioStep) => {
-    setStep(next);
+    setStep(skipEmptyMaterials && next === 3 ? (step === 4 ? 2 : 4) : next);
     window.requestAnimationFrame(
       () =>
         studioScrollRef.current?.scrollTo({
@@ -645,6 +647,13 @@ export default function BusinessAIStudio({
         commerceApiPaths.customerCatalog(handle, page, 24, 'COLLECTIVE')
       );
       const entries = normalizeCommerceCatalogResponse(response.data) as CatalogItem[];
+
+      if (reset && page === 1) {
+        const productPage = (response.data?.data || response.data)?.products;
+        setEmptyProductCatalog(
+          productPage?.totalElements === 0 && !entries.some((item) => item.type === 'product')
+        );
+      }
       const pages = Math.max(
         Number(response.data?.products?.totalPages || 1),
         Number(response.data?.services?.totalPages || 1)
@@ -731,6 +740,7 @@ export default function BusinessAIStudio({
       resetDesign();
       setProducts([]);
       setServices([]);
+      setEmptyProductCatalog(false);
       catalogLoadedForRef.current = '';
 
       if (!creation && !discoveredService) {
@@ -2326,6 +2336,7 @@ export default function BusinessAIStudio({
                     setBusinessName('');
                     setServices([]);
                     setProducts([]);
+                    setEmptyProductCatalog(false);
                     resetDesign();
                   }}
                   className="shrink-0 rounded-xl border border-[#E0D5E3] px-3 py-2 text-xs font-bold text-[#5F3055]"
@@ -2596,11 +2607,10 @@ export default function BusinessAIStudio({
 
         {step === 3 && selectedService && (
           <section className="mt-4 rounded-[26px] border border-[#EEE4EE] bg-white p-4 md:p-6">
-            <h2 className="text-base font-extrabold">3. Choose catalog products</h2>
+            <h2 className="text-base font-extrabold">Choose materials (optional)</h2>
             <p className="mt-1 text-xs leading-5 text-[#817588]">
-              Select real merchant products as inspiration or include them in the order. Assign one
-              product to several pieces, or several products to the same piece. Explain their
-              intended use in each piece&apos;s instructions.
+              Add materials from this business, or create a design using your own ideas and
+              reference photos. Materials are not required.
             </p>
             <div className="mt-3 flex gap-2">
               <input
@@ -2718,7 +2728,9 @@ export default function BusinessAIStudio({
             )}
             {!products.length && (
               <p className="mt-3 text-xs text-[#817588]">
-                This business has no public catalog products. Product references are optional.
+                {emptyProductCatalog
+                  ? 'This business has no materials listed. Continue with your own design.'
+                  : 'No materials loaded yet. You can continue without them.'}
               </p>
             )}
             {hasMore && (
@@ -3698,6 +3710,19 @@ export default function BusinessAIStudio({
               {step === 1 && !selectedService && (
                 <p className="text-xs text-[#8E7E91]">Select a service to continue.</p>
               )}
+              {step === 3 && selectedProducts.length > 0 && (
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => {
+                    setChosenMaterials({});
+                    goToStep(4);
+                  }}
+                  className="rounded-xl border border-[#DDD2E0] px-3 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40"
+                >
+                  Remove all &amp; skip
+                </button>
+              )}
               {step < 4 && selectedService && (
                 <button
                   type="button"
@@ -3705,7 +3730,11 @@ export default function BusinessAIStudio({
                   onClick={() => goToStep((step + 1) as BusinessStudioStep)}
                   className="min-w-0 flex-1 rounded-xl bg-[#5F3055] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-40"
                 >
-                  Continue · {STEP_TITLES[step]}
+                  {step === 3 && selectedProducts.length === 0
+                    ? 'Continue without materials'
+                    : step === 2 && skipEmptyMaterials
+                      ? 'Continue · Review & generate'
+                      : `Continue · ${STEP_TITLES[step]}`}
                 </button>
               )}
               {step === 4 && (generatedImage || originalFreeImage) && (

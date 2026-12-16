@@ -1,0 +1,42 @@
+name: Fiza Explore return and Back navigation (no deploy)
+on:
+  push:
+    branches:
+      - feature/fiza-explore-back-navigation-v1
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/pages/Fizaai/aifiza.tsx'
+      - 'src/pages/Fizaai/MarketplaceExplore.tsx'
+      - 'src/pages/Fizaai/businessBackNavigation*'
+      - 'src/pages/Fizaai/exploreDirectoryRequest*'
+      - 'src/pages/Fizaai/publicShare/design.tsx'
+      - '.github/workflows/fiza-explore-back-navigation-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Scoped Prettier
+        run: npx prettier --check src/pages/Fizaai/aifiza.tsx src/pages/Fizaai/MarketplaceExplore.tsx src/pages/Fizaai/businessBackNavigation.ts src/pages/Fizaai/businessBackNavigation.test.ts src/pages/Fizaai/exploreDirectoryRequest.ts src/pages/Fizaai/exploreDirectoryRequest.test.ts src/pages/Fizaai/publicShare/design.tsx
+      - run: npx tsc --noEmit --pretty false
+      - name: Explore regression tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runInBand --runTestsByPath src/pages/Fizaai/businessBackNavigation.test.ts src/pages/Fizaai/exploreDirectoryRequest.test.ts src/pages/Fizaai/exploreDirectoryPaging.test.ts src/pages/Fizaai/exploreLocationFilter.test.ts
+      - name: Build
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

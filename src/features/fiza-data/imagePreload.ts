@@ -7,6 +7,7 @@ type WaitForImageBatchOptions = {
   concurrency?: number;
   timeoutMs?: number;
   minimumMs?: number;
+  signal?: AbortSignal;
 };
 
 const warmedImages = new Set<string>();
@@ -107,11 +108,12 @@ export function ensureImageReady(url?: string | null): Promise<boolean> {
   return promise;
 }
 
-async function runImageQueue(urls: string[], concurrency: number) {
+// docs/fiza-image-preload-cancellation-v1.md: stop queued work, not shared active requests.
+async function runImageQueue(urls: string[], concurrency: number, isCancelled: () => boolean) {
   let cursor = 0;
 
   const worker = async () => {
-    while (cursor < urls.length) {
+    while (!isCancelled() && cursor < urls.length) {
       const index = cursor++;
       await ensureImageReady(urls[index]);
     }
@@ -130,20 +132,28 @@ export async function waitForImageBatch(
 ) {
   const unique = uniqueImageUrls(urls);
 
-  if (unique.length === 0 || areImagesReady(unique)) {
+  if (options.signal?.aborted || unique.length === 0 || areImagesReady(unique)) {
     return;
   }
 
-  const { concurrency = 4, timeoutMs = 1400, minimumMs = 180 } = options;
+  const { concurrency = 4, timeoutMs = 1400, minimumMs = 180, signal } = options;
+  let stopped = false;
 
   const startedAt = Date.now();
   let timeoutId: number | null = null;
 
+  let stopWaiting = () => {};
   const timeout = new Promise<void>((resolve) => {
-    timeoutId = window.setTimeout(resolve, timeoutMs);
+    stopWaiting = () => {
+      stopped = true;
+      resolve();
+    };
+    timeoutId = window.setTimeout(stopWaiting, timeoutMs);
   });
 
-  await Promise.race([runImageQueue(unique, concurrency), timeout]);
+  signal?.addEventListener('abort', stopWaiting, { once: true });
+  await Promise.race([runImageQueue(unique, concurrency, () => stopped), timeout]);
+  signal?.removeEventListener('abort', stopWaiting);
 
   if (timeoutId !== null) {
     window.clearTimeout(timeoutId);
@@ -151,7 +161,7 @@ export async function waitForImageBatch(
 
   const elapsed = Date.now() - startedAt;
 
-  if (elapsed < minimumMs) {
+  if (!signal?.aborted && elapsed < minimumMs) {
     await new Promise<void>((resolve) => {
       window.setTimeout(resolve, minimumMs - elapsed);
     });
@@ -182,7 +192,7 @@ export function warmImages(
       return;
     }
 
-    void runImageQueue(queue, concurrency);
+    void runImageQueue(queue, concurrency, () => cancelled);
   }, delayMs);
 
   return () => {

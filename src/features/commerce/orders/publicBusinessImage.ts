@@ -1,3 +1,5 @@
+import { commerceEnvironment } from '../api/commerceEnvironment';
+
 /**
  * Same public business profile picture used by Darzee Storefront / Fiza.
  * Load once per unique business, not once per order. Does not send Fiza tokens,
@@ -9,7 +11,7 @@ export async function publicBusinessPicture(username: string): Promise<string | 
   }
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
+  if (!commerceEnvironment(base)) {
     return null;
   }
   try {

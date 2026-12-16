@@ -1,4 +1,5 @@
 import { getValueFromLocalStorage } from '../../../utils/common';
+import { commerceEnvironment } from '../api/commerceEnvironment';
 
 export type ApprovedManualMethod = {
   display_name: string;
@@ -45,6 +46,7 @@ export async function loadExistingOrderManualMethods(
     !/^https:\/\//.test(base) ||
     !['backend.stage.darzeeapp.com', 'backend.darzeeapp.com'].includes(new URL(base).hostname)
   ) {
+  if (!commerceEnvironment(base)) {
     return null;
   }
 

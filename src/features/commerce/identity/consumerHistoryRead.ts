@@ -1,4 +1,5 @@
 import { getValueFromLocalStorage } from '../../../utils/common';
+import { commerceEnvironment } from '../api/commerceEnvironment';
 
 /**
  * Global consumer history uses only the OTP Bearer token as identity.
@@ -28,9 +29,8 @@ export async function consumerHistoryGet<T>(
     throw new Error('Fiza customer account API is not configured.');
   }
 
-  // Isolated customer-commerce experiment. Do not access production APIs.
-  if (new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Fiza customer history is available for staging testing only.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Fiza customer account API is not configured for an approved environment.');
   }
   const query =
     path === '/consumer/orders'

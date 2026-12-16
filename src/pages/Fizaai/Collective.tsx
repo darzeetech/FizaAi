@@ -26,6 +26,7 @@ import {
   type CollectiveFeedSort,
   type CollectiveContentScope,
   shouldShowCollectiveDesignSkeleton,
+  collectiveSourceReadiness,
 } from '../../features/fiza-data/collectiveFeedUtils';
 import { canAutoPageCollective } from '../../features/fiza-data/collectiveAutoPaging';
 import {
@@ -170,7 +171,8 @@ const Collective: React.FC<CollectiveProps> = ({
   const reviewLoadedSortRef = useRef<CollectiveFeedSort | null>(null);
   const reviewRequestRef = useRef(0);
   const reviewPagingRef = useRef(false);
-  const [reviewsReady, setReviewsReady] = useState(false);
+  const [reviewsReadySort, setReviewsReadySort] = useState<CollectiveFeedSort | null>(null);
+  const reviewsReady = reviewsReadySort === (activeFilter === 'Reviews' ? feedSort : 'latest');
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [spotlightVideos, setSpotlightVideos] = useState<VerifiedCollectiveReview[]>([]);
   const [spotlightLoading, setSpotlightLoading] = useState(false);
@@ -220,6 +222,11 @@ const Collective: React.FC<CollectiveProps> = ({
       }
       const revision = nextPage === 0 ? ++reviewRequestRef.current : reviewRequestRef.current;
       reviewPagingRef.current = true;
+
+      if (nextPage === 0) {
+        setReviewsReadySort(null);
+      }
+
       setVerifiedReviewLoading(true);
       setVerifiedReviewError('');
       try {
@@ -243,7 +250,7 @@ const Collective: React.FC<CollectiveProps> = ({
         if (revision === reviewRequestRef.current) {
           reviewLoadedRef.current = true;
           reviewPagingRef.current = false;
-          setReviewsReady(true);
+          setReviewsReadySort(sort);
           setVerifiedReviewLoading(false);
         }
       }
@@ -482,15 +489,23 @@ const Collective: React.FC<CollectiveProps> = ({
     ]
   );
 
+  // docs/fiza-collective-progressive-v1.md: only settled source data can seed
+  // the timeline. Latest can show either source first; Popular keeps design rank.
+  const sourceReadiness = collectiveSourceReadiness(
+    activeFilter,
+    feedSort,
+    designFeedReady || Boolean(feedError),
+    reviewsReady
+  );
   const combinedAllPosts = useMemo(() => {
-    // One mixed chronological feed; reviews are not a separately labelled section.
-    const designs = filteredData.map((item) => ({
+    // One mixed session timeline; late replies never move already visible cards.
+    const designs = (sourceReadiness.designs ? filteredData : []).map((item) => ({
       kind: 'design' as const,
       key: `design:${item.id}`,
       date: item.createdAt || '',
       item,
     }));
-    const customerPosts = verifiedReviews.map((review) => ({
+    const customerPosts = (sourceReadiness.reviews ? verifiedReviews : []).map((review) => ({
       kind: 'review' as const,
       key: `review:${review.id}`,
       date: review.createdAt || '',
@@ -516,7 +531,7 @@ const Collective: React.FC<CollectiveProps> = ({
 
     // The shared session timeline sorts only once. Subsequent pages append.
     return [...designs, ...customerPosts];
-  }, [filteredData, verifiedReviews, feedSort]);
+  }, [filteredData, verifiedReviews, feedSort, sourceReadiness.designs, sourceReadiness.reviews]);
 
   const [timelineRevision, setTimelineRevision] = useState(0);
   const timelineScope = [
@@ -534,21 +549,13 @@ const Collective: React.FC<CollectiveProps> = ({
     seedTimeline(timelineScope, [], feedSort)
   );
   useEffect(() => {
-    if (activeFilter !== 'All' || !reviewsReady || (!designFeedReady && !feedError)) {
+    if (!sourceReadiness.canRender) {
       return;
     }
     setTimeline((previous) =>
       reconcileTimeline(previous, timelineScope, combinedAllPosts, feedSort)
     );
-  }, [
-    activeFilter,
-    timelineScope,
-    combinedAllPosts,
-    feedSort,
-    reviewsReady,
-    designFeedReady,
-    feedError,
-  ]);
+  }, [sourceReadiness.canRender, timelineScope, combinedAllPosts, feedSort]);
   const visibleAllPosts = timeline.scope === timelineScope ? timeline.items : [];
   const pendingNewPosts = timeline.scope === timelineScope ? timeline.pending.length : 0;
   const pagingScope = [
@@ -642,7 +649,8 @@ const Collective: React.FC<CollectiveProps> = ({
   useEffect(() => {
     const root = listRef.current;
     const sentinel = pageSentinelRef.current;
-    const reviewCanPage = verifiedReviewMore && !verifiedReviewError;
+    const reviewCanPage =
+      activeFilter === 'All' && reviewsReady && verifiedReviewMore && !verifiedReviewError;
 
     if (
       !root ||
@@ -650,8 +658,7 @@ const Collective: React.FC<CollectiveProps> = ({
       !pageInfo ||
       (pageInfo.lastPage && !reviewCanPage) ||
       loading ||
-      verifiedReviewLoading ||
-      !reviewsReady ||
+      (activeFilter === 'All' && (verifiedReviewLoading || !reviewsReady)) ||
       pendingNewPosts > 0 ||
       searchOpen ||
       activeFilter === 'Shop' ||
@@ -1253,24 +1260,25 @@ const Collective: React.FC<CollectiveProps> = ({
           </div>
         )}
 
-        {shouldShowCollectiveDesignSkeleton(activeFilter, loading, data.length) && (
-          <div className="space-y-4 px-3 py-3 md:px-0" aria-label="Loading Collective">
-            {[0, 1].map((item) => (
-              <div
-                key={item}
-                className="overflow-hidden rounded-[26px] border border-[#E6DEE9] bg-white"
-              >
-                <div className="relative aspect-[4/5] w-full bg-[#EEE9EF] md:aspect-[16/10]">
-                  <GlassMediaLoader />
+        {shouldShowCollectiveDesignSkeleton(activeFilter, loading, data.length) &&
+          (activeFilter !== 'All' || visibleAllPosts.length === 0) && (
+            <div className="space-y-4 px-3 py-3 md:px-0" aria-label="Loading Collective">
+              {[0, 1].map((item) => (
+                <div
+                  key={item}
+                  className="overflow-hidden rounded-[26px] border border-[#E6DEE9] bg-white"
+                >
+                  <div className="relative aspect-[4/5] w-full bg-[#EEE9EF] md:aspect-[16/10]">
+                    <GlassMediaLoader />
+                  </div>
+                  <div className="space-y-2 p-4">
+                    <div className="h-3 w-1/3 rounded-full bg-[#EEE9EF]" />
+                    <div className="h-3 w-2/3 rounded-full bg-[#F3EFF4]" />
+                  </div>
                 </div>
-                <div className="space-y-2 p-4">
-                  <div className="h-3 w-1/3 rounded-full bg-[#EEE9EF]" />
-                  <div className="h-3 w-2/3 rounded-full bg-[#F3EFF4]" />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
         {activeFilter !== 'Shop' && activeFilter !== 'Reviews' && feedError && (
           <div
             role="alert"
@@ -1291,7 +1299,10 @@ const Collective: React.FC<CollectiveProps> = ({
           data.length === 0 &&
           activeFilter !== 'Shop' &&
           activeFilter !== 'Reviews' &&
-          (activeFilter !== 'All' || reviewCards.length === 0) && (
+          (activeFilter !== 'All' ||
+            (sourceReadiness.allSettled &&
+              visibleAllPosts.length === 0 &&
+              reviewCards.length === 0)) && (
             <div className="w-full text-center text-gray-500 py-12">No collective items yet.</div>
           )}
         {!loading &&
@@ -1299,7 +1310,11 @@ const Collective: React.FC<CollectiveProps> = ({
           filteredData.length === 0 &&
           activeFilter !== 'Shop' &&
           activeFilter !== 'Reviews' &&
-          (activeFilter !== 'All' || (reviewCards.length === 0 && catalogPosts.length === 0)) && (
+          (activeFilter !== 'All' ||
+            (sourceReadiness.allSettled &&
+              visibleAllPosts.length === 0 &&
+              reviewCards.length === 0 &&
+              catalogPosts.length === 0)) && (
             <div className="mx-3 rounded-[24px] border border-[#E5DDE7] bg-white p-7 text-center md:mx-0">
               <div className="text-sm font-extrabold text-[#342B36]">No matching posts</div>
               <div className="mt-1 text-xs text-[#827785]">
@@ -1388,6 +1403,23 @@ const Collective: React.FC<CollectiveProps> = ({
                 />
               </div>
             ))}
+        {activeFilter === 'All' && !reviewsReady && verifiedReviewLoading && (
+          <div role="status" className="px-3 py-2 text-center text-xs text-[#827785]">
+            Loading more posts…
+          </div>
+        )}
+        {activeFilter === 'All' && reviewsReady && verifiedReviewError && (
+          <div role="alert" className="mx-3 my-2 rounded-xl bg-[#FFF7F8] p-3 text-xs text-[#9D4C5C]">
+            {verifiedReviewError}
+            <button
+              type="button"
+              onClick={() => void loadVerifiedReviews(0, 'latest')}
+              className="ml-2 font-bold underline"
+            >
+              Retry reviews
+            </button>
+          </div>
+        )}
         {/* Catalog remains a separate backend-paged source until a unified
             server cursor exists. Put it AFTER loaded Latest cards so a delayed
             catalog fetch never shifts a reader's current post downward. */}

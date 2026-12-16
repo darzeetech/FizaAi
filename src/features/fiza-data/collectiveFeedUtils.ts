@@ -108,3 +108,22 @@ export function matchLoadedCollective<T extends Parameters<typeof collectiveSear
     return terms.every((term) => text.includes(term));
   });
 }
+
+/** docs/fiza-collective-progressive-v1.md: the All feed can render settled sources independently. */
+export function collectiveSourceReadiness(
+  filter: CollectiveContentFilter,
+  sort: CollectiveFeedSort,
+  designsSettled: boolean,
+  reviewsSettled: boolean
+) {
+  const all = filter === 'All';
+  const designs = all && designsSettled;
+  const reviews = all && reviewsSettled && (sort === 'latest' || designsSettled);
+
+  return {
+    designs,
+    reviews,
+    canRender: designs || reviews,
+    allSettled: designs && reviews,
+  };
+}

@@ -9,7 +9,7 @@ import { updateBoutiqueData } from './pages/profile/reducer';
 
 import { api } from './utils/apiRequest';
 import { GA_ID } from './utils/contant';
-import { getValueFromLocalStorage, installAIBot, installGA } from './utils/common';
+import { getValueFromLocalStorage, installGA } from './utils/common';
 import routes from './router';
 
 const App = () => {
@@ -43,13 +43,12 @@ const App = () => {
     }
   };
 
-  // 🔹 GA + AI Bot for production only
+  // 🔹 GA for production only
   useEffect(() => {
     const buildEnv = process.env.REACT_APP_BUILD_ENVIRONMENT;
 
     if (buildEnv === 'production' && !window.location.pathname.includes('order_tracking')) {
       installGA(GA_ID);
-      installAIBot();
     }
   }, []);
 

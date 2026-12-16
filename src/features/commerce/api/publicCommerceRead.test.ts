@@ -70,7 +70,10 @@ test('keeps merchant, environment, page, channel and filters isolated', async ()
 test('failed shared requests are evicted and can be retried', async () => {
   const fetchMock = global.fetch as jest.Mock;
   fetchMock.mockResolvedValueOnce(response({}, 503));
-  const results = await Promise.allSettled([getPublicCommerce(catalog), getPublicCommerce(catalog)]);
+  const results = await Promise.allSettled([
+    getPublicCommerce(catalog),
+    getPublicCommerce(catalog),
+  ]);
 
   expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
   expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -1,5 +1,4 @@
-const stageOrigin = 'https://backend.stage.darzeeapp.com';
-const productionOrigin = 'https://backend.darzeeapp.com';
+const darzeeApiHost = /^backend(?:\.stage)?\.darzeeapp\.com$/;
 
 /** docs/fiza-production-data-qa-20261207.md: use only approved Darzee API origins. */
 export function commerceEnvironment(base: string): 'stage' | 'production' | null {
@@ -10,12 +9,8 @@ export function commerceEnvironment(base: string): 'stage' | 'production' | null
       return null;
     }
 
-    if (url.origin === stageOrigin) {
-      return 'stage';
-    }
-
-    if (url.origin === productionOrigin) {
-      return 'production';
+    if (url.protocol === 'https:' && darzeeApiHost.test(url.hostname) && !url.port) {
+      return url.hostname.includes('.stage.') ? 'stage' : 'production';
     }
   } catch {
     // Invalid configuration must not receive customer credentials.

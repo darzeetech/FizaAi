@@ -9,9 +9,9 @@ describe('public directory card previews', () => {
     for (const base of [stage, prod]) {
       const url = `${base}/portfolio/public-card-preview/25/cover/${fingerprint}.jpg`;
 
-      expect(resolvePublicDirectoryCardPreview(url, 25, 'cover')).toBe(url);
-      expect(resolvePublicDirectoryCardPreview(url, 26, 'cover')).toBe('');
-      expect(resolvePublicDirectoryCardPreview(url, 25, 'avatar')).toBe('');
+      expect(resolvePublicDirectoryCardPreview(url, 25, 'cover', base)).toBe(url);
+      expect(resolvePublicDirectoryCardPreview(url, 26, 'cover', base)).toBe('');
+      expect(resolvePublicDirectoryCardPreview(url, 25, 'avatar', base)).toBe('');
     }
   });
 
@@ -28,7 +28,7 @@ describe('public directory card previews', () => {
       'https://d3rt4i6p2dy1jp.cloudfront.net/prod/portfolio/private.png',
       null,
     ]) {
-      expect(resolvePublicDirectoryCardPreview(url, 25, 'avatar')).toBe('');
+      expect(resolvePublicDirectoryCardPreview(url, 25, 'avatar', stage)).toBe('');
     }
   });
 });

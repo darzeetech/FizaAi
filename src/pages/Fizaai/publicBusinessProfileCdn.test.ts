@@ -6,11 +6,14 @@ import {
 describe('public business profile CDN URLs', () => {
   const authorized =
     'https://backend.stage.darzeeapp.com/portfolio/public-profile-preview/25/0123456789abcdef01234567.jpg';
+  const apiBase = 'https://backend.stage.darzeeapp.com/';
 
   it('uses only the backend-provided stage preview path', () => {
-    expect(resolvePublicBusinessProfilePreviewUrl(authorized)).toBe(authorized);
-    expect(publicBusinessProfileSrc(authorized, 'https://s3.example/photo.png')).toBe(authorized);
-    expect(publicBusinessProfileSrc(null, 'https://s3.example/photo.png')).toBe(
+    expect(resolvePublicBusinessProfilePreviewUrl(authorized, apiBase)).toBe(authorized);
+    expect(publicBusinessProfileSrc(authorized, 'https://s3.example/photo.png', apiBase)).toBe(
+      authorized
+    );
+    expect(publicBusinessProfileSrc(null, 'https://s3.example/photo.png', apiBase)).toBe(
       'https://s3.example/photo.png'
     );
   });
@@ -23,7 +26,7 @@ describe('public business profile CDN URLs', () => {
       'https://backend.stage.darzeeapp.com.evil.test/portfolio/public-profile-preview/25/0123456789abcdef01234567.jpg',
       'http://backend.stage.darzeeapp.com/portfolio/public-profile-preview/25/0123456789abcdef01234567.jpg',
     ].forEach((candidate) => {
-      expect(resolvePublicBusinessProfilePreviewUrl(candidate)).toBe('');
+      expect(resolvePublicBusinessProfilePreviewUrl(candidate, apiBase)).toBe('');
     });
   });
 });

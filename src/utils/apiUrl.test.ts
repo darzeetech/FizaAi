@@ -28,7 +28,7 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
   const host = 'https://backend.stage.darzeeapp.com';
 
   it.each(['generate_otp', 'verify_otp', 'refresh_token'])(
-    'proxies only the opted-in staging auth endpoint %s',
+    'proxies only the opted-in configured auth endpoint %s',
     (action) => {
       const endpoint = `api/v1/auth/user/${action}`;
       expect(resolveDevelopmentAuthApiUrl(host, endpoint, true)).toBe(
@@ -37,6 +37,15 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
       expect(resolveDevelopmentAuthApiUrl(host, endpoint, false)).toBe(`${host}/${endpoint}`);
     }
   );
+
+  it('uses the production API when that environment is configured', () => {
+    const production = 'https://backend.darzeeapp.com';
+    const endpoint = 'api/v1/auth/user/generate_otp';
+
+    expect(resolveDevelopmentAuthApiUrl(production, endpoint, true)).toBe(
+      `/__fiza_dev_api/${endpoint}`
+    );
+  });
 
   it('keeps checkout, approvals, absolute URLs and non-OTP APIs unchanged', () => {
     const cases = [
@@ -58,7 +67,6 @@ describe('Fiza local mobile OTP proxy (development only)', () => {
     const endpoint = 'api/v1/auth/user/generate_otp';
 
     for (const target of [
-      'https://backend.darzeeapp.com',
       'http://backend.stage.darzeeapp.com',
       'https://backend.stage.darzeeapp.com.evil.test',
       '/some-relative-path',

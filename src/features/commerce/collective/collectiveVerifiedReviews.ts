@@ -2,6 +2,8 @@
  * Same delivered-item verified reviews used in My Orders and Storefront.
  * No separate Collective post ID, reward or authorization is generated here.
  */
+import { commerceEnvironment } from '../api/commerceEnvironment';
+
 export type VerifiedReviewMedia = {
   id: number;
   type: 'PHOTO' | 'VIDEO';
@@ -45,8 +47,8 @@ export type VerifiedReviewPage = {
 function approvedBase(): string {
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (!/^https:\/\//i.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Collective reviews are restricted to the approved staging backend.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Collective reviews require an approved Darzee API environment.');
   }
 
   return base;

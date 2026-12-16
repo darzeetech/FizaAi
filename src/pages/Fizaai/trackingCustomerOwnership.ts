@@ -1,4 +1,5 @@
 import { getValueFromLocalStorage } from '../../utils/common';
+import { commerceEnvironment } from '../../features/commerce/api/commerceEnvironment';
 
 export type TrackingVerifiedContext = {
   order_id: number;
@@ -17,7 +18,7 @@ export type TrackingLinkResult = {
 
 export function trackingIdentityErrorMessage(status: number, detail: string): string {
   if (status === 404 && /No static resource|No handler found/i.test(detail)) {
-    return 'Customer order linking is not deployed on this staging server yet. Your review remains unpublished.';
+    return 'Customer order linking is not deployed on this Darzee server yet. Your review remains unpublished.';
   }
 
   if (status === 404) {
@@ -65,8 +66,10 @@ async function requestTrackingCustomer<T>(
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (!/^https?:\/\//.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Customer tracking verification is restricted to Darzee staging.');
+  if (!commerceEnvironment(base)) {
+    throw new Error(
+      'Customer tracking verification is not configured for an approved Darzee environment.'
+    );
   }
 
   const response = await fetch(

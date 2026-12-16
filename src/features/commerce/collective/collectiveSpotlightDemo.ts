@@ -4,6 +4,7 @@
  * Darzee catalog, never hardcoded or stored. Does not write to any endpoint.
  */
 import { getPublicCommerce } from '../api/publicCommerceRead';
+import { commerceEnvironment } from '../api/commerceEnvironment';
 import { commerceApiPaths } from '../api/paths';
 import { normalizeCommerceCatalogResponse } from '../catalog/normalizeCatalogResponse';
 import { catalogPriceLabel } from '../pricing/catalogPrice';
@@ -131,11 +132,11 @@ export async function loadLocalSpotlightDemo(): Promise<LocalSpotlightDemoReview
   if (typeof window === 'undefined' || !canPreviewSpotlightSamples(window.location.hostname)) {
     return [];
   }
-  // This branch is for stage-only review. No production commerce reads.
+  // Local samples use the API selected by the current build environment.
   const base = String(process.env.REACT_APP_BASE_API_URL || '');
 
-  if (!/^https:\/\//i.test(base) || new URL(base).hostname !== 'backend.stage.darzeeapp.com') {
-    throw new Error('Local samples require the approved Darzee staging API.');
+  if (!commerceEnvironment(base)) {
+    throw new Error('Local samples require an approved Darzee API environment.');
   }
   const entries: Array<Record<string, any>> = [];
   for (let page = 1; page <= 3; page++) {

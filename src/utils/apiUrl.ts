@@ -13,8 +13,8 @@ export function resolveApiUrl(baseUrl: string, endpoint: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
 }
 
-const STAGE_AUTH_HOST = 'backend.stage.darzeeapp.com';
 const AUTH_ROUTES = /^\/?api\/v1\/auth\/user\/(generate_otp|verify_otp|refresh_token)$/;
+const DARZEE_API_HOST = /^backend(?:\.stage)?\.darzeeapp\.com$/;
 
 /**
  * docs/fiza-modern-marketplace-pwa-integration-v1.md — local mobile QA only.
@@ -32,7 +32,8 @@ export function resolveDevelopmentAuthApiUrl(
 
       if (
         target.protocol === 'https:' &&
-        target.hostname === STAGE_AUTH_HOST &&
+        DARZEE_API_HOST.test(target.hostname) &&
+        !target.port &&
         (target.pathname === '/' || target.pathname === '')
       ) {
         return `/__fiza_dev_api/${endpoint.replace(/^\/+/, '')}`;

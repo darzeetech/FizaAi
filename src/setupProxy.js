@@ -4,7 +4,7 @@
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const PREFIX = '/__fiza_dev_api';
-const STAGE_BACKEND = 'https://backend.stage.darzeeapp.com';
+const DARZEE_API_HOST = /^backend(?:\.stage)?\.darzeeapp\.com$/;
 const ALLOWED_PATH =
   /^\/__fiza_dev_api\/api\/v1\/auth\/user\/(generate_otp|verify_otp|refresh_token)$/;
 
@@ -13,8 +13,28 @@ module.exports = function setupProxy(app) {
     return;
   }
 
+  const configuredBackend = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
+  let target;
+
+  try {
+    target = new URL(configuredBackend);
+  } catch {
+    throw new Error('REACT_APP_BASE_API_URL must be an absolute URL for the local auth proxy.');
+  }
+
+  if (
+    target.protocol !== 'https:' ||
+    !DARZEE_API_HOST.test(target.hostname) ||
+    target.port ||
+    target.pathname !== '/' ||
+    target.search ||
+    target.hash
+  ) {
+    throw new Error('REACT_APP_BASE_API_URL is not a valid HTTPS API origin.');
+  }
+
   const proxy = createProxyMiddleware({
-    target: STAGE_BACKEND,
+    target: target.origin,
     changeOrigin: true,
     secure: true,
     pathRewrite: { ['^' + PREFIX]: '' },
@@ -28,14 +48,14 @@ module.exports = function setupProxy(app) {
     },
     onError(error, req, res) {
       process.stderr.write(
-        `[fiza-dev-auth-proxy] staging auth request failed: ${error.code || 'proxy-error'}\n`
+        `[fiza-dev-auth-proxy] auth request failed: ${error.code || 'proxy-error'}\n`
       );
 
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'application/json' });
       }
 
-      res.end(JSON.stringify({ message: 'Staging authentication proxy unavailable' }));
+      res.end(JSON.stringify({ message: 'Authentication proxy unavailable' }));
     },
   });
 

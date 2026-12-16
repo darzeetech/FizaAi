@@ -1,37 +1,63 @@
 /**
  * docs/fiza-public-preview-frontend-pass-a.md
- * The backend publishes an additive, stage-only, currently-authorized business
- * profile route. Do not guess CDN paths for private backend-bucket objects.
+ * The configured backend publishes an authorized business profile route.
+ * Do not guess CDN paths for private backend-bucket objects.
  */
-export function resolvePublicBusinessProfilePreviewUrl(value: unknown): string {
+import { commerceEnvironment } from '../../features/commerce/api/commerceEnvironment';
+
+export function resolvePublicBusinessProfilePreviewUrl(
+  value: unknown,
+  apiBase = process.env.REACT_APP_BASE_API_URL || ''
+): string {
   if (typeof value !== 'string') {
     return '';
   }
 
   const url = value.trim();
 
-  return /^https:\/\/backend\.stage\.darzeeapp\.com\/portfolio\/public-profile-preview\/[1-9]\d*\/[a-f0-9]{24}\.jpg$/.test(
-    url
-  )
-    ? url
-    : '';
+  try {
+    const candidate = new URL(url);
+    const base = String(apiBase).replace(/\/+$/, '');
+    const configured = new URL(base);
+
+    if (
+      !commerceEnvironment(base) ||
+      candidate.origin !== configured.origin ||
+      candidate.username ||
+      candidate.password ||
+      candidate.search ||
+      candidate.hash
+    ) {
+      return '';
+    }
+
+    return /^\/portfolio\/public-profile-preview\/[1-9]\d*\/[a-f0-9]{24}\.jpg$/.test(
+      candidate.pathname
+    )
+      ? url
+      : '';
+  } catch {
+    return '';
+  }
 }
 
 export function publicBusinessProfileSrc(
   preview: unknown,
-  original: string | null | undefined
+  original: string | null | undefined,
+  apiBase = process.env.REACT_APP_BASE_API_URL || ''
 ): string {
-  return resolvePublicBusinessProfilePreviewUrl(preview) || original || '';
+  return resolvePublicBusinessProfilePreviewUrl(preview, apiBase) || original || '';
 }
 
 export function fallbackPublicBusinessProfileImage(
   image: HTMLImageElement,
   preview: unknown,
-  original: string | null | undefined
+  original: string | null | undefined,
+  apiBase = process.env.REACT_APP_BASE_API_URL || ''
 ): void {
   if (
     original &&
-    resolvePublicBusinessProfilePreviewUrl(preview) &&
+    resolvePublicBusinessProfilePreviewUrl(preview, apiBase) &&
     image.src !== original &&
     !image.dataset.publicBusinessProfileFallback
   ) {

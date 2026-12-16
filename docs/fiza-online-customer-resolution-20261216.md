@@ -11,3 +11,6 @@ FizaMerchantCheckout.placeMerchantOrder; customerCheckoutApi.ensureMerchantCusto
 
 ## Validation
 Source inspection confirms ensure precedes fresh recovery pointer creation, address creation and checkout prepare, and is scoped to the active username. Added API regression coverage for two merchant-specific ensure requests and fail-closed error. Tests/build not executed here. QA: new pickup service/product/exact product, new delivery address, two merchants, repeat customer, conflict, auth switch, payment recovery and quote review. Deployment and authenticated live repro pending.
+
+## CI follow-up — 2026-12-16
+The existing no-deployment checkout workflow now explicitly runs the new online customer resolution regression test and triggers on its changes. No runtime, database, gateway or deployment configuration changes in this follow-up. Prior quote-first suite: 23 passed; variant preflight suite: 34 passed. Server checkout validation passed TypeScript and failed formatting in checkoutPaymentStart.test.ts (identical blob on main and feature). New targeted CI execution pending; authenticated staging verification still required.

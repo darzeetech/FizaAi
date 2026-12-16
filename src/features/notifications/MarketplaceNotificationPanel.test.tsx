@@ -42,7 +42,7 @@ beforeEach(() => {
   });
 });
 
-test('shows a clickable proposal and marks read after opening it', async () => {
+test('acknowledges a clicked proposal before opening it', async () => {
   const onOpen = jest.fn().mockResolvedValue(true);
 
   render(<MarketplaceNotificationPanel onOpen={onOpen} />);
@@ -52,11 +52,13 @@ test('shows a clickable proposal and marks read after opening it', async () => {
     })
   );
 
-  await waitFor(() => expect(markRead).toHaveBeenCalledWith(23));
-  expect(onOpen).toHaveBeenCalledWith(entry);
+  await waitFor(() => expect(onOpen).toHaveBeenCalledWith(entry));
+  expect(markRead).toHaveBeenCalledWith(23);
+  expect(markRead.mock.invocationCallOrder[0]).toBeLessThan(onOpen.mock.invocationCallOrder[0]);
+  await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
 });
 
-test('does not acknowledge notification if target cannot be resolved', async () => {
+test('acknowledges the click and shows fallback if target cannot be resolved', async () => {
   const onOpen = jest.fn().mockResolvedValue(false);
 
   render(<MarketplaceNotificationPanel onOpen={onOpen} />);
@@ -67,7 +69,9 @@ test('does not acknowledge notification if target cannot be resolved', async () 
   );
 
   expect(await screen.findByText(/Could not open this update/)).toBeTruthy();
-  expect(markRead).not.toHaveBeenCalled();
+  expect(markRead).toHaveBeenCalledWith(23);
+  expect(onOpen).toHaveBeenCalledWith(entry);
+  expect(markRead.mock.invocationCallOrder[0]).toBeLessThan(onOpen.mock.invocationCallOrder[0]);
 });
 
 test('manual refresh remains available', () => {

@@ -218,18 +218,3 @@ export const installGA = (trackingId: string) => {
   sendToGA('js', new Date());
   sendToGA('config', trackingId);
 };
-
-export const installAIBot = () => {
-  const script = document.createElement('script');
-  script.src = 'https://app.wonderchat.io/scripts/wonderchat.js';
-
-  script.setAttribute('data-name', 'wonderchat');
-  script.setAttribute('data-address', 'app.wonderchat.io');
-  script.setAttribute('data-id', 'clw8ffx8u01aouu0wonlp70b1');
-  script.setAttribute('data-widget-size', 'normal');
-  script.setAttribute('data-widget-button-size', 'normal');
-
-  const { body } = document;
-
-  body.appendChild(script);
-};

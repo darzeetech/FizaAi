@@ -343,6 +343,11 @@ export default function BusinessAIStudio({
   >([]);
   const [expandedOrderItem, setExpandedOrderItem] = useState(false);
   const [focusedProductId, setFocusedProductId] = useState<string | null>(null);
+  const [materialAttempted, setMaterialAttempted] = useState(false);
+
+  useEffect(() => {
+    setMaterialAttempted(false);
+  }, [focusedProductId]);
   const [productSearch, setProductSearch] = useState('');
   const [productCategory, setProductCategory] = useState('all');
 
@@ -1196,8 +1201,8 @@ export default function BusinessAIStudio({
             ...normalizeMaterialChoice({
               id: key,
               mode,
-              pieceId: previous?.pieceId || null,
-              pieceIds: previous?.pieceIds || [],
+              pieceId: previous?.pieceId || (pieces.length === 1 ? pieces[0].id : null),
+              pieceIds: previous ? materialPieceIds(previous) : pieces.length === 1 ? [pieces[0].id] : [],
               variantId: variants.some((v) => Number(v.id) === preferred)
                 ? preferred
                 : variants.length === 1
@@ -3819,7 +3824,7 @@ export default function BusinessAIStudio({
               {focusedChoice && (
                 <>
                   <fieldset>
-                    <legend className="text-sm font-bold">Assign to service pieces</legend>
+                    <legend className="text-sm font-bold">Apply to</legend>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {pieces.map((piece) => (
                         <label
@@ -3835,6 +3840,14 @@ export default function BusinessAIStudio({
                         </label>
                       ))}
                     </div>
+                    {materialAttempted &&
+                      focusedChoice.mode === 'order' &&
+                      pieces.length > 0 &&
+                      materialPieceIds(focusedChoice).length === 0 && (
+                        <p role="alert" className="mt-2 text-xs font-bold text-red-700">
+                          Select at least one piece for this material.
+                        </p>
+                      )}
                     <p className="mt-2 text-xs text-[#857889]">
                       Use one product for multiple pieces, or several products on the same piece.
                       Describe specific placement in the piece&apos;s instructions.
@@ -3859,6 +3872,9 @@ export default function BusinessAIStudio({
                               : 'Available variant · optional'}
                           </label>
                           <select
+                            aria-invalid={
+                              materialAttempted && focusedChoice.mode === 'order' && !variant
+                            }
                             id="studio-product-variant"
                             value={focusedChoice.variantId || ''}
                             onChange={(event) =>
@@ -3871,7 +3887,11 @@ export default function BusinessAIStudio({
                                 },
                               }))
                             }
-                            className="mt-2 w-full rounded-xl border border-[#DED4E0] p-3 text-sm"
+                            className={`mt-2 w-full rounded-xl border p-3 text-sm ${
+                              materialAttempted && focusedChoice.mode === 'order' && !variant
+                                ? 'border-red-600'
+                                : 'border-[#DED4E0]'
+                            }`}
                           >
                             <option value="">Choose available variant</option>
                             {variants.map((item) => (
@@ -3975,8 +3995,23 @@ export default function BusinessAIStudio({
               )}
               <button
                 type="button"
-                onClick={() => setFocusedProductId(null)}
-                className="flex-1 rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white"
+                disabled={!focusedChoice || Boolean(variantLoading[focusedProductId])}
+                onClick={() => {
+                  if (!focusedChoice) {
+                    return;
+                  }
+                  setMaterialAttempted(true);
+
+                  if (
+                    focusedChoice.mode === 'order' &&
+                    ((pieces.length > 0 && materialPieceIds(focusedChoice).length === 0) ||
+                      !materialReadyForReview(focusedChoice.product, focusedChoice))
+                  ) {
+                    return;
+                  }
+                  setFocusedProductId(null);
+                }}
+                className="flex-1 rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
               >
                 Done
               </button>

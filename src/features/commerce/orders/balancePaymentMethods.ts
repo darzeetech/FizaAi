@@ -42,10 +42,6 @@ export async function loadExistingOrderManualMethods(
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
-  if (
-    !/^https:\/\//.test(base) ||
-    !['backend.stage.darzeeapp.com', 'backend.darzeeapp.com'].includes(new URL(base).hostname)
-  ) {
   if (!commerceEnvironment(base)) {
     return null;
   }

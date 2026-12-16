@@ -3,6 +3,7 @@ import { commerceEnvironment } from '../api/commerceEnvironment';
 
 export type ApprovedManualMethod = {
   display_name: string;
+  payment_mode?: string | null;
   provider_label?: string | null;
   country_code?: string | null;
   payment_identifier?: string | null;
@@ -41,6 +42,10 @@ export async function loadExistingOrderManualMethods(
 
   const base = String(process.env.REACT_APP_BASE_API_URL || '').replace(/\/+$/, '');
 
+  if (
+    !/^https:\/\//.test(base) ||
+    !['backend.stage.darzeeapp.com', 'backend.darzeeapp.com'].includes(new URL(base).hostname)
+  ) {
   if (!commerceEnvironment(base)) {
     return null;
   }

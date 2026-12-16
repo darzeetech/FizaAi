@@ -7,6 +7,7 @@ import FizaOrderItemPhoto from './FizaOrderItemPhoto';
 import { customerItemPieces, customerItemVariants } from './customerPieceDetails';
 import { paymentMethodLabel, paymentOriginLabel } from './paymentPresentation';
 import { loadExistingOrderManualMethods } from './balancePaymentMethods';
+import ManualPaymentMethods, { receivingMethods } from './ManualPaymentMethods';
 import type { ExistingOrderManualMethods } from './balancePaymentMethods';
 
 type Row = { label: string; value: string; group?: string; image?: string };
@@ -433,61 +434,16 @@ export default function FizaOrderDetailsContent({
           <div className="mt-3 rounded-xl border border-[#F1E1E5] bg-[#FFF8F9] p-3">
             <div className="text-xs font-bold text-[#994153]">Payment outstanding</div>
             <p className="mt-1 text-xs leading-5 text-[#806B74]">
-              Secure online balance payments will appear here once the connected merchant gateway is
-              enabled for existing orders. Approved direct payment methods are shown below if
-              available.
+              Pay the business directly using their configured receiving methods.
             </p>
             {balanceChanged && (
               <p role="status" className="mt-2 text-xs font-bold text-[#994153]">
                 Your balance has changed. Refresh My Orders before making a payment.
               </p>
             )}
-            {!balanceChanged && manualOptions?.manual_methods?.length ? (
-              <div className="mt-3 space-y-3 border-t border-[#F1E1E5] pt-3">
-                <h4 className="text-xs font-extrabold text-[#5F3055]">Pay merchant directly</h4>
-                {manualOptions.manual_methods.map((method, index) => (
-                  <div
-                    key={`${method.display_name}-${index}`}
-                    className="rounded-xl border border-[#EAE4F0] bg-white p-3"
-                  >
-                    <div className="text-sm font-extrabold text-[#33273A]">
-                      {method.display_name}
-                      {method.country_code ? ` · ${method.country_code}` : ''}
-                    </div>
-                    {method.provider_label && (
-                      <div className="mt-1 text-xs text-[#807986]">{method.provider_label}</div>
-                    )}
-                    {method.payment_identifier && (
-                      <div className="mt-2 break-all rounded-lg bg-[#FAF8FC] p-2 text-sm text-[#33273A]">
-                        {method.payment_identifier}
-                      </div>
-                    )}
-                    {method.qr_preview_url && /^https:\/\//i.test(method.qr_preview_url) && (
-                      <img
-                        src={method.qr_preview_url}
-                        alt={`Payment QR for ${method.display_name}`}
-                        loading="lazy"
-                        className="mt-2 h-36 w-36 rounded-lg object-contain"
-                      />
-                    )}
-                    {method.payment_link && /^https:\/\//i.test(method.payment_link) && (
-                      <a
-                        href={method.payment_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-2 inline-block text-xs font-bold text-[#5F3055] underline"
-                      >
-                        Open merchant payment link ↗
-                      </a>
-                    )}
-                  </div>
-                ))}
-                <p className="text-xs leading-5 text-[#806B74]">
-                  After paying, share your transaction reference with the business. Payment is
-                  marked received only after the merchant confirms it in Darzee.
-                </p>
-              </div>
-            ) : null}
+            {!balanceChanged && manualOptions && (
+              <ManualPaymentMethods methods={receivingMethods(manualOptions.manual_methods)} />
+            )}
             {manualUnavailable && (
               <p className="mt-2 text-xs text-[#806B74]">
                 Merchant payment details could not be loaded. Please contact the business.

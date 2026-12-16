@@ -558,6 +558,8 @@ const Collective: React.FC<CollectiveProps> = ({
   }, [sourceReadiness.canRender, timelineScope, combinedAllPosts, feedSort]);
   const visibleAllPosts = timeline.scope === timelineScope ? timeline.items : [];
   const pendingNewPosts = timeline.scope === timelineScope ? timeline.pending.length : 0;
+  const allTimelineEmpty =
+    sourceReadiness.allSettled && visibleAllPosts.length === 0 && reviewCards.length === 0;
   const pagingScope = [
     feedSort,
     activeFilter,
@@ -1299,8 +1301,7 @@ const Collective: React.FC<CollectiveProps> = ({
           data.length === 0 &&
           activeFilter !== 'Shop' &&
           activeFilter !== 'Reviews' &&
-          (activeFilter !== 'All' ||
-            (sourceReadiness.allSettled && visibleAllPosts.length === 0 && reviewCards.length === 0)) && (
+          (activeFilter !== 'All' || allTimelineEmpty) && (
             <div className="w-full text-center text-gray-500 py-12">No collective items yet.</div>
           )}
         {!loading &&
@@ -1308,11 +1309,7 @@ const Collective: React.FC<CollectiveProps> = ({
           filteredData.length === 0 &&
           activeFilter !== 'Shop' &&
           activeFilter !== 'Reviews' &&
-          (activeFilter !== 'All' ||
-            (sourceReadiness.allSettled &&
-              visibleAllPosts.length === 0 &&
-              reviewCards.length === 0 &&
-              catalogPosts.length === 0)) && (
+          (activeFilter !== 'All' || (allTimelineEmpty && catalogPosts.length === 0)) && (
             <div className="mx-3 rounded-[24px] border border-[#E5DDE7] bg-white p-7 text-center md:mx-0">
               <div className="text-sm font-extrabold text-[#342B36]">No matching posts</div>
               <div className="mt-1 text-xs text-[#827785]">
@@ -1407,7 +1404,10 @@ const Collective: React.FC<CollectiveProps> = ({
           </div>
         )}
         {activeFilter === 'All' && reviewsReady && verifiedReviewError && (
-          <div role="alert" className="mx-3 my-2 rounded-xl bg-[#FFF7F8] p-3 text-xs text-[#9D4C5C]">
+          <div
+            role="alert"
+            className="mx-3 my-2 rounded-xl bg-[#FFF7F8] p-3 text-xs text-[#9D4C5C]"
+          >
             {verifiedReviewError}
             <button
               type="button"

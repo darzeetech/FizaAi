@@ -1,0 +1,38 @@
+name: Fiza merchant shop server filters (no deploy)
+on:
+  push:
+    branches:
+      - feature/fiza-shop-server-filters-v1
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/features/commerce/catalog/FizaBusinessShop.tsx'
+      - 'src/features/commerce/catalog/shopServerFilters*'
+      - '.github/workflows/fiza-shop-server-filters-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx prettier --check src/features/commerce/catalog/FizaBusinessShop.tsx src/features/commerce/catalog/shopServerFilters.ts src/features/commerce/catalog/shopServerFilters.test.ts
+      - run: npx tsc --noEmit --pretty false
+      - name: Shop regression tests
+        env:
+          CI: 'true'
+        run: npm test -- --watch=false --runInBand --runTestsByPath src/features/commerce/catalog/shopServerFilters.test.ts src/features/commerce/catalog/shopPriceFilter.test.ts src/features/commerce/pricing/catalogPrice.test.ts src/features/commerce/api/paths.test.ts
+      - name: Build
+        env:
+          CI: 'false'
+          DISABLE_ESLINT_PLUGIN: 'true'
+        run: npm run build

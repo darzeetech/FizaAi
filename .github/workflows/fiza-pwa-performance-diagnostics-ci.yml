@@ -1,0 +1,28 @@
+name: Fiza PWA performance diagnostics (no deploy)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/index.tsx'
+      - 'src/features/pwa/performanceDiagnostics*'
+      - '.github/workflows/fiza-pwa-performance-diagnostics-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx prettier --check src/features/pwa/performanceDiagnostics.ts src/features/pwa/performanceDiagnostics.test.ts
+      - run: npx tsc --noEmit
+      - run: npm test -- --watch=false --runInBand --runTestsByPath src/features/pwa/performanceDiagnostics.test.ts
+        env:
+          CI: 'true'

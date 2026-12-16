@@ -2914,66 +2914,68 @@ export default function BusinessAIStudio({
                     </p>
                   )}
                 </div>
-                <section className="mt-3 rounded-2xl border border-[#E7DDE8] bg-white p-3">
-                  <h3 className="text-sm font-extrabold text-[#3F3044]">
-                    Optional dimensions from this business
-                  </h3>
-                  <p className="mt-2 text-xs leading-5 text-[#766B7B]">
-                    Only fields configured for this service&apos;s pieces are shown. Dimensions are
-                    for visual proportions, never labels on the generated image.
-                  </p>
-                  {pieces.map((piece) => (
-                    <div key={piece.id} className="mt-3 border-t border-[#EEE7EE] pt-3">
-                      <p className="text-xs font-bold">{piece.name}</p>
-                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {(config[piece.id]?.measurements || []).map(
-                          (measurement: any, index: number) => {
-                            const id = String(measurement?.id || measurement?.name || index);
-                            const key = `${piece.id}:${id}`;
-
-                            return (
-                              <label key={key} className="text-xs text-[#635769]">
-                                {measurement?.name ||
-                                  measurement?.label ||
-                                  `Dimension ${index + 1}`}
-                                <span className="ml-1 text-[#928694]">
-                                  {measurement?.unit || ''}
-                                </span>
-                                <input
-                                  value={visualMeasurements[key] || ''}
-                                  inputMode="decimal"
-                                  onChange={(event) =>
-                                    setVisualMeasurements((current) => ({
-                                      ...current,
-                                      [key]: event.target.value,
-                                    }))
-                                  }
-                                  placeholder="Optional"
-                                  className="mt-1 w-full rounded-xl border border-[#DFD3E0] px-3 py-2 text-sm"
-                                />
-                              </label>
-                            );
-                          }
-                        )}
-                        {!config[piece.id]?.measurements?.length && (
-                          <p className="col-span-2 text-xs text-[#8B7D8B]">
-                            No public measurement fields configured for this piece.
-                          </p>
-                        )}
+                {pieces.some((piece) => config[piece.id]?.measurements?.length) && (
+                  <details className="mt-3 rounded-2xl border border-[#E7DDE8] bg-white p-3">
+                    <summary className="cursor-pointer text-sm font-extrabold text-[#3F3044]">
+                      Measurements &amp; dimensions (optional)
+                    </summary>
+                    <p className="mt-2 text-xs leading-5 text-[#766B7B]">
+                      Only fields configured for this service&apos;s pieces are shown. Dimensions are
+                      for visual proportions, never labels on the generated image.
+                    </p>
+                    {pieces.map((piece) => (
+                      <div key={piece.id} className="mt-3 border-t border-[#EEE7EE] pt-3">
+                        <p className="text-xs font-bold">{piece.name}</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          {(config[piece.id]?.measurements || []).map(
+                            (measurement: any, index: number) => {
+                              const id = String(measurement?.id || measurement?.name || index);
+                              const key = `${piece.id}:${id}`;
+  
+                              return (
+                                <label key={key} className="text-xs text-[#635769]">
+                                  {measurement?.name ||
+                                    measurement?.label ||
+                                    `Dimension ${index + 1}`}
+                                  <span className="ml-1 text-[#928694]">
+                                    {measurement?.unit || ''}
+                                  </span>
+                                  <input
+                                    value={visualMeasurements[key] || ''}
+                                    inputMode="decimal"
+                                    onChange={(event) =>
+                                      setVisualMeasurements((current) => ({
+                                        ...current,
+                                        [key]: event.target.value,
+                                      }))
+                                    }
+                                    placeholder="Optional"
+                                    className="mt-1 w-full rounded-xl border border-[#DFD3E0] px-3 py-2 text-sm"
+                                  />
+                                </label>
+                              );
+                            }
+                          )}
+                          {!config[piece.id]?.measurements?.length && (
+                            <p className="col-span-2 text-xs text-[#8B7D8B]">
+                              No public measurement fields configured for this piece.
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                  <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#67596B]">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={useVisualMeasurements}
-                      onChange={(event) => setUseVisualMeasurements(event.target.checked)}
-                    />
-                    Include these dimensions in the AI generation request. They may be retained in
-                    image history; don&apos;t share sensitive measurements.
-                  </label>
-                </section>
+                    ))}
+                    <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#67596B]">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={useVisualMeasurements}
+                        onChange={(event) => setUseVisualMeasurements(event.target.checked)}
+                      />
+                      Include these dimensions in the AI generation request. They may be retained in
+                      image history; don&apos;t share sensitive measurements.
+                    </label>
+                  </details>
+                )}
                 <label className="mt-3 block text-xs font-bold text-[#6E5E70]">
                   Anything else you want to create?
                 </label>

@@ -224,6 +224,7 @@ export default function FizaBusinessShop({
           setLoading(false);
         }
       });
+
     return () => {
       if (activeQueryRef.current === key) {
         activeQueryRef.current += 1;

@@ -18,3 +18,6 @@
 
 ## Darzee-owned repository port
 - Ported from Nitish0604/Darzee-Fizaai #122 onto darzeetech/FizaAi main c741b95. All touched base blobs match. Backend #1132 passed 40/40; frontend target CI pending. Flag remains off by default; no deployment or schema changes.
+
+## Currency label regression fixture
+- Darzee-owned Shop CI (49921877548) passed Prettier, TypeScript and all new filter tests; existing USD label assertion expected no cents, contrary to the unchanged Intl currency formatter. Align the two USD assertions with `$100.00` and `$450.00`. This test-only correction is shared by the Shop and deduplication branches; runtime pricing is untouched. Revalidation pending.

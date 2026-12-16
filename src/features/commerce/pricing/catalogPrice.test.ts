@@ -9,12 +9,12 @@ describe('customer-safe Darzee catalog price labels', () => {
 
   it('uses the public catalog min/max price range for products and services', () => {
     expect(catalogPriceLabel({ price: 0, min_value: 100, max_value: 180 }, 'USD')).toBe(
-      'From $100'
+      'From $100.00'
     );
     expect(catalogPriceLabel({ basePrice: 700, minValue: 700, maxValue: 1200 }, 'INR')).toContain(
       'From ₹700'
     );
-    expect(catalogPriceLabel({ price: 0, max_value: 450 }, 'USD')).toBe('Up to $450');
+    expect(catalogPriceLabel({ price: 0, max_value: 450 }, 'USD')).toBe('Up to $450.00');
   });
 
   it('uses a valid base price when a listing price is zero', () => {

@@ -105,6 +105,8 @@ import {
   type StudioMaterialChoice,
 } from './studioDesignSession';
 
+import StudioVariantPicker, { studioVariantPhoto } from './StudioVariantPicker';
+
 type CatalogItem = Record<string, any> & { type: 'product' | 'service' };
 type Piece = { id: string; name: string; imageUrl: string };
 type Choice = { group: any; index: number; piece: Piece };
@@ -1362,7 +1364,10 @@ export default function BusinessAIStudio({
       referenceProducts: referenceProducts.map((choice) => ({
         id: Number(choice.product.id),
         name: nameOf(choice.product),
-        imageUrl: photoOf(choice.product),
+        imageUrl: studioVariantPhoto(
+          selectedSellableVariant(choice.product, choice.variantId),
+          photoOf(choice.product)
+        ),
         pieceId: choice.pieceId,
         pieceIds: materialPieceIds(choice),
         pieceNames: materialPieceIds(choice).map(
@@ -1377,7 +1382,10 @@ export default function BusinessAIStudio({
       orderProducts: orderProducts.map((choice) => ({
         id: Number(choice.product.id),
         name: nameOf(choice.product),
-        imageUrl: photoOf(choice.product),
+        imageUrl: studioVariantPhoto(
+          selectedSellableVariant(choice.product, choice.variantId),
+          photoOf(choice.product)
+        ),
         pieceId: choice.pieceId,
         pieceIds: materialPieceIds(choice),
         pieceNames: materialPieceIds(choice).map(
@@ -3759,10 +3767,16 @@ export default function BusinessAIStudio({
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <div className="flex gap-3">
                 <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#F8F5F8]">
-                  {photoOf(focusedProduct) ? (
+                  {studioVariantPhoto(
+                    selectedSellableVariant(focusedProduct, focusedChoice?.variantId),
+                    photoOf(focusedProduct)
+                  ) ? (
                     <img
                       decoding="async"
-                      src={photoOf(focusedProduct)}
+                      src={studioVariantPhoto(
+                        selectedSellableVariant(focusedProduct, focusedChoice?.variantId),
+                        photoOf(focusedProduct)
+                      )}
                       alt=""
                       className="h-full w-full object-contain"
                     />
@@ -3853,39 +3867,25 @@ export default function BusinessAIStudio({
                     return (
                       <div className="space-y-3">
                         <div>
-                          <label className="text-sm font-bold" htmlFor="studio-product-variant">
-                            {focusedChoice.mode === 'order'
-                              ? 'Available variant · required'
-                              : 'Available variant · optional'}
-                          </label>
-                          <select
-                            id="studio-product-variant"
-                            value={focusedChoice.variantId || ''}
-                            onChange={(event) =>
+                          <StudioVariantPicker
+                            key={focusedProductId}
+                            variants={variants}
+                            selectedId={focusedChoice.variantId || null}
+                            required={focusedChoice.mode === 'order'}
+                            onSelect={(variantId) =>
                               setChosenMaterials((current) => ({
                                 ...current,
                                 [focusedProductId]: {
                                   ...current[focusedProductId],
-                                  variantId: Number(event.target.value) || null,
-                                  quantity: 1,
+                                  variantId,
+                                  quantity:
+                                    current[focusedProductId].variantId === variantId
+                                      ? current[focusedProductId].quantity
+                                      : 1,
                                 },
                               }))
                             }
-                            className="mt-2 w-full rounded-xl border border-[#DED4E0] p-3 text-sm"
-                          >
-                            <option value="">Choose available variant</option>
-                            {variants.map((item) => (
-                              <option value={item.id} key={item.id}>
-                                {variantDescription(item)} ·{' '}
-                                {productUnitPriceLabel(focusedChoice.product, item, (amount) =>
-                                  merchantMoney(amount, currency)
-                                )}{' '}
-                                · {publicVariantStock(item)}{' '}
-                                {merchantProductUnit(focusedChoice.product, item) || 'units'}{' '}
-                                available
-                              </option>
-                            ))}
-                          </select>
+                          />
                           {!variants.length && (
                             <p className="mt-2 text-xs text-[#955B4E]">
                               No confirmed in-stock variants. This can be a visual reference, but it

@@ -181,6 +181,7 @@ type Props = {
   ) => void;
   onCreationPublicationChanged?: (versionId: number, collective: boolean) => void;
   onResultVisibilityChange?: (visible: boolean) => void;
+  onWorkspaceChange?: (active: boolean) => void;
   onOpenVersionHistory?: () => void;
   onApprovalBusinessChange?: (business: { username: string; name: string } | null) => void;
   initialCreation?: BusinessStudioCreation | null;
@@ -254,6 +255,7 @@ export default function BusinessAIStudio({
   onCollectiveUpdated,
   onCreationPublicationChanged,
   onResultVisibilityChange,
+  onWorkspaceChange,
   onOpenVersionHistory,
   onApprovalBusinessChange,
   initialCreation,
@@ -442,6 +444,12 @@ export default function BusinessAIStudio({
 
     return () => onResultVisibilityChange?.(false);
   }, [step, selectedService, onResultVisibilityChange]);
+
+  useEffect(() => {
+    onWorkspaceChange?.(step >= 2 && step < 5);
+
+    return () => onWorkspaceChange?.(false);
+  }, [step, onWorkspaceChange]);
 
   const creationKey = initialCreation
     ? `${initialCreation.username}:${initialCreation.serviceId}:${initialCreation.imageUrl}`
@@ -3020,21 +3028,7 @@ export default function BusinessAIStudio({
                   merchant-approved designs or Darzee order attachments. Balance:{' '}
                   {generationCredits} coins.
                 </p>
-                <button
-                  type="button"
-                  disabled={
-                    Boolean(busy) ||
-                    generationCredits < mainImageCount * generatingCost ||
-                    orderProducts.some((choice) => !materialReadyForReview(choice.product, choice))
-                  }
-                  onClick={() => void generate()}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#5F3055] px-4 py-3.5 text-sm font-extrabold text-white disabled:opacity-50"
-                >
-                  <FaMagic />{' '}
-                  {`Generate ${mainImageCount} Design ${
-                    mainImageCount === 1 ? 'Version' : 'Versions'
-                  } · up to ${mainImageCount * generatingCost} coins`}
-                </button>
+
               </>
             )}
           </section>
@@ -3683,7 +3677,7 @@ export default function BusinessAIStudio({
         )}
 
         {step < 5 && (step > 1 || Boolean(selectedService)) && (
-          <div className="relative mt-5 mb-6 rounded-2xl border border-[#EAE0EA] bg-white px-3 py-3 md:px-5">
+          <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-[#EAE0EA] bg-white px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:sticky md:mt-5 md:rounded-2xl md:border md:px-5">
             <div className="mx-auto flex max-w-5xl items-center gap-3">
               {step > 1 && (
                 <button
@@ -3706,6 +3700,22 @@ export default function BusinessAIStudio({
                   className="min-w-0 flex-1 rounded-xl bg-[#5F3055] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-40"
                 >
                   Continue · {STEP_TITLES[step]}
+                </button>
+              )}
+              {step === 4 && (
+                <button
+                  type="button"
+                  disabled={
+                    Boolean(busy) ||
+                    generationCredits < mainImageCount * generatingCost ||
+                    orderProducts.some((choice) => !materialReadyForReview(choice.product, choice))
+                  }
+                  onClick={() => void generate()}
+                  className="min-w-0 flex-1 rounded-xl bg-[#5F3055] px-3 py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {busy === 'generate'
+                    ? 'Generating…'
+                    : `Generate ${mainImageCount} ${mainImageCount === 1 ? 'design' : 'designs'} · ${mainImageCount * generatingCost} ${mainImageCount * generatingCost === 1 ? 'coin' : 'coins'}`}
                 </button>
               )}
               {step === 4 && (generatedImage || originalFreeImage) && (

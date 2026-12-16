@@ -1,6 +1,7 @@
 // pages/ExplorePage.tsx
 import React, { useEffect, useState, useRef } from 'react';
 import MarketplaceExplore from '../MarketplaceExplore';
+import { clearBusinessHistory } from '../businessBackNavigation';
 import type { Portfolio } from '../Lookbook';
 import { api } from '../../../utils/apiRequest';
 import { useNavigate } from 'react-router-dom';
@@ -138,7 +139,7 @@ const ExplorePage: React.FC = () => {
     if (loadingPortfolios || loadingPortfoliosMore || portfoliosLastPage) {
       return;
     }
-    fetchPortfolios(portfoliosPage + 1, true);
+    fetchPortfolios(portfoliosPage + 1, true, searchTerm);
   };
 
   //const drawerOpen = true;
@@ -158,8 +159,12 @@ const ExplorePage: React.FC = () => {
         openBusinessUsername={openBusinessUsername}
         onBusinessOpenChange={(open, username) => {
           setOpenBusinessUsername(open ? username || selectedPortfolio?.userName || null : null);
+
+          if (!open) {
+            clearBusinessHistory(window.history, window.location.href);
+          }
         }}
-        onRefresh={() => fetchPortfolios(0, false)}
+        onRefresh={() => fetchPortfolios(0, false, searchTerm)}
         onLoadMore={handleLoadMore}
         onOpenCollective={() => navigate('/collective')}
         onAskFiza={() => navigate('/')}

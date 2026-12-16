@@ -14,6 +14,7 @@ import {
 import type { Portfolio } from './Lookbook';
 import { matchesExploreLocation } from './exploreLocationFilter';
 import { shouldPrefetchExploreDirectoryPage } from './exploreDirectoryPaging';
+import { useBusinessBackNavigation } from './businessBackNavigation';
 import TrustedBusinessBadge from '../../features/fiza-business/TrustedBusinessBadge';
 import DarzeePreferredBadge from '../../features/fiza-business/DarzeePreferredBadge';
 import { isDarzeePreferred } from '../../features/fiza-business/darzeePreferred';
@@ -418,6 +419,17 @@ export default function MarketplaceExplore({
   const [hasScrolledForPaging, setHasScrolledForPaging] = useState(savedScrollTop > 96);
   const exploreScrollTopRef = useRef(savedScrollTop);
   const restoreExploreScrollRef = useRef(false);
+  const [highlightedBusiness, setHighlightedBusiness] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightedBusiness) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setHighlightedBusiness(null), 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [highlightedBusiness]);
   const restoreSectionScrollRef = useRef(true);
   const businessCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const exploreAnchorRef = useRef<{
@@ -570,7 +582,7 @@ export default function MarketplaceExplore({
       lastRequestedPage: filterPageRequestedRef.current,
     });
 
-    if (!shouldLoad || !onLoadMore) {
+    if (businessOpen || !shouldLoad || !onLoadMore) {
       return;
     }
 
@@ -588,6 +600,7 @@ export default function MarketplaceExplore({
     return () => window.clearTimeout(timeout);
   }, [
     searchTerm,
+    businessOpen,
     hasActiveFilters,
     reviewFilter,
     ratingsLoading,
@@ -605,6 +618,7 @@ export default function MarketplaceExplore({
     const sentinel = loadMoreSentinelRef.current;
 
     if (
+      businessOpen ||
       !sentinel ||
       !onLoadMore ||
       loading ||
@@ -630,6 +644,7 @@ export default function MarketplaceExplore({
 
     return () => observer.disconnect();
   }, [
+    businessOpen,
     loading,
     loadingMore,
     hasScrolledForPaging,
@@ -666,7 +681,7 @@ export default function MarketplaceExplore({
     onNavigationVisibilityChange?.(true);
   };
 
-  const closeBusiness = () => {
+  const closeBusinessState = () => {
     const section = returnSection;
 
     if (!section) {
@@ -681,6 +696,8 @@ export default function MarketplaceExplore({
       onReturnToSection?.(section);
     }
   };
+
+  const closeBusiness = useBusinessBackNavigation(businessOpen, closeBusinessState);
 
   useLayoutEffect(() => {
     if (businessOpen) {
@@ -720,20 +737,23 @@ export default function MarketplaceExplore({
     };
     restoreTop(fallbackTop);
 
-    let finalTop = fallbackTop;
+    let finalTop = desktop ? readDesktopScrollTop() : scroller.scrollTop;
 
     if (anchor) {
       const card = businessCardRefs.current.get(anchor.username);
 
       if (card) {
         const delta = card.getBoundingClientRect().top - anchor.viewportTop;
-        finalTop = Math.max(0, fallbackTop + delta);
+        finalTop = Math.max(0, finalTop + delta);
         restoreTop(finalTop);
+        finalTop = desktop ? readDesktopScrollTop() : scroller.scrollTop;
+        setHighlightedBusiness(anchor.username);
       }
     }
 
     exploreScrollTopRef.current = finalTop;
     onScrollTopChange?.(finalTop);
+    exploreAnchorRef.current = null;
     restoreExploreScrollRef.current = false;
     restoreSectionScrollRef.current = false;
   }, [businessOpen, savedScrollTop, visiblePortfolios.length, onScrollTopChange, publicScrollRoot]);
@@ -1287,6 +1307,7 @@ export default function MarketplaceExplore({
                     }
                   }}
                   data-business-username={portfolio.userName}
+                  data-recently-viewed={highlightedBusiness === portfolio.userName || undefined}
                   onPointerDown={() => {
                     void loadLookbook();
                     onWarmBusiness?.(portfolio.userName);
@@ -1305,7 +1326,11 @@ export default function MarketplaceExplore({
                       openBusiness(portfolio);
                     }
                   }}
-                  className="overflow-hidden rounded-[26px] border border-[#E7DFE9] bg-white text-left shadow-[0_12px_30px_rgba(46,25,42,0.05)] md:transition md:hover:-translate-y-0.5 md:hover:shadow-[0_16px_36px_rgba(46,25,42,0.08)]"
+                  className={`overflow-hidden rounded-[26px] border bg-white text-left shadow-[0_12px_30px_rgba(46,25,42,0.05)] md:transition md:hover:-translate-y-0.5 md:hover:shadow-[0_16px_36px_rgba(46,25,42,0.08)] ${
+                    highlightedBusiness === portfolio.userName
+                      ? 'border-[#5F3055] ring-2 ring-[#5F3055]/30'
+                      : 'border-[#E7DFE9]'
+                  }`}
                   style={{ contentVisibility: 'auto', containIntrinsicSize: '300px' }}
                 >
                   <div className="h-40 bg-[#F0EBF1]">

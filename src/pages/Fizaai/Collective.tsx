@@ -1300,9 +1300,7 @@ const Collective: React.FC<CollectiveProps> = ({
           activeFilter !== 'Shop' &&
           activeFilter !== 'Reviews' &&
           (activeFilter !== 'All' ||
-            (sourceReadiness.allSettled &&
-              visibleAllPosts.length === 0 &&
-              reviewCards.length === 0)) && (
+            (sourceReadiness.allSettled && visibleAllPosts.length === 0 && reviewCards.length === 0)) && (
             <div className="w-full text-center text-gray-500 py-12">No collective items yet.</div>
           )}
         {!loading &&

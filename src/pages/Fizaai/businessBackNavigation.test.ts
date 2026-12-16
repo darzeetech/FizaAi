@@ -49,15 +49,12 @@ describe('Explore business history', () => {
     window.history.replaceState({}, '', originalHref);
     const close = jest.fn();
     const back = jest.spyOn(window.history, 'back').mockImplementation(() => undefined);
-    const { result, rerender } = renderHook(
-      ({ open }) => useBusinessBackNavigation(open, close),
-      { initialProps: { open: true } }
-    );
+    const { result, rerender } = renderHook(({ open }) => useBusinessBackNavigation(open, close), {
+      initialProps: { open: true },
+    });
 
     act(() => {
-      window.dispatchEvent(
-        new PopStateEvent('popstate', { state: { fizaBusinessOpen: true } })
-      );
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { fizaBusinessOpen: true } }));
     });
     expect(close).not.toHaveBeenCalled();
 

@@ -605,8 +605,8 @@ export default function FizaAI() {
   const [portfoliosTotalPages, setPortfoliosTotalPages] = useState<number>(1);
   const [portfoliosLastPage, setPortfoliosLastPage] = useState<boolean>(false);
   const [selectedPortfolio, setSelectedPortfolio] = useState<Portfolio | null>(null);
-  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(() =>
-    openBusinessRef.current
+  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(
+    () => openBusinessRef.current
   );
   const [businessReturnSection, setBusinessReturnSection] = useState<
     '' | 'Favorites' | 'Collective'
@@ -2982,12 +2982,7 @@ export default function FizaAI() {
   };
 
   // Fetch portfolios with optional search query
-  const fetchPortfolios = async (
-    pageNo = 0,
-    append = false,
-    query = '',
-    force = false
-  ) => {
+  const fetchPortfolios = async (pageNo = 0, append = false, query = '', force = false) => {
     const requestSequence = append
       ? portfolioRequestSequenceRef.current
       : ++portfolioRequestSequenceRef.current;

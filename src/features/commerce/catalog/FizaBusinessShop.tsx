@@ -79,8 +79,7 @@ export default function FizaBusinessShop({
   const invalidPriceRange = !validShopPriceRange(minPrice, maxPrice);
   const [settledPrices, setSettledPrices] = useState({ minPrice: '', maxPrice: '' });
   const pricePending =
-    serverFilters &&
-    (settledPrices.minPrice !== minPrice || settledPrices.maxPrice !== maxPrice);
+    serverFilters && (settledPrices.minPrice !== minPrice || settledPrices.maxPrice !== maxPrice);
   const filters = {
     search: debouncedSearch,
     type,

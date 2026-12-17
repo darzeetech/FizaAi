@@ -749,14 +749,6 @@ export default function FizaAI() {
     }
   }, []);
 
-  // Profile is a single shared surface. Never keep the history drawer open
-  // beneath it (including when entering directly from a tracking deep link).
-  useEffect(() => {
-    if (showProfile && showStudio) {
-      setShowStudio(false);
-    }
-  }, [showProfile, showStudio]);
-
   useEffect(() => {
     if (!showProfile || typeof window === 'undefined' || window.innerWidth >= 768) {
       return;
@@ -2046,6 +2038,9 @@ export default function FizaAI() {
     entry: VersionData,
     focus?: { viewKey: string; imageId: string }
   ) => {
+    if (showProfile) {
+      setProfileVisibility(false);
+    }
     setHistoryViewFocus(focus || null);
     try {
       const linked = parseBusinessStudioCreation({
@@ -3147,12 +3142,12 @@ export default function FizaAI() {
             type="button"
             aria-label="Close version history"
             onClick={() => setShowStudio(false)}
-            className={`fixed inset-0 z-[90] bg-black/25 backdrop-blur-[1px] transition-opacity duration-200 ${
+            className={`fixed inset-0 z-[120] bg-black/25 backdrop-blur-[1px] transition-opacity duration-200 ${
               showStudio ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
           />
           <div
-            className={`md:w-[320px] w-[90vw] max-w-[360px] md:max-w-none md:fixed md:left-0 md:top-0 fixed left-0 top-0 md:min-w-[280px] h-[100dvh] bg-white border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] z-[100] transform transition-[transform,opacity] duration-200 ease-out ${
+            className={`md:w-[320px] w-[90vw] max-w-[360px] md:max-w-none md:fixed md:left-0 md:top-0 fixed left-0 top-0 md:min-w-[280px] h-[100dvh] bg-white border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] z-[130] transform transition-[transform,opacity] duration-200 ease-out ${
               showStudio
                 ? 'md:translate-x-0 translate-x-0 opacity-100'
                 : 'md:-translate-x-full -translate-x-full opacity-0'
@@ -3232,16 +3227,14 @@ export default function FizaAI() {
           }
         >
           <div className="flex min-h-[44px] w-full min-w-0 items-center gap-1.5 md:hidden">
-            {selectedTab === 'studio' && (
-              <button
-                type="button"
-                onClick={handleShowStudio}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ECE9F8] bg-white"
-                aria-label="Open version history"
-              >
-                <img src={sidebar} alt="" className="h-5 w-5 object-contain" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleShowStudio}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ECE9F8] bg-white"
+              aria-label="Open version history"
+            >
+              <img src={sidebar} alt="" className="h-5 w-5 object-contain" />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -3323,7 +3316,11 @@ export default function FizaAI() {
           >
             <div className="relative min-h-full bg-white md:min-h-0 md:max-h-[calc(100dvh-6rem)] md:w-full md:max-w-[620px] md:overflow-y-auto md:rounded-[26px] md:shadow-2xl">
               <Suspense fallback={<DeferredSectionFallback label="Loading profile…" />}>
-                <UserProfile showProfile={showProfile} setShowProfile={setProfileVisibility} />
+                <UserProfile
+                  showProfile={showProfile}
+                  setShowProfile={setProfileVisibility}
+                  onOpenHistory={handleShowStudio}
+                />
               </Suspense>
             </div>
           </div>

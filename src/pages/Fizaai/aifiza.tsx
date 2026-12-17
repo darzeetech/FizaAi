@@ -9,6 +9,8 @@ import type { Portfolio as LookbookPortfolio } from './Lookbook';
 import type { SavedTab } from './Favourites/savedContent';
 import { currentCartOwner } from '../../features/commerce/checkout/checkoutOwner';
 import MarketplaceExplore from './MarketplaceExplore';
+import { clearBusinessHistory } from './businessBackNavigation';
+import { exploreDirectoryUrl } from './exploreDirectoryRequest';
 import FizaWebPushOptIn from './FizaWebPushOptIn';
 import type { BusinessDesign } from '../../features/studio/business/BusinessAIStudio';
 import {
@@ -482,8 +484,14 @@ export default function FizaAI() {
     favoritesViewRef.current = tab;
   }, []);
 
+  // docs/fiza-explore-back-navigation-v1.md: directory search is independent of the open merchant.
+  const openBusinessRef = useRef<string | null>(
+    typeof window !== 'undefined' ? localStorage.getItem('username') : null
+  );
+
   const setBusinessOpenState = useCallback((open: boolean, username?: string) => {
     const nextUsername = open ? username || null : null;
+    openBusinessRef.current = nextUsername;
     setOpenBusinessUsername(nextUsername);
 
     if (typeof window === 'undefined') {
@@ -494,6 +502,7 @@ export default function FizaAI() {
       localStorage.setItem('username', nextUsername);
     } else {
       localStorage.removeItem('username');
+      clearBusinessHistory(window.history, window.location.href);
     }
   }, []);
 
@@ -596,8 +605,8 @@ export default function FizaAI() {
   const [portfoliosTotalPages, setPortfoliosTotalPages] = useState<number>(1);
   const [portfoliosLastPage, setPortfoliosLastPage] = useState<boolean>(false);
   const [selectedPortfolio, setSelectedPortfolio] = useState<Portfolio | null>(null);
-  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('username') : null
+  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(
+    () => openBusinessRef.current
   );
   const [businessReturnSection, setBusinessReturnSection] = useState<
     '' | 'Favorites' | 'Collective'
@@ -2009,9 +2018,63 @@ export default function FizaAI() {
       portfolios.length === 0 &&
       !loadingPortfolios
     ) {
-      fetchPortfolios(0, false);
+      fetchPortfolios(0, false, searchhTerm);
     }
   }, [selectedTab, selectlookbook]);
+
+  // Restore a saved merchant independently of the public directory page. Never
+  // replace the directory with the result of a saved-username lookup.
+  useEffect(() => {
+    const username = openBusinessUsername;
+
+    if (
+      selectedTab !== 'lookbook' ||
+      selectlookbook !== 'Explore Designers' ||
+      !username ||
+      openBusinessRef.current !== username ||
+      selectedPortfolio?.userName === username
+    ) {
+      return;
+    }
+
+    let active = true;
+    const url = `portfolio/fetch-all?pageNo=0&pageSize=24&query=${encodeURIComponent(username)}`;
+    void requestWithCache(`portfolio:direct:${username}`, () => api.getRequest(url))
+      .then((res) => {
+        if (!active || openBusinessRef.current !== username) {
+          return;
+        }
+
+        const target =
+          res?.status && Array.isArray(res.data?.content)
+            ? res.data.content.find((entry: Portfolio) => entry.userName === username)
+            : null;
+
+        if (target) {
+          setSelectedPortfolio(target);
+        } else {
+          setBusinessOpenState(false);
+          clearBusinessReturnSection();
+        }
+      })
+      .catch(() => {
+        if (active && openBusinessRef.current === username) {
+          setBusinessOpenState(false);
+          clearBusinessReturnSection();
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    selectedTab,
+    selectlookbook,
+    openBusinessUsername,
+    selectedPortfolio?.userName,
+    setBusinessOpenState,
+    clearBusinessReturnSection,
+  ]);
 
   const warmBusinessProfile = useCallback((username: string) => {
     if (!username) {
@@ -2028,7 +2091,12 @@ export default function FizaAI() {
   }, []);
 
   const handleLoadMorePortfolios = () => {
-    if (loadingPortfolios || loadingPortfoliosMore || portfoliosLastPage) {
+    if (
+      loadingPortfolios ||
+      loadingPortfoliosMore ||
+      portfoliosLastPage ||
+      searchDebounceRef.current
+    ) {
       return;
     }
 
@@ -2039,7 +2107,7 @@ export default function FizaAI() {
       return;
     }
 
-    fetchPortfolios(nextPage, true);
+    fetchPortfolios(nextPage, true, searchhTerm);
   };
 
   const handleVersionSelect = async (
@@ -2914,14 +2982,10 @@ export default function FizaAI() {
   };
 
   // Fetch portfolios with optional search query
-  const fetchPortfolios = async (
-    pageNo = 0,
-    append = false,
-    query = '',
-    ignoreStoredUsername = false,
-    force = false
-  ) => {
-    const requestSequence = append ? null : ++portfolioRequestSequenceRef.current;
+  const fetchPortfolios = async (pageNo = 0, append = false, query = '', force = false) => {
+    const requestSequence = append
+      ? portfolioRequestSequenceRef.current
+      : ++portfolioRequestSequenceRef.current;
 
     try {
       if (append) {
@@ -2934,29 +2998,7 @@ export default function FizaAI() {
 
       // Keep discovery stable. We display the business location returned by the
       // portfolio API, but do not send IP coordinates until nearby sorting is defined.
-      let url = `portfolio/fetch-all?pageNo=${pageNo}&pageSize=${FIZA_PAGE_SIZE.businesses}`;
-
-      let finalQuery = query;
-
-      if (finalQuery) {
-        if (!ignoreStoredUsername) {
-          // A real Explore search should leave business-detail mode through the
-          // same state path as every other navigation action.
-          setBusinessOpenState(false);
-          clearBusinessReturnSection();
-        }
-      } else if (!ignoreStoredUsername) {
-        // Preserve direct business deep-links when the initial Explore list loads.
-        const storedUsername = localStorage.getItem('username');
-
-        if (storedUsername) {
-          finalQuery = storedUsername;
-        }
-      }
-
-      if (finalQuery) {
-        url += `&query=${encodeURIComponent(finalQuery)}`;
-      }
+      const url = exploreDirectoryUrl(pageNo, FIZA_PAGE_SIZE.businesses, query);
 
       // Collapse duplicate requests caused by fast tab/search transitions and
       // keep a very short public-list cache so one-page-ahead prefetch is useful.
@@ -2966,7 +3008,7 @@ export default function FizaAI() {
         force,
       });
 
-      if (requestSequence !== null && requestSequence !== portfolioRequestSequenceRef.current) {
+      if (requestSequence !== portfolioRequestSequenceRef.current) {
         return;
       }
 
@@ -2987,6 +3029,10 @@ export default function FizaAI() {
         } else {
           setPortfolios(content);
           setSelectedPortfolio((previous) => {
+            if (openBusinessRef.current) {
+              return previous;
+            }
+
             if (!previous) {
               return content.length > 0 ? content[0] : null;
             }
@@ -3003,7 +3049,7 @@ export default function FizaAI() {
 
         // docs/fiza-explore-shop-pagination-v1.md: no eager next-page fetch.
         // The Explore sentinel loads one page only after meaningful user scroll.
-      } else if (!append) {
+      } else if (!append && !openBusinessRef.current) {
         setPortfolios([]);
         setSelectedPortfolio(null);
       }
@@ -3011,7 +3057,12 @@ export default function FizaAI() {
       // eslint-disable-next-line no-console
       console.error('Failed to fetch portfolios:', err);
 
-      if (!append && portfolios.length === 0) {
+      if (
+        requestSequence === portfolioRequestSequenceRef.current &&
+        !append &&
+        portfolios.length === 0 &&
+        !openBusinessRef.current
+      ) {
         setPortfolios([]);
         setSelectedPortfolio(null);
       }
@@ -3038,7 +3089,7 @@ export default function FizaAI() {
 
     if (!target) {
       try {
-        const directUrl = `portfolio/fetch-all?pageNo=0&pageSize=1&query=${encodeURIComponent(
+        const directUrl = `portfolio/fetch-all?pageNo=0&pageSize=24&query=${encodeURIComponent(
           username
         )}`;
         const res = await requestWithCache(`portfolio:direct:${username}`, () =>
@@ -3046,7 +3097,7 @@ export default function FizaAI() {
         );
 
         if (res?.status && Array.isArray(res.data?.content) && res.data.content.length > 0) {
-          target = res.data.content[0];
+          target = res.data.content.find((entry: Portfolio) => entry.userName === username) || null;
         }
       } catch {
         target = null;
@@ -3059,7 +3110,6 @@ export default function FizaAI() {
 
     setBusinessReturnRoute(returnSection);
     setBusinessOpenState(true, username);
-    setSearchhTerm('');
     setSelectedPortfolio(target);
     setSelectlookbook('Explore Designers');
     localStorage.setItem('selectlookbook', 'Explore Designers');
@@ -3067,7 +3117,7 @@ export default function FizaAI() {
 
     if (portfolios.length === 0) {
       // Fill the swipe rail in the background without replacing the selected business.
-      void fetchPortfolios(0, true, '', true);
+      void fetchPortfolios(0, false, searchhTerm);
     }
   };
 
@@ -5420,7 +5470,7 @@ export default function FizaAI() {
                         loadingMore={loadingPortfoliosMore}
                         selected={selectedPortfolio}
                         onSelect={(p) => setSelectedPortfolio(p)}
-                        onRefresh={() => fetchPortfolios(0, false, searchhTerm, false, true)}
+                        onRefresh={() => fetchPortfolios(0, false, searchhTerm, true)}
                         onLoadMore={handleLoadMorePortfolios}
                         onWarmBusiness={warmBusinessProfile}
                         openBusinessUsername={openBusinessUsername}
@@ -5431,11 +5481,16 @@ export default function FizaAI() {
                         searchTerm={searchhTerm}
                         onSearchChange={(v) => {
                           setSearchhTerm(v);
+                          // Invalidate old page results immediately, including during debounce.
+                          portfolioRequestSequenceRef.current += 1;
+                          setBusinessOpenState(false);
+                          clearBusinessReturnSection();
 
                           if (searchDebounceRef.current) {
                             clearTimeout(searchDebounceRef.current);
                           }
                           searchDebounceRef.current = setTimeout(() => {
+                            searchDebounceRef.current = null;
                             fetchPortfolios(0, false, v);
                           }, 280);
                         }}

@@ -13,6 +13,7 @@ import { clearBusinessHistory } from './businessBackNavigation';
 import { exploreDirectoryUrl } from './exploreDirectoryRequest';
 import FizaWebPushOptIn from './FizaWebPushOptIn';
 import type { BusinessDesign } from '../../features/studio/business/BusinessAIStudio';
+import PersistentStudio from '../../features/studio/business/PersistentStudio';
 import {
   parseBusinessStudioCreation,
   type BusinessStudioCreation,
@@ -829,8 +830,7 @@ export default function FizaAI() {
       }
 
       if (target === 'studio') {
-        setBusinessCreationToOpen(null);
-        setFreeDesignToFindBusiness(null);
+        // A tab change resumes the existing draft. Only explicit design actions reset it.
         setSelectedTab('studio');
         window.setTimeout(() => {
           localStorage.removeItem('business_return_section');
@@ -1955,6 +1955,15 @@ export default function FizaAI() {
         return;
       }
       favouriteOwnerRef.current = owner;
+      // docs/fiza-studio-tab-persistence-v1.md: discard private in-memory drafts on owner change.
+      setStudioSessionKey((current) => current + 1);
+      setBusinessCreationToOpen(null);
+      setFreeDesignToFindBusiness(null);
+      setHistoryViewFocus(null);
+      setBusinessResultVisible(false);
+      setApprovalBusiness(null);
+      setShowStudio(false);
+      console.debug('FIZA_STUDIO_OWNER_RESET');
       ++favouriteRequestRef.current;
       favouritePageInFlightRef.current = false;
       setFavouriteItems([]);
@@ -3394,45 +3403,46 @@ export default function FizaAI() {
           </button>
         )}
 
-        {selectedTab === 'studio' && studioMode === 'business' && (
-          <Suspense fallback={<DeferredSectionFallback label="Preparing Business AI Studio…" />}>
-            <BusinessAIStudio
-              key={studioSessionKey}
-              initialCreation={businessCreationToOpen}
-              initialHistoryFocus={historyViewFocus}
-              initialCreationIntent={businessCreationIntent}
-              initialFreeReference={freeDesignToFindBusiness}
-              visualProfile={formDataSection1}
-              onResultVisibilityChange={setBusinessResultVisible}
-              onOpenVersionHistory={handleShowStudio}
-              onApprovalBusinessChange={updateApprovalBusiness}
-              onCollectiveUpdated={() => {
-                void fetchCollective(0, false);
-              }}
-              onCreationPublicationChanged={(id, collective) => {
-                setItems((previous) =>
-                  previous.map((item) => (item.id === id ? { ...item, collective } : item))
-                );
-                setCurrentVersionEntry((previous) =>
-                  previous?.id === id ? { ...previous, collective } : previous
-                );
-              }}
-              onCreateFreely={() => {
-                setBusinessCreationToOpen(null);
-                setFreeDesignToFindBusiness(null);
-                setStudioMode('free');
+        {studioMode === 'business' && (
+          <PersistentStudio key={studioSessionKey} active={selectedTab === 'studio'}>
+            <Suspense fallback={<DeferredSectionFallback label="Preparing Business AI Studio…" />}>
+              <BusinessAIStudio
+                initialCreation={businessCreationToOpen}
+                initialHistoryFocus={historyViewFocus}
+                initialCreationIntent={businessCreationIntent}
+                initialFreeReference={freeDesignToFindBusiness}
+                visualProfile={formDataSection1}
+                onResultVisibilityChange={setBusinessResultVisible}
+                onOpenVersionHistory={handleShowStudio}
+                onApprovalBusinessChange={updateApprovalBusiness}
+                onCollectiveUpdated={() => {
+                  void fetchCollective(0, false);
+                }}
+                onCreationPublicationChanged={(id, collective) => {
+                  setItems((previous) =>
+                    previous.map((item) => (item.id === id ? { ...item, collective } : item))
+                  );
+                  setCurrentVersionEntry((previous) =>
+                    previous?.id === id ? { ...previous, collective } : previous
+                  );
+                }}
+                onCreateFreely={() => {
+                  setBusinessCreationToOpen(null);
+                  setFreeDesignToFindBusiness(null);
+                  setStudioMode('free');
 
-                if (currentStep > 1) {
-                  handleNewOutfit();
-                }
-              }}
-              onGenerate={handleBusinessGenerate}
-              onGenerateView={generatePaidView}
-              onShareCreation={openBusinessShareModal}
-              generationCredits={coinBalance}
-              generatingCost={STUDIO_COIN_COST_PER_VERSION}
-            />
-          </Suspense>
+                  if (currentStep > 1) {
+                    handleNewOutfit();
+                  }
+                }}
+                onGenerate={handleBusinessGenerate}
+                onGenerateView={generatePaidView}
+                onShareCreation={openBusinessShareModal}
+                generationCredits={coinBalance}
+                generatingCost={STUDIO_COIN_COST_PER_VERSION}
+              />
+            </Suspense>
+          </PersistentStudio>
         )}
 
         {currentStep === 1 && (selectedTab !== 'studio' || studioMode === 'free') && (

@@ -91,3 +91,21 @@ describe('stable mixed Collective timeline', () => {
     expect(second.items.map((x) => x.key)).toEqual(['design:1', 'review:2', 'design:3']);
   });
 });
+
+it('keeps first-ready posts stationary when the other source arrives later', () => {
+  const early = seedTimeline('latest:All', [d('review:2', '2026-10-18')], 'latest');
+  const merged = reconcileTimeline(
+    early,
+    'latest:All',
+    [d('design:8', '2026-10-19'), d('review:2', '2026-10-18'), d('design:5', '2026-10-17')],
+    'latest'
+  );
+
+  expect(merged.items.map((item) => item.key)).toEqual(['review:2', 'design:5']);
+  expect(merged.pending.map((item) => item.key)).toEqual(['design:8']);
+  expect(acceptTimelineUpdates(merged, 'latest').items.map((item) => item.key)).toEqual([
+    'design:8',
+    'review:2',
+    'design:5',
+  ]);
+});

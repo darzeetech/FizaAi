@@ -3,13 +3,7 @@ import {
   publicVariantStock,
 } from '../../commerce/cart/createFizaCartDraft';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FaCheckCircle,
-  FaImage,
-  FaMagic,
-  FaSearch,
-  FaShoppingBag,
-} from 'react-icons/fa';
+import { FaCheckCircle, FaImage, FaMagic, FaSearch, FaShoppingBag } from 'react-icons/fa';
 
 import { api } from '../../../utils/apiRequest';
 import { commerceApiPaths } from '../../commerce/api/paths';
@@ -604,7 +598,9 @@ export default function BusinessAIStudio({
     );
   const materialSearch = useStudioMaterialSearch(step === 3 ? username : '', productSearch);
   const materialRows = productSearch.trim() ? materialSearch.items : products;
-  const categories = Array.from(new Set([...products, ...materialRows].map(productCategoryName))).sort();
+  const categories = Array.from(
+    new Set([...products, ...materialRows].map(productCategoryName))
+  ).sort();
   const filteredProducts = materialRows.filter(
     (product) =>
       (productCategory === 'all' || productCategoryName(product) === productCategory) &&
@@ -1225,7 +1221,11 @@ export default function BusinessAIStudio({
               id: key,
               mode,
               pieceId: previous?.pieceId || (pieces.length === 1 ? pieces[0].id : null),
-              pieceIds: previous ? materialPieceIds(previous) : pieces.length === 1 ? [pieces[0].id] : [],
+              pieceIds: previous
+                ? materialPieceIds(previous)
+                : pieces.length === 1
+                  ? [pieces[0].id]
+                  : [],
               variantId: variants.some((v) => Number(v.id) === preferred)
                 ? preferred
                 : variants.length === 1
@@ -2722,7 +2722,9 @@ export default function BusinessAIStudio({
               })}
             </div>
             {productSearch.trim() && materialSearch.loading && (
-              <p role="status" className="mt-3 text-xs">Searching materials…</p>
+              <p role="status" className="mt-3 text-xs">
+                Searching materials…
+              </p>
             )}
             {productSearch.trim() && materialSearch.error && (
               <p role="alert" className="mt-3 text-xs text-red-700">
@@ -2732,11 +2734,14 @@ export default function BusinessAIStudio({
                 </button>
               </p>
             )}
-            {!materialSearch.loading && !materialSearch.error && (materialRows.length > 0 || Boolean(productSearch.trim())) && filteredProducts.length === 0 && (
-              <p className="mt-4 text-sm text-[#827588]">
-                No matching materials on the loaded pages.
-              </p>
-            )}
+            {!materialSearch.loading &&
+              !materialSearch.error &&
+              (materialRows.length > 0 || Boolean(productSearch.trim())) &&
+              filteredProducts.length === 0 && (
+                <p className="mt-4 text-sm text-[#827588]">
+                  No matching materials on the loaded pages.
+                </p>
+              )}
             {!products.length && !productSearch.trim() && (
               <p className="mt-3 text-xs text-[#817588]">
                 {emptyProductCatalog
@@ -2949,8 +2954,8 @@ export default function BusinessAIStudio({
                       Measurements &amp; dimensions (optional)
                     </summary>
                     <p className="mt-2 text-xs leading-5 text-[#766B7B]">
-                      Only fields configured for this service&apos;s pieces are shown. Dimensions are
-                      for visual proportions, never labels on the generated image.
+                      Only fields configured for this service&apos;s pieces are shown. Dimensions
+                      are for visual proportions, never labels on the generated image.
                     </p>
                     {pieces.map((piece) => (
                       <div key={piece.id} className="mt-3 border-t border-[#EEE7EE] pt-3">
@@ -2960,7 +2965,7 @@ export default function BusinessAIStudio({
                             (measurement: any, index: number) => {
                               const id = String(measurement?.id || measurement?.name || index);
                               const key = `${piece.id}:${id}`;
-  
+
                               return (
                                 <label key={key} className="text-xs text-[#635769]">
                                   {measurement?.name ||
@@ -3051,7 +3056,6 @@ export default function BusinessAIStudio({
                   merchant-approved designs or Darzee order attachments. Balance:{' '}
                   {generationCredits} coins.
                 </p>
-
               </>
             )}
           </section>
@@ -3752,7 +3756,11 @@ export default function BusinessAIStudio({
                 >
                   {busy === 'generate'
                     ? 'Generating…'
-                    : `Generate ${mainImageCount} ${mainImageCount === 1 ? 'design' : 'designs'} · ${mainImageCount * generatingCost} ${mainImageCount * generatingCost === 1 ? 'coin' : 'coins'}`}
+                    : `Generate ${mainImageCount} ${
+                        mainImageCount === 1 ? 'design' : 'designs'
+                      } · ${mainImageCount * generatingCost} ${
+                        mainImageCount * generatingCost === 1 ? 'coin' : 'coins'
+                      }`}
                 </button>
               )}
               {step === 4 && (generatedImage || originalFreeImage) && (
@@ -3915,8 +3923,14 @@ export default function BusinessAIStudio({
                       <div className="space-y-3">
                         <div>
                           <div
-                            aria-invalid={materialAttempted && focusedChoice.mode === 'order' && !variant}
-                            className={materialAttempted && focusedChoice.mode === 'order' && !variant ? 'rounded-xl border border-red-600 p-2' : undefined}
+                            aria-invalid={
+                              materialAttempted && focusedChoice.mode === 'order' && !variant
+                            }
+                            className={
+                              materialAttempted && focusedChoice.mode === 'order' && !variant
+                                ? 'rounded-xl border border-red-600 p-2'
+                                : undefined
+                            }
                           >
                             <StudioVariantPicker
                               key={focusedProductId}

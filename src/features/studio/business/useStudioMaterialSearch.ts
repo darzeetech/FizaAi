@@ -42,38 +42,41 @@ export function useStudioMaterialSearch(username: string, search: string) {
       error: false,
     }));
 
-    const timer = window.setTimeout(() => {
-      void getPublicCommerce(studioMaterialSearchPath(username, query, page))
-        .then(({ data }) => {
-          if (cancelled) {
-            return;
-          }
-          const rows = normalizeCommerceCatalogResponse(data).filter(
-            (item) => item.type === 'product'
-          );
-          const totalPages = Number((data?.data || data)?.products?.totalPages || 1);
-          setResult((previous) => ({
-            key,
-            items: Array.from(
-              new Map(
-                [...(page > 1 ? previous.items : []), ...rows].map((item) => [
-                  String(item.id),
-                  item,
-                ])
-              ).values()
-            ),
-            hasMore: page < totalPages,
-            loading: false,
-            error: false,
-          }));
-        })
-        .catch(() => {
-          if (!cancelled) {
-            console.debug('FIZA_STUDIO_MATERIAL_SEARCH_FAILED', { page });
-            setResult((previous) => ({ ...previous, loading: false, error: true }));
-          }
-        });
-    }, page === 1 ? 250 : 0);
+    const timer = window.setTimeout(
+      () => {
+        void getPublicCommerce(studioMaterialSearchPath(username, query, page))
+          .then(({ data }) => {
+            if (cancelled) {
+              return;
+            }
+            const rows = normalizeCommerceCatalogResponse(data).filter(
+              (item) => item.type === 'product'
+            );
+            const totalPages = Number((data?.data || data)?.products?.totalPages || 1);
+            setResult((previous) => ({
+              key,
+              items: Array.from(
+                new Map(
+                  [...(page > 1 ? previous.items : []), ...rows].map((item) => [
+                    String(item.id),
+                    item,
+                  ])
+                ).values()
+              ),
+              hasMore: page < totalPages,
+              loading: false,
+              error: false,
+            }));
+          })
+          .catch(() => {
+            if (!cancelled) {
+              console.debug('FIZA_STUDIO_MATERIAL_SEARCH_FAILED', { page });
+              setResult((previous) => ({ ...previous, loading: false, error: true }));
+            }
+          });
+      },
+      page === 1 ? 250 : 0
+    );
 
     return () => {
       cancelled = true;

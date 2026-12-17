@@ -35,7 +35,11 @@ interface UserProfileProps {
   onOpenHistory?: () => void;
 }
 
-const UserProfile: React.FC<UserProfileProps> = ({ showProfile, setShowProfile, onOpenHistory }) => {
+const UserProfile: React.FC<UserProfileProps> = ({
+  showProfile,
+  setShowProfile,
+  onOpenHistory,
+}) => {
   // docs/fiza-profile-onboarding-impact.md: never reuse a previous phone's cached profile.
   const verifiedPhone = getVerifiedFizaPhone();
   const matchedProfile = verifiedPhone ? matchingCachedFizaProfile(verifiedPhone) : null;

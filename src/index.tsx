@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
 
 import reportWebVitals from './reportWebVitals';
-import { shouldReportPwaPerformance, logPwaPerformance } from './features/pwa/performanceDiagnostics';
+import {
+  shouldReportPwaPerformance,
+  logPwaPerformance,
+} from './features/pwa/performanceDiagnostics';
 import { store } from './store';
 
 import GlobalStyle from './GlobalStyle';

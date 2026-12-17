@@ -110,6 +110,7 @@ export function useStudioHistoryApprovals(items: HistoryEntry[]) {
                 const next = await listAiApprovals(username, page);
                 approvals.push(...(next.content || []));
               }
+
               if (!active()) {
                 return;
               }
@@ -125,6 +126,7 @@ export function useStudioHistoryApprovals(items: HistoryEntry[]) {
                 statuses[design.id] = { label: 'Request status unavailable' };
               }
             }
+
             if (active()) {
               setResult((previous) => ({
                 owner,

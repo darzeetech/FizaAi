@@ -50,7 +50,9 @@ describe('Deferred payment initialization', () => {
   });
 
   it('rejects changed total, merchant quote or checkout session', () => {
-    expect(() => assertPaymentInitializationMatchesQuote(quote, { ...payment, amount: 12400 })).toThrow();
+    expect(() =>
+      assertPaymentInitializationMatchesQuote(quote, { ...payment, amount: 12400 })
+    ).toThrow();
     expect(() =>
       assertPaymentInitializationMatchesQuote(quote, {
         ...payment,
@@ -74,7 +76,11 @@ describe('Deferred payment initialization', () => {
   it.each(['pk_live_abc', 'pk_test_abc'])(
     'accepts backend-issued Stripe key %s without mode metadata',
     (key) => {
-      const stripeQuote: PreparedCustomerCheckout = { ...quote, provider: 'STRIPE', currency: 'USD' };
+      const stripeQuote: PreparedCustomerCheckout = {
+        ...quote,
+        provider: 'STRIPE',
+        currency: 'USD',
+      };
 
       expect(() =>
         assertPaymentInitializationMatchesQuote(stripeQuote, {

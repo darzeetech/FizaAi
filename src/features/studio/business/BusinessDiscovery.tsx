@@ -66,19 +66,51 @@ const startingPrice = (row: DiscoveryResult) => {
   );
 
   return label === 'Price unavailable' || label === 'Currency unavailable'
-    ? 'Check price in item details'
+    ? 'Price on request'
     : label;
 };
 
 function serviceImage(service: DiscoveryService): string {
-  return String(
-    service?.image_url ||
-      service?.imageUrl ||
-      service?.icon_url ||
-      service?.image_urls?.[0] ||
-      service?.iconUrl ||
-      ''
+  const pieces = service?.outfit_pieces || service?.outfitPieces || service?.pieces || [];
+
+  return (
+    [
+      service?.image_url,
+      service?.imageUrl,
+      service?.icon_url,
+      service?.iconUrl,
+      ...(Array.isArray(service?.image_urls) ? service.image_urls : []),
+      ...(Array.isArray(pieces)
+        ? pieces.flatMap((piece: any) => [piece?.image_url, piece?.imageUrl, piece?.outfit_link])
+        : []),
+    ].find((value) => typeof value === 'string' && value.trim()) || ''
   ).trim();
+}
+
+function ServicePreviewPhoto({
+  detail,
+  summary,
+  failedImage,
+  onFailure,
+}: {
+  detail: DiscoveryService | null;
+  summary: DiscoveryService;
+  failedImage: string;
+  onFailure: (url: string) => void;
+}) {
+  const image = (detail && serviceImage(detail)) || serviceImage(summary);
+
+  return image && image !== failedImage ? (
+    <img
+      src={image}
+      alt=""
+      decoding="async"
+      onError={() => onFailure(image)}
+      className="h-full w-full object-contain"
+    />
+  ) : (
+    <FaImage className="text-3xl text-[#A699A8]" />
+  );
 }
 
 function DiscoveryServiceCard({
@@ -214,6 +246,7 @@ export default function BusinessDiscovery({
   const [sorting, setSorting] = useState<'relevance' | 'price'>('relevance');
   const [preview, setPreview] = useState<DiscoveryResult | null>(null);
   const [previewDetails, setPreviewDetails] = useState<any>(null);
+  const [failedPreviewImage, setFailedPreviewImage] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [showAllServices, setShowAllServices] = useState(false);
@@ -1231,15 +1264,12 @@ export default function BusinessDiscovery({
             </header>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <div className="grid aspect-[5/3] place-items-center overflow-hidden rounded-2xl bg-[#F7F3F8]">
-                {serviceImage(preview.service) ? (
-                  <img
-                    src={serviceImage(preview.service)}
-                    alt=""
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <FaImage className="text-3xl text-[#A699A8]" />
-                )}
+                <ServicePreviewPhoto
+                  detail={previewDetails?.item || previewDetails}
+                  summary={preview.service}
+                  failedImage={failedPreviewImage}
+                  onFailure={setFailedPreviewImage}
+                />
               </div>
               <div className="flex min-w-0 items-center gap-3">
                 {preview.business.profilePictureUrl ? (

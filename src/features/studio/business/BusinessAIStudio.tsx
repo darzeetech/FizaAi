@@ -5,8 +5,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FaCheckCircle,
-  FaCoins,
-  FaHistory,
   FaImage,
   FaMagic,
   FaSearch,
@@ -2030,8 +2028,8 @@ export default function BusinessAIStudio({
                   ? 'Review updated quotation'
                   : 'Review quotation'
               : activeAiApproval?.status === 'PENDING'
-                ? 'Awaiting business review'
-                : 'Request business approval';
+                ? 'Awaiting approval'
+                : 'Request approval';
 
   const studioOrderOptions = {
     options,
@@ -2102,30 +2100,6 @@ export default function BusinessAIStudio({
               : 'max-w-5xl'
         }`}
       >
-        {step === 5 && (
-          <div className="-mx-4 -mt-5 mb-5 flex items-center justify-between border-b border-[#E9E0EA] bg-white px-4 py-3 md:hidden">
-            <button
-              type="button"
-              onClick={onOpenVersionHistory}
-              aria-label="Open version history"
-              className="grid h-10 w-10 place-items-center rounded-xl border border-[#E8DDEB] text-[#5F3055]"
-            >
-              <FaHistory />
-            </button>
-            <span className="flex items-center gap-2 text-base font-extrabold text-[#241A29]">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#5F3055] text-white">
-                <FaMagic size={15} />
-              </span>
-              Fiza AI
-            </span>
-            <span
-              aria-label={`${generationCredits} Fiza Coins`}
-              className="flex items-center gap-1.5 rounded-full border border-[#F0E3A6] bg-[#FFF7CD] px-3 py-2 text-xs font-extrabold text-[#7A6600]"
-            >
-              <FaCoins /> {generationCredits}
-            </span>
-          </div>
-        )}
         {step !== 5 &&
           (step !== 1 ||
             Boolean(initialCreation) ||
@@ -3269,8 +3243,7 @@ export default function BusinessAIStudio({
                     </p>
                   )}
                   <p className="mt-2 px-1 text-[11px] leading-4 text-[#817384]">
-                    AI visual reference, not a merchant-approved specification. Swipe to see
-                    generated views; the merchant must confirm the design.
+                    Swipe to see your views. The business must confirm the design.
                   </p>
                 </div>
               )}
@@ -3281,14 +3254,14 @@ export default function BusinessAIStudio({
             >
               {/* Primary CTA first; merchant checkout checks stay intact. */}
               <section className="rounded-[20px] border border-[#E7D9E7] bg-[#FCF8FC] p-4">
-                <h2 className="text-base font-extrabold">Order through Darzee</h2>
+                <h2 className="text-base font-extrabold">Bring your design to life</h2>
                 {savedAiDesignRequiresApproval && (
                   <div className="mt-3 rounded-xl border border-[#E7D9E7] bg-white p-3">
                     <p className="text-[11px] font-semibold text-[#776578]">
                       {activeQuote
                         ? 'Business quotation'
                         : submittedQuote
-                          ? 'Darzee-calculated request price'
+                          ? 'Submitted estimate'
                           : 'Estimated service price'}
                     </p>
                     <p className="mt-1 text-base font-extrabold text-[#39233A]">
@@ -3336,7 +3309,7 @@ export default function BusinessAIStudio({
                         ? 'Review the business proposal before accepting. No payment yet.'
                         : submittedQuote?.ready
                           ? 'Final terms are confirmed by the business. Delivery may be additional.'
-                          : 'Service and purchased fabric estimates included when available. Product taxes, delivery and final terms require business confirmation.'}
+                          : 'The business will confirm final pricing, materials and delivery.'}
                     </p>
                   </div>
                 )}
@@ -3384,14 +3357,13 @@ export default function BusinessAIStudio({
                 )}
                 {FIZA_AI_APPROVAL_ENABLED && (
                   <p className="mt-2 text-[11px] text-[#867A88]">
-                    The business confirms the proposal before checkout. No payment is taken when you
-                    submit a design.
+                    No payment is required to submit your design.
                   </p>
                 )}
                 <p className="mt-1 text-xs text-[#887B89]">
                   {reviewingCollectiveDesign
                     ? 'Review this merchant’s current service with the creator’s fixed public options. Your own measurements and quantity are entered separately; this is not a guaranteed exact-design fulfillment.'
-                    : 'Review the real service and your selected options in the existing Fiza shopping sheet. Measurements may be added later.'}
+                    : 'Review your service and selected options. Measurements can be added later.'}
                 </p>
                 {orderProducts.length > 0 && (
                   <p className="mt-2 rounded-xl bg-[#FFF8E9] p-3 text-xs text-[#866638]">
@@ -3450,8 +3422,7 @@ export default function BusinessAIStudio({
                   </div>
                 )}
                 <p className="mt-3 text-xs text-[#7B6E7E]">
-                  This service order belongs to @{merchant.username}. A design created for a
-                  specific business cannot be purchased from another merchant.
+                  Your selected business: @{merchant.username}.
                 </p>
                 {!collectiveShopReady && reviewingCollectiveDesign && (
                   <p className="mt-2 text-xs text-[#965C4B]">

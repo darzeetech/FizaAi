@@ -50,9 +50,7 @@ describe('Deferred payment initialization', () => {
   });
 
   it('rejects changed total, merchant quote or checkout session', () => {
-    expect(() =>
-      assertPaymentInitializationMatchesQuote(quote, { ...payment, amount: 12400 })
-    ).toThrow();
+    expect(() => assertPaymentInitializationMatchesQuote(quote, { ...payment, amount: 12400 })).toThrow();
     expect(() =>
       assertPaymentInitializationMatchesQuote(quote, {
         ...payment,

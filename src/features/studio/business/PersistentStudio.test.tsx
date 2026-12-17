@@ -6,7 +6,9 @@ import PersistentStudio from './PersistentStudio';
 function Draft() {
   const [value, setValue] = useState('');
 
-  return <input aria-label="Design draft" value={value} onChange={(e) => setValue(e.target.value)} />;
+  return (
+    <input aria-label="Design draft" value={value} onChange={(e) => setValue(e.target.value)} />
+  );
 }
 
 test('mounts lazily and preserves input on tab changes', () => {

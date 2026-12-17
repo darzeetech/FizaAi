@@ -32,9 +32,10 @@ import FizaAddressesPanel from '../../features/commerce/addresses/FizaAddressesP
 interface UserProfileProps {
   showProfile: boolean;
   setShowProfile: (val: boolean) => void;
+  onOpenHistory?: () => void;
 }
 
-const UserProfile: React.FC<UserProfileProps> = ({ showProfile, setShowProfile }) => {
+const UserProfile: React.FC<UserProfileProps> = ({ showProfile, setShowProfile, onOpenHistory }) => {
   // docs/fiza-profile-onboarding-impact.md: never reuse a previous phone's cached profile.
   const verifiedPhone = getVerifiedFizaPhone();
   const matchedProfile = verifiedPhone ? matchingCachedFizaProfile(verifiedPhone) : null;
@@ -279,6 +280,27 @@ const UserProfile: React.FC<UserProfileProps> = ({ showProfile, setShowProfile }
       <div className="bg-white w-full">
         {/* Top Header Row */}
         <div className="flex items-center gap-3 px-5 py-5 border-b border-[#ECE9F8]">
+          {onOpenHistory && (
+            <button
+              type="button"
+              onClick={onOpenHistory}
+              aria-label="Open version history"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ECE9F8] md:hidden"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowProfile(false)}

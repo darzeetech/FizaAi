@@ -107,6 +107,8 @@ import {
 
 import StudioVariantPicker, { studioVariantPhoto } from './StudioVariantPicker';
 
+import { useStudioMaterialSearch } from './useStudioMaterialSearch';
+
 type CatalogItem = Record<string, any> & { type: 'product' | 'service' };
 type Piece = { id: string; name: string; imageUrl: string };
 type Choice = { group: any; index: number; piece: Piece };
@@ -602,16 +604,19 @@ export default function BusinessAIStudio({
         product.categoryName ||
         'Other'
     );
-  const categories = Array.from(new Set(products.map(productCategoryName))).sort();
-  const filteredProducts = products.filter(
+  const materialSearch = useStudioMaterialSearch(step === 3 ? username : '', productSearch);
+  const materialRows = productSearch.trim() ? materialSearch.items : products;
+  const categories = Array.from(new Set([...products, ...materialRows].map(productCategoryName))).sort();
+  const filteredProducts = materialRows.filter(
     (product) =>
       (productCategory === 'all' || productCategoryName(product) === productCategory) &&
       (!productSearch.trim() ||
         nameOf(product).toLowerCase().includes(productSearch.trim().toLowerCase()))
   );
   const focusedProduct =
-    products.find((item) => String(item.id) === focusedProductId) ||
     chosenMaterials[focusedProductId || '']?.product ||
+    materialRows.find((item) => String(item.id) === focusedProductId) ||
+    products.find((item) => String(item.id) === focusedProductId) ||
     null;
   const focusedChoice = focusedProductId ? chosenMaterials[focusedProductId] : null;
   const skipEmptyMaterials = emptyProductCatalog && selectedProducts.length === 0;
@@ -2659,7 +2664,7 @@ export default function BusinessAIStudio({
             {selectedProducts.length > 0 && (
               <div className="mt-4 rounded-2xl border border-[#E9DFEA] bg-[#F9F5FA] p-3">
                 <p className="text-xs font-bold text-[#5F3055]">
-                  Selected products · {selectedProducts.length}
+                  Selected materials · {selectedProducts.length}
                 </p>
                 <div className="fiza-option-strip mt-2 flex gap-2 overflow-x-auto px-1 pb-3 pt-1">
                   {selectedProducts.map((choice) => (
@@ -2742,26 +2747,43 @@ export default function BusinessAIStudio({
                 );
               })}
             </div>
-            {products.length > 0 && filteredProducts.length === 0 && (
-              <p className="mt-4 text-sm text-[#827588]">
-                No products match your search or category.
+            {productSearch.trim() && materialSearch.loading && (
+              <p role="status" className="mt-3 text-xs">Searching materials…</p>
+            )}
+            {productSearch.trim() && materialSearch.error && (
+              <p role="alert" className="mt-3 text-xs text-red-700">
+                Unable to search materials.{' '}
+                <button type="button" onClick={materialSearch.retry} className="underline">
+                  Retry
+                </button>
               </p>
             )}
-            {!products.length && (
+            {!materialSearch.loading && !materialSearch.error && (materialRows.length > 0 || Boolean(productSearch.trim())) && filteredProducts.length === 0 && (
+              <p className="mt-4 text-sm text-[#827588]">
+                No matching materials on the loaded pages.
+              </p>
+            )}
+            {!products.length && !productSearch.trim() && (
               <p className="mt-3 text-xs text-[#817588]">
                 {emptyProductCatalog
                   ? 'This business has no materials listed. Continue with your own design.'
                   : 'No materials loaded yet. You can continue without them.'}
               </p>
             )}
-            {hasMore && (
+            {(productSearch.trim() ? materialSearch.hasMore : hasMore) && (
               <button
                 type="button"
-                disabled={Boolean(busy)}
-                onClick={() => void loadCatalog(username, catalogPage + 1, false)}
+                disabled={Boolean(busy) || materialSearch.loading}
+                onClick={() => {
+                  if (productSearch.trim()) {
+                    materialSearch.loadMore();
+                  } else {
+                    void loadCatalog(username, catalogPage + 1, false);
+                  }
+                }}
                 className="mt-4 w-full rounded-xl border border-[#DDD5DF] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40"
               >
-                Load more merchant products
+                Load more materials
               </button>
             )}
             <p className="mt-3 text-xs text-[#82788A]">

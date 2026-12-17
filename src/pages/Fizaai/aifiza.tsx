@@ -9,8 +9,11 @@ import type { Portfolio as LookbookPortfolio } from './Lookbook';
 import type { SavedTab } from './Favourites/savedContent';
 import { currentCartOwner } from '../../features/commerce/checkout/checkoutOwner';
 import MarketplaceExplore from './MarketplaceExplore';
+import { clearBusinessHistory } from './businessBackNavigation';
+import { exploreDirectoryUrl } from './exploreDirectoryRequest';
 import FizaWebPushOptIn from './FizaWebPushOptIn';
 import type { BusinessDesign } from '../../features/studio/business/BusinessAIStudio';
+import PersistentStudio from '../../features/studio/business/PersistentStudio';
 import {
   parseBusinessStudioCreation,
   type BusinessStudioCreation,
@@ -396,6 +399,7 @@ export default function FizaAI() {
     'shop'
   );
   const [businessResultVisible, setBusinessResultVisible] = useState(false);
+  const [studioWorkspaceActive, setStudioWorkspaceActive] = useState(false);
   const [authHydrated, setAuthHydrated] = useState(false);
   const [outfitOptions, setOutfitOptions] = useState<OutfitOption[]>([]);
   const [stitchOptionGroups, setStitchOptionGroups] = useState<StitchOptionGroup[]>([]);
@@ -482,8 +486,14 @@ export default function FizaAI() {
     favoritesViewRef.current = tab;
   }, []);
 
+  // docs/fiza-explore-back-navigation-v1.md: directory search is independent of the open merchant.
+  const openBusinessRef = useRef<string | null>(
+    typeof window !== 'undefined' ? localStorage.getItem('username') : null
+  );
+
   const setBusinessOpenState = useCallback((open: boolean, username?: string) => {
     const nextUsername = open ? username || null : null;
+    openBusinessRef.current = nextUsername;
     setOpenBusinessUsername(nextUsername);
 
     if (typeof window === 'undefined') {
@@ -494,6 +504,7 @@ export default function FizaAI() {
       localStorage.setItem('username', nextUsername);
     } else {
       localStorage.removeItem('username');
+      clearBusinessHistory(window.history, window.location.href);
     }
   }, []);
 
@@ -596,8 +607,8 @@ export default function FizaAI() {
   const [portfoliosTotalPages, setPortfoliosTotalPages] = useState<number>(1);
   const [portfoliosLastPage, setPortfoliosLastPage] = useState<boolean>(false);
   const [selectedPortfolio, setSelectedPortfolio] = useState<Portfolio | null>(null);
-  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('username') : null
+  const [openBusinessUsername, setOpenBusinessUsername] = useState<string | null>(
+    () => openBusinessRef.current
   );
   const [businessReturnSection, setBusinessReturnSection] = useState<
     '' | 'Favorites' | 'Collective'
@@ -749,14 +760,6 @@ export default function FizaAI() {
     }
   }, []);
 
-  // Profile is a single shared surface. Never keep the history drawer open
-  // beneath it (including when entering directly from a tracking deep link).
-  useEffect(() => {
-    if (showProfile && showStudio) {
-      setShowStudio(false);
-    }
-  }, [showProfile, showStudio]);
-
   useEffect(() => {
     if (!showProfile || typeof window === 'undefined' || window.innerWidth >= 768) {
       return;
@@ -820,8 +823,7 @@ export default function FizaAI() {
       }
 
       if (target === 'studio') {
-        setBusinessCreationToOpen(null);
-        setFreeDesignToFindBusiness(null);
+        // A tab change resumes the existing draft. Only explicit design actions reset it.
         setSelectedTab('studio');
         window.setTimeout(() => {
           localStorage.removeItem('business_return_section');
@@ -1946,6 +1948,15 @@ export default function FizaAI() {
         return;
       }
       favouriteOwnerRef.current = owner;
+      // docs/fiza-studio-tab-persistence-v1.md: discard private in-memory drafts on owner change.
+      setStudioSessionKey((current) => current + 1);
+      setBusinessCreationToOpen(null);
+      setFreeDesignToFindBusiness(null);
+      setHistoryViewFocus(null);
+      setBusinessResultVisible(false);
+      setApprovalBusiness(null);
+      setShowStudio(false);
+      console.debug('FIZA_STUDIO_OWNER_RESET');
       ++favouriteRequestRef.current;
       favouritePageInFlightRef.current = false;
       setFavouriteItems([]);
@@ -2009,9 +2020,63 @@ export default function FizaAI() {
       portfolios.length === 0 &&
       !loadingPortfolios
     ) {
-      fetchPortfolios(0, false);
+      fetchPortfolios(0, false, searchhTerm);
     }
   }, [selectedTab, selectlookbook]);
+
+  // Restore a saved merchant independently of the public directory page. Never
+  // replace the directory with the result of a saved-username lookup.
+  useEffect(() => {
+    const username = openBusinessUsername;
+
+    if (
+      selectedTab !== 'lookbook' ||
+      selectlookbook !== 'Explore Designers' ||
+      !username ||
+      openBusinessRef.current !== username ||
+      selectedPortfolio?.userName === username
+    ) {
+      return;
+    }
+
+    let active = true;
+    const url = `portfolio/fetch-all?pageNo=0&pageSize=24&query=${encodeURIComponent(username)}`;
+    void requestWithCache(`portfolio:direct:${username}`, () => api.getRequest(url))
+      .then((res) => {
+        if (!active || openBusinessRef.current !== username) {
+          return;
+        }
+
+        const target =
+          res?.status && Array.isArray(res.data?.content)
+            ? res.data.content.find((entry: Portfolio) => entry.userName === username)
+            : null;
+
+        if (target) {
+          setSelectedPortfolio(target);
+        } else {
+          setBusinessOpenState(false);
+          clearBusinessReturnSection();
+        }
+      })
+      .catch(() => {
+        if (active && openBusinessRef.current === username) {
+          setBusinessOpenState(false);
+          clearBusinessReturnSection();
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    selectedTab,
+    selectlookbook,
+    openBusinessUsername,
+    selectedPortfolio?.userName,
+    setBusinessOpenState,
+    clearBusinessReturnSection,
+  ]);
 
   const warmBusinessProfile = useCallback((username: string) => {
     if (!username) {
@@ -2028,7 +2093,12 @@ export default function FizaAI() {
   }, []);
 
   const handleLoadMorePortfolios = () => {
-    if (loadingPortfolios || loadingPortfoliosMore || portfoliosLastPage) {
+    if (
+      loadingPortfolios ||
+      loadingPortfoliosMore ||
+      portfoliosLastPage ||
+      searchDebounceRef.current
+    ) {
       return;
     }
 
@@ -2039,13 +2109,16 @@ export default function FizaAI() {
       return;
     }
 
-    fetchPortfolios(nextPage, true);
+    fetchPortfolios(nextPage, true, searchhTerm);
   };
 
   const handleVersionSelect = async (
     entry: VersionData,
     focus?: { viewKey: string; imageId: string }
   ) => {
+    if (showProfile) {
+      setProfileVisibility(false);
+    }
     setHistoryViewFocus(focus || null);
     try {
       const linked = parseBusinessStudioCreation({
@@ -2914,14 +2987,10 @@ export default function FizaAI() {
   };
 
   // Fetch portfolios with optional search query
-  const fetchPortfolios = async (
-    pageNo = 0,
-    append = false,
-    query = '',
-    ignoreStoredUsername = false,
-    force = false
-  ) => {
-    const requestSequence = append ? null : ++portfolioRequestSequenceRef.current;
+  const fetchPortfolios = async (pageNo = 0, append = false, query = '', force = false) => {
+    const requestSequence = append
+      ? portfolioRequestSequenceRef.current
+      : ++portfolioRequestSequenceRef.current;
 
     try {
       if (append) {
@@ -2934,29 +3003,7 @@ export default function FizaAI() {
 
       // Keep discovery stable. We display the business location returned by the
       // portfolio API, but do not send IP coordinates until nearby sorting is defined.
-      let url = `portfolio/fetch-all?pageNo=${pageNo}&pageSize=${FIZA_PAGE_SIZE.businesses}`;
-
-      let finalQuery = query;
-
-      if (finalQuery) {
-        if (!ignoreStoredUsername) {
-          // A real Explore search should leave business-detail mode through the
-          // same state path as every other navigation action.
-          setBusinessOpenState(false);
-          clearBusinessReturnSection();
-        }
-      } else if (!ignoreStoredUsername) {
-        // Preserve direct business deep-links when the initial Explore list loads.
-        const storedUsername = localStorage.getItem('username');
-
-        if (storedUsername) {
-          finalQuery = storedUsername;
-        }
-      }
-
-      if (finalQuery) {
-        url += `&query=${encodeURIComponent(finalQuery)}`;
-      }
+      const url = exploreDirectoryUrl(pageNo, FIZA_PAGE_SIZE.businesses, query);
 
       // Collapse duplicate requests caused by fast tab/search transitions and
       // keep a very short public-list cache so one-page-ahead prefetch is useful.
@@ -2966,7 +3013,7 @@ export default function FizaAI() {
         force,
       });
 
-      if (requestSequence !== null && requestSequence !== portfolioRequestSequenceRef.current) {
+      if (requestSequence !== portfolioRequestSequenceRef.current) {
         return;
       }
 
@@ -2987,6 +3034,10 @@ export default function FizaAI() {
         } else {
           setPortfolios(content);
           setSelectedPortfolio((previous) => {
+            if (openBusinessRef.current) {
+              return previous;
+            }
+
             if (!previous) {
               return content.length > 0 ? content[0] : null;
             }
@@ -3003,7 +3054,7 @@ export default function FizaAI() {
 
         // docs/fiza-explore-shop-pagination-v1.md: no eager next-page fetch.
         // The Explore sentinel loads one page only after meaningful user scroll.
-      } else if (!append) {
+      } else if (!append && !openBusinessRef.current) {
         setPortfolios([]);
         setSelectedPortfolio(null);
       }
@@ -3011,7 +3062,12 @@ export default function FizaAI() {
       // eslint-disable-next-line no-console
       console.error('Failed to fetch portfolios:', err);
 
-      if (!append && portfolios.length === 0) {
+      if (
+        requestSequence === portfolioRequestSequenceRef.current &&
+        !append &&
+        portfolios.length === 0 &&
+        !openBusinessRef.current
+      ) {
         setPortfolios([]);
         setSelectedPortfolio(null);
       }
@@ -3038,7 +3094,7 @@ export default function FizaAI() {
 
     if (!target) {
       try {
-        const directUrl = `portfolio/fetch-all?pageNo=0&pageSize=1&query=${encodeURIComponent(
+        const directUrl = `portfolio/fetch-all?pageNo=0&pageSize=24&query=${encodeURIComponent(
           username
         )}`;
         const res = await requestWithCache(`portfolio:direct:${username}`, () =>
@@ -3046,7 +3102,7 @@ export default function FizaAI() {
         );
 
         if (res?.status && Array.isArray(res.data?.content) && res.data.content.length > 0) {
-          target = res.data.content[0];
+          target = res.data.content.find((entry: Portfolio) => entry.userName === username) || null;
         }
       } catch {
         target = null;
@@ -3059,7 +3115,6 @@ export default function FizaAI() {
 
     setBusinessReturnRoute(returnSection);
     setBusinessOpenState(true, username);
-    setSearchhTerm('');
     setSelectedPortfolio(target);
     setSelectlookbook('Explore Designers');
     localStorage.setItem('selectlookbook', 'Explore Designers');
@@ -3067,7 +3122,7 @@ export default function FizaAI() {
 
     if (portfolios.length === 0) {
       // Fill the swipe rail in the background without replacing the selected business.
-      void fetchPortfolios(0, true, '', true);
+      void fetchPortfolios(0, false, searchhTerm);
     }
   };
 
@@ -3147,12 +3202,12 @@ export default function FizaAI() {
             type="button"
             aria-label="Close version history"
             onClick={() => setShowStudio(false)}
-            className={`fixed inset-0 z-[90] bg-black/25 backdrop-blur-[1px] transition-opacity duration-200 ${
+            className={`fixed inset-0 z-[120] bg-black/25 backdrop-blur-[1px] transition-opacity duration-200 ${
               showStudio ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
           />
           <div
-            className={`md:w-[320px] w-[90vw] max-w-[360px] md:max-w-none md:fixed md:left-0 md:top-0 fixed left-0 top-0 md:min-w-[280px] h-[100dvh] bg-white border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] z-[100] transform transition-[transform,opacity] duration-200 ease-out ${
+            className={`md:w-[320px] w-[90vw] max-w-[360px] md:max-w-none md:fixed md:left-0 md:top-0 fixed left-0 top-0 md:min-w-[280px] h-[100dvh] bg-white border-r border-[#ECE9F8] shadow-[0_18px_60px_rgba(31,24,61,0.12)] z-[130] transform transition-[transform,opacity] duration-200 ease-out ${
               showStudio
                 ? 'md:translate-x-0 translate-x-0 opacity-100'
                 : 'md:-translate-x-full -translate-x-full opacity-0'
@@ -3232,16 +3287,14 @@ export default function FizaAI() {
           }
         >
           <div className="flex min-h-[44px] w-full min-w-0 items-center gap-1.5 md:hidden">
-            {selectedTab === 'studio' && (
-              <button
-                type="button"
-                onClick={handleShowStudio}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ECE9F8] bg-white"
-                aria-label="Open version history"
-              >
-                <img src={sidebar} alt="" className="h-5 w-5 object-contain" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleShowStudio}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#ECE9F8] bg-white"
+              aria-label="Open version history"
+            >
+              <img src={sidebar} alt="" className="h-5 w-5 object-contain" />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -3323,17 +3376,23 @@ export default function FizaAI() {
           >
             <div className="relative min-h-full bg-white md:min-h-0 md:max-h-[calc(100dvh-6rem)] md:w-full md:max-w-[620px] md:overflow-y-auto md:rounded-[26px] md:shadow-2xl">
               <Suspense fallback={<DeferredSectionFallback label="Loading profile…" />}>
-                <UserProfile showProfile={showProfile} setShowProfile={setProfileVisibility} />
+                <UserProfile
+                  showProfile={showProfile}
+                  setShowProfile={setProfileVisibility}
+                  onOpenHistory={handleShowStudio}
+                />
               </Suspense>
             </div>
           </div>
         )}
 
-        <MobileBottomNav
-          activeKey={mobileNavKey}
-          onNavigate={navigateMobile}
-          onWarmNavigate={warmMobileDestination}
-        />
+        {!(selectedTab === 'studio' && studioMode === 'business' && studioWorkspaceActive) && (
+          <MobileBottomNav
+            activeKey={mobileNavKey}
+            onNavigate={navigateMobile}
+            onWarmNavigate={warmMobileDestination}
+          />
+        )}
         {selectedTab === 'studio' && studioMode === 'free' && (
           <button
             type="button"
@@ -3344,45 +3403,47 @@ export default function FizaAI() {
           </button>
         )}
 
-        {selectedTab === 'studio' && studioMode === 'business' && (
-          <Suspense fallback={<DeferredSectionFallback label="Preparing Business AI Studio…" />}>
-            <BusinessAIStudio
-              key={studioSessionKey}
-              initialCreation={businessCreationToOpen}
-              initialHistoryFocus={historyViewFocus}
-              initialCreationIntent={businessCreationIntent}
-              initialFreeReference={freeDesignToFindBusiness}
-              visualProfile={formDataSection1}
-              onResultVisibilityChange={setBusinessResultVisible}
-              onOpenVersionHistory={handleShowStudio}
-              onApprovalBusinessChange={updateApprovalBusiness}
-              onCollectiveUpdated={() => {
-                void fetchCollective(0, false);
-              }}
-              onCreationPublicationChanged={(id, collective) => {
-                setItems((previous) =>
-                  previous.map((item) => (item.id === id ? { ...item, collective } : item))
-                );
-                setCurrentVersionEntry((previous) =>
-                  previous?.id === id ? { ...previous, collective } : previous
-                );
-              }}
-              onCreateFreely={() => {
-                setBusinessCreationToOpen(null);
-                setFreeDesignToFindBusiness(null);
-                setStudioMode('free');
+        {studioMode === 'business' && (
+          <PersistentStudio key={studioSessionKey} active={selectedTab === 'studio'}>
+            <Suspense fallback={<DeferredSectionFallback label="Preparing Business AI Studio…" />}>
+              <BusinessAIStudio
+                initialCreation={businessCreationToOpen}
+                initialHistoryFocus={historyViewFocus}
+                initialCreationIntent={businessCreationIntent}
+                initialFreeReference={freeDesignToFindBusiness}
+                visualProfile={formDataSection1}
+                onResultVisibilityChange={setBusinessResultVisible}
+                onWorkspaceChange={setStudioWorkspaceActive}
+                onOpenVersionHistory={handleShowStudio}
+                onApprovalBusinessChange={updateApprovalBusiness}
+                onCollectiveUpdated={() => {
+                  void fetchCollective(0, false);
+                }}
+                onCreationPublicationChanged={(id, collective) => {
+                  setItems((previous) =>
+                    previous.map((item) => (item.id === id ? { ...item, collective } : item))
+                  );
+                  setCurrentVersionEntry((previous) =>
+                    previous?.id === id ? { ...previous, collective } : previous
+                  );
+                }}
+                onCreateFreely={() => {
+                  setBusinessCreationToOpen(null);
+                  setFreeDesignToFindBusiness(null);
+                  setStudioMode('free');
 
-                if (currentStep > 1) {
-                  handleNewOutfit();
-                }
-              }}
-              onGenerate={handleBusinessGenerate}
-              onGenerateView={generatePaidView}
-              onShareCreation={openBusinessShareModal}
-              generationCredits={coinBalance}
-              generatingCost={STUDIO_COIN_COST_PER_VERSION}
-            />
-          </Suspense>
+                  if (currentStep > 1) {
+                    handleNewOutfit();
+                  }
+                }}
+                onGenerate={handleBusinessGenerate}
+                onGenerateView={generatePaidView}
+                onShareCreation={openBusinessShareModal}
+                generationCredits={coinBalance}
+                generatingCost={STUDIO_COIN_COST_PER_VERSION}
+              />
+            </Suspense>
+          </PersistentStudio>
         )}
 
         {currentStep === 1 && (selectedTab !== 'studio' || studioMode === 'free') && (
@@ -5420,7 +5481,7 @@ export default function FizaAI() {
                         loadingMore={loadingPortfoliosMore}
                         selected={selectedPortfolio}
                         onSelect={(p) => setSelectedPortfolio(p)}
-                        onRefresh={() => fetchPortfolios(0, false, searchhTerm, false, true)}
+                        onRefresh={() => fetchPortfolios(0, false, searchhTerm, true)}
                         onLoadMore={handleLoadMorePortfolios}
                         onWarmBusiness={warmBusinessProfile}
                         openBusinessUsername={openBusinessUsername}
@@ -5431,11 +5492,16 @@ export default function FizaAI() {
                         searchTerm={searchhTerm}
                         onSearchChange={(v) => {
                           setSearchhTerm(v);
+                          // Invalidate old page results immediately, including during debounce.
+                          portfolioRequestSequenceRef.current += 1;
+                          setBusinessOpenState(false);
+                          clearBusinessReturnSection();
 
                           if (searchDebounceRef.current) {
                             clearTimeout(searchDebounceRef.current);
                           }
                           searchDebounceRef.current = setTimeout(() => {
+                            searchDebounceRef.current = null;
                             fetchPortfolios(0, false, v);
                           }, 280);
                         }}

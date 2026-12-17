@@ -27,17 +27,17 @@ export function useImageBatchReady(
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     setReady(false);
 
-    void waitForImageBatch(normalized, options).then(() => {
-      if (!cancelled) {
+    void waitForImageBatch(normalized, { ...options, signal: controller.signal }).then(() => {
+      if (!controller.signal.aborted) {
         setReady(true);
       }
     });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [normalized, options.concurrency, options.minimumMs, options.timeoutMs]);
 

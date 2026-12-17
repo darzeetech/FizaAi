@@ -6,6 +6,8 @@ on:
     branches:
       - main
     paths:
+      - 'src/features/fiza-data/imagePreload*'
+      - 'src/features/fiza-media/useImageBatchReady.ts'
       - 'src/pages/Fizaai/MarketplaceExplore.tsx'
       - 'src/pages/Fizaai/CollectiveCard.tsx'
       - 'src/pages/Fizaai/Lookbook.tsx'
@@ -31,11 +33,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit --pretty false
       - name: Scoped Prettier
-        run: npx prettier --check src/pages/Fizaai/publicDirectoryCardPreview.ts src/pages/Fizaai/publicDirectoryCardPreview.test.ts src/pages/Fizaai/FizaOrderTrackingPage.tsx src/pages/Fizaai/FizaOrderTrackingPage.test.tsx
+        run: npx prettier --check src/features/fiza-data/imagePreload.ts src/features/fiza-data/imagePreload.test.ts src/features/fiza-media/useImageBatchReady.ts src/pages/Fizaai/publicDirectoryCardPreview.ts src/pages/Fizaai/publicDirectoryCardPreview.test.ts src/pages/Fizaai/FizaOrderTrackingPage.tsx src/pages/Fizaai/FizaOrderTrackingPage.test.tsx
       - name: Preview, feed and tracking regression tests
         env:
           CI: 'true'
-        run: npm test -- --watch=false --runInBand --runTestsByPath src/pages/Fizaai/publicDirectoryCardPreview.test.ts src/pages/Fizaai/publicPreviewUrl.test.ts src/pages/Fizaai/publicBusinessProfileCdn.test.ts src/pages/Fizaai/exploreDirectoryPaging.test.ts src/features/fiza-data/collectiveAutoPaging.test.ts src/pages/Fizaai/FizaOrderTrackingPage.test.tsx
+        run: npm test -- --watch=false --runInBand --runTestsByPath src/features/fiza-data/imagePreload.test.ts src/pages/Fizaai/publicDirectoryCardPreview.test.ts src/pages/Fizaai/publicPreviewUrl.test.ts src/pages/Fizaai/publicBusinessProfileCdn.test.ts src/pages/Fizaai/exploreDirectoryPaging.test.ts src/features/fiza-data/collectiveAutoPaging.test.ts src/pages/Fizaai/FizaOrderTrackingPage.test.tsx
       - name: Production build
         env:
           CI: 'false'

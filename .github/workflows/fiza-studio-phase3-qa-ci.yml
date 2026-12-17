@@ -10,8 +10,10 @@ on:
       - 'src/features/studio/business/studioDiscoveryBatch.test.ts'
       - 'src/features/studio/versionHistory/studioVersionChildrenBatch.ts'
       - 'src/features/studio/versionHistory/studioVersionChildrenBatch.test.ts'
+      - 'src/features/studio/business/PersistentStudio*'
       - 'src/pages/Fizaai/aifiza.tsx'
       - 'src/pages/Fizaai/StudioSidebar.tsx'
+      - 'src/features/studio/versionHistory/useStudioHistoryApprovals*'
       - '.github/workflows/fiza-studio-phase3-qa-ci.yml'
 permissions:
   contents: read
@@ -29,6 +31,8 @@ jobs:
       - name: Scoped Prettier (new files)
         run: >-
           npx prettier --check
+          src/features/studio/business/PersistentStudio.tsx
+          src/features/studio/business/PersistentStudio.test.tsx
           src/features/studio/business/studioDiscoveryBatch.ts
           src/features/studio/business/studioDiscoveryBatch.test.ts
           src/features/studio/versionHistory/studioVersionChildrenBatch.ts
@@ -40,6 +44,8 @@ jobs:
           CI: 'true'
         run: >-
           npm test -- --watch=false --runInBand --runTestsByPath
+          src/features/studio/versionHistory/useStudioHistoryApprovals.test.ts
+          src/features/studio/business/PersistentStudio.test.tsx
           src/features/studio/business/studioDiscoveryBatch.test.ts
           src/features/studio/versionHistory/studioVersionChildrenBatch.test.ts
           src/features/studio/business/studioDiscovery.test.ts

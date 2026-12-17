@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { commerceApiPaths } from '../api/paths';
 import { catalogPriceLabel } from '../pricing/catalogPrice';
 import { catalogItemDescription } from './itemDescription';
 import { getPublicCommerce } from '../api/publicCommerceRead';
@@ -8,6 +7,12 @@ import { buildPreviewCommerceCatalog } from '../preview/previewCommerce';
 import { normalizeCommerceCatalogResponse } from './normalizeCatalogResponse';
 import FizaCatalogCover from './FizaCatalogCover';
 import { shopListedPrice, shopPriceInRange } from './shopPriceFilter';
+import {
+  buildShopCatalogPath,
+  shopStartingPrice,
+  validShopPriceRange,
+  type ShopType,
+} from './shopServerFilters';
 
 type Item = Record<string, any> & { type: 'product' | 'service' };
 type TypeFilter = 'all' | 'product' | 'service';
@@ -68,8 +73,28 @@ export default function FizaBusinessShop({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
-  const invalidPriceRange =
-    minPrice !== '' && maxPrice !== '' && Number(minPrice) > Number(maxPrice);
+  // docs/fiza-shop-server-filters-v1.md: enable only after the backend contract is deployed.
+  const serverFilters =
+    !previewEnabled && process.env.REACT_APP_FIZA_SHOP_SERVER_FILTERS_ENABLED === 'true';
+  const invalidPriceRange = !validShopPriceRange(minPrice, maxPrice);
+  const [settledPrices, setSettledPrices] = useState({ minPrice: '', maxPrice: '' });
+  const pricePending =
+    serverFilters && (settledPrices.minPrice !== minPrice || settledPrices.maxPrice !== maxPrice);
+  const filters = {
+    search: debouncedSearch,
+    type,
+    category,
+    sort,
+    minPrice: settledPrices.minPrice,
+    maxPrice: settledPrices.maxPrice,
+  };
+  const firstPath = buildShopCatalogPath(username, 1, filters, serverFilters);
+  const blocked = serverFilters && (invalidPriceRange || pricePending);
+  const [knownCategories, setKnownCategories] = useState<{
+    username: string;
+    products: string[];
+    services: string[];
+  }>({ username, products: [], services: [] });
   const [pagination, setPagination] = useState<PageCounts>({
     page: 1,
     totalPages: 1,
@@ -79,10 +104,41 @@ export default function FizaBusinessShop({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  const activeQueryRef = useRef('');
+  const activeQueryRef = useRef(0);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const pagingInFlightRef = useRef(false);
   const [pagingArmed, setPagingArmed] = useState(false);
+
+  // Keep category choices discovered on earlier pages when a server filter narrows results.
+  const rememberCategories = useCallback(
+    (rows: Item[]) => {
+      if (!serverFilters || !rows.length) {
+        return;
+      }
+
+      setKnownCategories((current) => {
+        const previous =
+          current.username === username ? current : { username, products: [], services: [] };
+        const merge = (kind: ShopType, known: string[]) =>
+          Array.from(
+            new Set([
+              ...known,
+              ...rows
+                .filter((item) => item.type === kind)
+                .map((item) => String(item.category || '').trim())
+                .filter(Boolean),
+            ])
+          );
+
+        return {
+          username,
+          products: merge('product', previous.products),
+          services: merge('service', previous.services),
+        };
+      });
+    },
+    [username, serverFilters]
+  );
 
   useEffect(() => {
     setSearch('');
@@ -93,6 +149,8 @@ export default function FizaBusinessShop({
     setFiltersOpen(false);
     setMinPrice('');
     setMaxPrice('');
+    setSettledPrices({ minPrice: '', maxPrice: '' });
+    setKnownCategories({ username, products: [], services: [] });
   }, [username]);
 
   useEffect(() => {
@@ -102,11 +160,15 @@ export default function FizaBusinessShop({
   }, [search]);
 
   useEffect(() => {
-    const key = `${username}:${
-      currency || ''
-    }:${debouncedSearch}:${previewEnabled}:${enabled}:${reload}`;
-    activeQueryRef.current = key;
+    const timeout = window.setTimeout(() => setSettledPrices({ minPrice, maxPrice }), 250);
+
+    return () => window.clearTimeout(timeout);
+  }, [minPrice, maxPrice]);
+
+  useEffect(() => {
+    const key = ++activeQueryRef.current;
     pagingInFlightRef.current = false;
+    setLoadingMore(false);
     setPagingArmed(false);
     setItems([]);
     setPagination({ page: 1, totalPages: 1, totalItems: 0 });
@@ -114,6 +176,12 @@ export default function FizaBusinessShop({
 
     if (!enabled || !username) {
       setLoading(false);
+
+      return;
+    }
+
+    if (blocked) {
+      setLoading(pricePending && !invalidPriceRange);
 
       return;
     }
@@ -131,22 +199,18 @@ export default function FizaBusinessShop({
     }
 
     setLoading(true);
-    const path =
-      commerceApiPaths.customerCatalog(username, 1, 24, 'COLLECTIVE') +
-      (debouncedSearch ? `&query=${encodeURIComponent(debouncedSearch)}` : '');
-
-    getPublicCommerce(path)
+    getPublicCommerce(firstPath)
       .then((response) => {
         if (activeQueryRef.current !== key) {
           return;
         }
         const data: any = response.data || {};
-        setItems(
-          normalizeCommerceCatalogResponse(data).map((item) => ({
-            ...item,
-            currency: currency || item?.currency || null,
-          }))
-        );
+        const rows = normalizeCommerceCatalogResponse(data).map((item) => ({
+          ...item,
+          currency: currency || item?.currency || null,
+        }));
+        rememberCategories(rows);
+        setItems(rows);
         setPagination(readCounts(data, 1));
       })
       .catch((reason: any) => {
@@ -160,18 +224,33 @@ export default function FizaBusinessShop({
           setLoading(false);
         }
       });
+
+    return () => {
+      if (activeQueryRef.current === key) {
+        activeQueryRef.current += 1;
+      }
+    };
     // Preview image changes should not restart an active real-catalog request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [username, currency, enabled, previewEnabled, debouncedSearch, reload]);
+  }, [username, currency, enabled, previewEnabled, firstPath, reload, blocked]);
 
   const categories = useMemo(() => {
+    if (serverFilters && knownCategories.username === username) {
+      const values = [
+        ...(type !== 'service' ? knownCategories.products : []),
+        ...(type !== 'product' ? knownCategories.services : []),
+      ];
+
+      return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
+    }
+
     const values = items
       .filter((item) => type === 'all' || item.type === type)
       .map((item) => String(item?.category || '').trim())
       .filter(Boolean);
 
     return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
-  }, [items, type]);
+  }, [items, type, serverFilters, knownCategories, username]);
 
   // Preserve selected categories while additional catalog pages are loading.
   const displayed = useMemo(() => {
@@ -186,7 +265,7 @@ export default function FizaBusinessShop({
         return false;
       }
 
-      if (!shopPriceInRange(item, minPrice, maxPrice)) {
+      if (!serverFilters && !shopPriceInRange(item, minPrice, maxPrice)) {
         return false;
       }
 
@@ -206,11 +285,19 @@ export default function FizaBusinessShop({
       return true;
     });
 
+    if (serverFilters && type !== 'all') {
+      return filtered;
+    }
+
     if (sort === 'name') {
       filtered = [...filtered].sort((a, b) => displayName(a).localeCompare(displayName(b)));
     } else if (sort === 'price-low' || sort === 'price-high') {
       const price = (item: Item) => {
-        return shopListedPrice(item) ?? Number.POSITIVE_INFINITY;
+        const amount = serverFilters
+          ? shopStartingPrice({ ...item, price: item.price })
+          : shopListedPrice(item);
+
+        return amount ?? Number.POSITIVE_INFINITY;
       };
       filtered = [...filtered].sort((a, b) =>
         sort === 'price-low'
@@ -221,7 +308,18 @@ export default function FizaBusinessShop({
     }
 
     return filtered;
-  }, [items, type, category, sort, search, previewEnabled, debouncedSearch, minPrice, maxPrice]);
+  }, [
+    items,
+    type,
+    category,
+    sort,
+    search,
+    previewEnabled,
+    debouncedSearch,
+    minPrice,
+    maxPrice,
+    serverFilters,
+  ]);
 
   const loadMore = useCallback(async () => {
     // docs/fiza-explore-shop-pagination-v1.md: guard duplicate observer callbacks
@@ -231,6 +329,7 @@ export default function FizaBusinessShop({
       loadingMore ||
       pagingInFlightRef.current ||
       previewEnabled ||
+      blocked ||
       !enabled ||
       pagination.page >= pagination.totalPages
     ) {
@@ -243,9 +342,11 @@ export default function FizaBusinessShop({
     setLoadingMore(true);
     setError('');
     try {
-      const path =
-        commerceApiPaths.customerCatalog(username, nextPage, 24, 'COLLECTIVE') +
-        (debouncedSearch ? `&query=${encodeURIComponent(debouncedSearch)}` : '');
+      // Reuse exactly the first-page filters, changing only the one-based page number.
+      const path = firstPath.replace(
+        /([?&]page_count=)1(?=&|$)/,
+        (_, prefix: string) => `${prefix}${nextPage}`
+      );
       const response = await getPublicCommerce(path);
 
       if (activeQueryRef.current !== key) {
@@ -256,6 +357,7 @@ export default function FizaBusinessShop({
         ...item,
         currency: currency || item?.currency || null,
       }));
+      rememberCategories(moreItems);
       setItems((current) => {
         const unique = new Map<string, Item>();
         [...current, ...moreItems].forEach((item) => unique.set(keyFor(item), item));
@@ -268,9 +370,8 @@ export default function FizaBusinessShop({
         setError(reason?.message || 'Unable to load more items');
       }
     } finally {
-      pagingInFlightRef.current = false;
-
       if (activeQueryRef.current === key) {
+        pagingInFlightRef.current = false;
         setLoadingMore(false);
       }
     }
@@ -281,9 +382,10 @@ export default function FizaBusinessShop({
     enabled,
     pagination.page,
     pagination.totalPages,
-    username,
-    debouncedSearch,
+    firstPath,
+    blocked,
     currency,
+    rememberCategories,
   ]);
 
   // docs/fiza-consumer-order-status-shop-filters-v1.md: Fiza business pages
@@ -324,6 +426,7 @@ export default function FizaBusinessShop({
   useEffect(() => {
     if (
       !enabled ||
+      serverFilters ||
       !canLoadMore ||
       !activeLocalFilters ||
       invalidPriceRange ||
@@ -349,6 +452,7 @@ export default function FizaBusinessShop({
     return () => window.clearTimeout(timeout);
   }, [
     enabled,
+    serverFilters,
     canLoadMore,
     activeLocalFilters,
     invalidPriceRange,
@@ -486,7 +590,7 @@ export default function FizaBusinessShop({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-xs font-bold text-[#514853]">
-              Minimum listed price
+              {serverFilters ? 'Minimum starting price' : 'Minimum listed price'}
               <input
                 type="number"
                 min="0"
@@ -497,7 +601,7 @@ export default function FizaBusinessShop({
               />
             </label>
             <label className="block text-xs font-bold text-[#514853]">
-              Maximum listed price
+              {serverFilters ? 'Maximum starting price' : 'Maximum listed price'}
               <input
                 type="number"
                 min="0"
@@ -510,7 +614,7 @@ export default function FizaBusinessShop({
           </div>
           {invalidPriceRange && (
             <p role="alert" className="text-xs text-[#A34456]">
-              Minimum price cannot exceed maximum price.
+              Enter valid nonnegative prices. Minimum price cannot exceed maximum price.
             </p>
           )}
           <label className="block text-xs font-bold text-[#514853]">
@@ -572,7 +676,7 @@ export default function FizaBusinessShop({
         </div>
       )}
 
-      {!loading && !error && !loadingMore && displayed.length === 0 && (
+      {!loading && !error && !loadingMore && !blocked && displayed.length === 0 && (
         <div className="rounded-2xl bg-[#F8F6FA] p-5 text-center text-sm text-[#756B78]">
           No listings match these filters.
         </div>
@@ -651,10 +755,16 @@ export default function FizaBusinessShop({
               </button>
             </div>
           )}
-          {canLoadMore && activeLocalFilters && (
+          {canLoadMore && activeLocalFilters && !serverFilters && (
             <p className="text-center text-[11px] text-[#8B7F8E]">
               Filters and sorting apply to loaded listings. More pages are checked progressively;
               load more to continue.
+            </p>
+          )}
+          {canLoadMore && serverFilters && type === 'all' && sort !== 'featured' && (
+            <p className="text-center text-[11px] text-[#8B7F8E]">
+              Mixed products and services are sorted as listings load. Select Products or Services
+              to sort the complete matching catalogue.
             </p>
           )}
         </div>

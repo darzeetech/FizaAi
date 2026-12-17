@@ -66,19 +66,51 @@ const startingPrice = (row: DiscoveryResult) => {
   );
 
   return label === 'Price unavailable' || label === 'Currency unavailable'
-    ? 'Check price in item details'
+    ? 'Price on request'
     : label;
 };
 
 function serviceImage(service: DiscoveryService): string {
-  return String(
-    service?.image_url ||
-      service?.imageUrl ||
-      service?.icon_url ||
-      service?.image_urls?.[0] ||
-      service?.iconUrl ||
-      ''
+  const pieces = service?.outfit_pieces || service?.outfitPieces || service?.pieces || [];
+
+  return (
+    [
+      service?.image_url,
+      service?.imageUrl,
+      service?.icon_url,
+      service?.iconUrl,
+      ...(Array.isArray(service?.image_urls) ? service.image_urls : []),
+      ...(Array.isArray(pieces)
+        ? pieces.flatMap((piece: any) => [piece?.image_url, piece?.imageUrl, piece?.outfit_link])
+        : []),
+    ].find((value) => typeof value === 'string' && value.trim()) || ''
   ).trim();
+}
+
+function ServicePreviewPhoto({
+  detail,
+  summary,
+  failedImage,
+  onFailure,
+}: {
+  detail: DiscoveryService | null;
+  summary: DiscoveryService;
+  failedImage: string;
+  onFailure: (url: string) => void;
+}) {
+  const image = (detail && serviceImage(detail)) || serviceImage(summary);
+
+  return image && image !== failedImage ? (
+    <img
+      src={image}
+      alt=""
+      decoding="async"
+      onError={() => onFailure(image)}
+      className="h-full w-full object-contain"
+    />
+  ) : (
+    <FaImage className="text-3xl text-[#A699A8]" />
+  );
 }
 
 function DiscoveryServiceCard({
@@ -214,12 +246,11 @@ export default function BusinessDiscovery({
   const [sorting, setSorting] = useState<'relevance' | 'price'>('relevance');
   const [preview, setPreview] = useState<DiscoveryResult | null>(null);
   const [previewDetails, setPreviewDetails] = useState<any>(null);
+  const [failedPreviewImage, setFailedPreviewImage] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [showAllServices, setShowAllServices] = useState(false);
   const [showAllOtherBusinesses, setShowAllOtherBusinesses] = useState(false);
-  const [catalogPagesChecked, setCatalogPagesChecked] = useState(0);
-  const [groupedDiscovery, setGroupedDiscovery] = useState(false);
   const [globalSearch, setGlobalSearch] = useState(false);
   const globalIndexUsed = useRef(false);
   const [searchRevision, setSearchRevision] = useState(0);
@@ -308,7 +339,7 @@ export default function BusinessDiscovery({
       } catch {
         if (!cancelled) {
           setPreviewError(
-            'Service details cannot be verified right now. You can view the merchant catalog instead.'
+            'Unable to load service details. You can still browse all services from this business.'
           );
         }
       } finally {
@@ -362,8 +393,6 @@ export default function BusinessDiscovery({
     setResults([]);
     setCheckedCount(0);
     setCatalogErrors(0);
-    setCatalogPagesChecked(0);
-    setGroupedDiscovery(false);
     setGlobalSearch(false);
     globalIndexUsed.current = false;
     setShowAllServices(false);
@@ -437,8 +466,6 @@ export default function BusinessDiscovery({
             const uniqueBusinesses = new Set(rows.map((row) => row.business.userName)).size;
             setCheckedCount((count) => (page === 0 ? uniqueBusinesses : count + uniqueBusinesses));
             setCatalogErrors(0);
-            setCatalogPagesChecked(0);
-            setGroupedDiscovery(true);
             setGlobalSearch(true);
             globalIndexUsed.current = true;
             const finished = indexed.lastPage;
@@ -529,14 +556,10 @@ export default function BusinessDiscovery({
             );
 
             if (!cancelled && requestId.current === sequence) {
-              setGroupedDiscovery(true);
               setGlobalSearch(false);
             }
           } catch {
             // Old staging backend: keep the existing public catalog query flow.
-            if (!cancelled && requestId.current === sequence) {
-              setGroupedDiscovery(false);
-            }
           }
         }
         for (let offset = 0; offset < compatible.length; offset += MAX_CONCURRENT_READS) {
@@ -632,8 +655,8 @@ export default function BusinessDiscovery({
                 category: 'Other',
                 level: 'unverified',
                 reason: failed
-                  ? 'Public catalog unavailable or incomplete'
-                  : 'No matching public service in the checked pages',
+                  ? 'Service listings temporarily unavailable'
+                  : 'No matching listed service found',
               });
             }
             checkedServicePages += pagesChecked;
@@ -656,9 +679,6 @@ export default function BusinessDiscovery({
         );
         setCheckedCount((count) => (page === 0 ? businesses.length : count + businesses.length));
         setCatalogErrors((count) => (page === 0 ? unreadable : count + unreadable));
-        setCatalogPagesChecked((count) =>
-          page === 0 ? checkedServicePages : count + checkedServicePages
-        );
         const isLast =
           Boolean(portfolio.data.lastPage) ||
           (Number.isFinite(Number(portfolio.data.totalPages)) &&
@@ -669,6 +689,9 @@ export default function BusinessDiscovery({
         console.debug('FIZA_STUDIO_SEARCH_PAGE', {
           page,
           businessesChecked: businesses.length,
+          catalogPagesChecked: checkedServicePages,
+          unavailableCatalogs: unreadable,
+          groupedDiscovery: Boolean(grouped),
           serviceMatches: next.filter((result) => result.level === 'matching').length,
           hasMore: !isLast,
         });
@@ -689,9 +712,11 @@ export default function BusinessDiscovery({
         ) {
           setPage((current) => (current === page ? current + 1 : current));
         }
-      } catch (reason: any) {
+      } catch {
         if (!cancelled && requestId.current === sequence) {
-          setError(reason?.message || 'Unable to check public business catalogs.');
+          // See docs/fiza-consumer-messaging-v1.md for sanitized diagnostics.
+          console.debug('FIZA_STUDIO_SEARCH_FAILED', { page });
+          setError('Unable to load services right now. Please try again.');
         }
       } finally {
         if (!cancelled && requestId.current === sequence) {
@@ -1006,8 +1031,8 @@ export default function BusinessDiscovery({
               distance or nearest-first sorting is not verified.
             </p>
             <p className="text-[11px] text-[#8B7F8A]">
-              Only prices in your selected currency can be checked; no FX conversion. Options,
-              materials, tax and delivery can cost extra.
+              Price filters only compare listings in your selected currency. Options, materials, tax
+              and delivery can cost extra.
             </p>
           </div>
         </section>
@@ -1016,7 +1041,7 @@ export default function BusinessDiscovery({
           disabled={busySearch || busy}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#5F3055] px-4 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#713F68] disabled:opacity-50"
         >
-          <FaSearch /> {busySearch ? 'Checking listed services…' : 'Explore services'}
+          <FaSearch /> {busySearch ? 'Searching services…' : 'Explore services'}
         </button>
       </form>
       {error && (
@@ -1029,31 +1054,15 @@ export default function BusinessDiscovery({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold">
-                {globalSearch
-                  ? 'Public service search results'
-                  : 'Results from checked public catalogs'}
+                {globalSearch ? 'Search results' : 'Explore services'}
               </h3>
               <p className="mt-1 text-[11px] text-[#807586]">
-                {busySearch ? 'Searching… ' : ''}
-                {checkedCount}{' '}
-                {globalSearch ? 'businesses represented in loaded results' : 'businesses inspected'}
-                {catalogErrors > 0 ? ` · ${catalogErrors} catalogs unavailable` : ''}
-                {groupedDiscovery ? (
-                  <>
-                    {' '}
-                    · {globalSearch ? 'Across public businesses' : 'Grouped public service search'}
-                  </>
-                ) : (
-                  <>
-                    {' · '}
-                    {catalogPagesChecked} public catalog pages checked
-                    {' · '}Up to {MAX_CATALOG_PAGES} pages per business
-                  </>
-                )}
+                {busySearch ? 'Searching…' : 'Browse the available services below.'}
+                {catalogErrors > 0 && ' Some listings are temporarily unavailable.'}
               </p>
             </div>
             <select
-              aria-label="Sort checked results"
+              aria-label="Sort search results"
               value={sorting}
               onChange={(event) => setSorting(event.target.value as 'relevance' | 'price')}
               className="rounded-lg border border-[#E9DFE9] px-2 py-2 text-xs"
@@ -1191,7 +1200,7 @@ export default function BusinessDiscovery({
           )}
           {!busySearch && checkedCount > 0 && !visible.length && (
             <p className="mt-4 rounded-xl bg-[#F9F6FA] p-3 text-sm text-[#817486]">
-              No businesses from the checked sample match your city filter. Try clearing the city or
+              No businesses in these results match your city filter. Try clearing the city or
               loading more results.
             </p>
           )}
@@ -1199,7 +1208,7 @@ export default function BusinessDiscovery({
             <p className="mt-4 text-sm text-[#837588]">
               {globalSearch
                 ? 'No matching public services found. Try a broader item name or fewer filters.'
-                : 'No public businesses in this directory page.'}
+                : 'No businesses found. Try another search.'}
             </p>
           )}
           {!lastPage && (
@@ -1255,15 +1264,12 @@ export default function BusinessDiscovery({
             </header>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <div className="grid aspect-[5/3] place-items-center overflow-hidden rounded-2xl bg-[#F7F3F8]">
-                {serviceImage(preview.service) ? (
-                  <img
-                    src={serviceImage(preview.service)}
-                    alt=""
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <FaImage className="text-3xl text-[#A699A8]" />
-                )}
+                <ServicePreviewPhoto
+                  detail={previewDetails?.item || previewDetails}
+                  summary={preview.service}
+                  failedImage={failedPreviewImage}
+                  onFailure={setFailedPreviewImage}
+                />
               </div>
               <div className="flex min-w-0 items-center gap-3">
                 {preview.business.profilePictureUrl ? (
@@ -1303,7 +1309,7 @@ export default function BusinessDiscovery({
               </div>
               {previewLoading && (
                 <p role="status" className="text-sm text-[#756879]">
-                  Checking public service details…
+                  Loading service details…
                 </p>
               )}
               {previewError && (

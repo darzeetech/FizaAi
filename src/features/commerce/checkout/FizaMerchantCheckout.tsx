@@ -439,6 +439,23 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
         setPhase('Checking current product prices with Darzee');
         await validateCurrentProductPrices(username, active.items);
         assertSameCheckoutOwner();
+
+        // docs/fiza-online-customer-resolution-20261216.md: one verified
+        // merchant customer per active checkout, including pickup and exact items.
+        setPhase('Preparing your account with this business');
+        try {
+          await ensureMerchantCustomer(username, {
+            first_name: customer.firstName.trim(),
+            last_name: customer.lastName.trim(),
+            email: customer.email.trim(),
+          });
+        } catch (reason) {
+          // Do not log contact details, tokens or provider data.
+          // eslint-disable-next-line no-console
+          console.warn('DARZEE_FIZA_ONLINE_CUSTOMER_ENSURE_FAILED');
+          throw reason;
+        }
+        assertSameCheckoutOwner();
       }
 
       const recovery = (existing && sameCart ? existing : null) || {
@@ -453,12 +470,6 @@ export default function FizaMerchantCheckout({ keys, mode, quickItems, onClose }
 
       if (fulfillment === 'delivery' && newAddress) {
         setPhase('Saving your address');
-        await ensureMerchantCustomer(username, {
-          first_name: customer.firstName,
-          last_name: customer.lastName,
-          email: customer.email,
-        });
-        assertSameCheckoutOwner();
         const saved = await createDeliveryAddress(username, {
           label: address.label || 'Home',
           contact_name: `${customer.firstName} ${customer.lastName}`.trim(),

@@ -3,15 +3,7 @@ import {
   publicVariantStock,
 } from '../../commerce/cart/createFizaCartDraft';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FaCheckCircle,
-  FaCoins,
-  FaHistory,
-  FaImage,
-  FaMagic,
-  FaSearch,
-  FaShoppingBag,
-} from 'react-icons/fa';
+import { FaCheckCircle, FaImage, FaMagic, FaSearch, FaShoppingBag } from 'react-icons/fa';
 
 import { api } from '../../../utils/apiRequest';
 import { commerceApiPaths } from '../../commerce/api/paths';
@@ -105,6 +97,10 @@ import {
   type StudioMaterialChoice,
 } from './studioDesignSession';
 
+import StudioVariantPicker, { studioVariantPhoto } from './StudioVariantPicker';
+
+import { useStudioMaterialSearch } from './useStudioMaterialSearch';
+
 type CatalogItem = Record<string, any> & { type: 'product' | 'service' };
 type Piece = { id: string; name: string; imageUrl: string };
 type Choice = { group: any; index: number; piece: Piece };
@@ -113,7 +109,7 @@ type BusinessStudioStep = 1 | 2 | 3 | 4 | 5;
 const STEP_TITLES = [
   'Business & service',
   'Customize',
-  'Catalog products',
+  'Materials (optional)',
   'Review & generate',
   'Your creation',
 ];
@@ -181,6 +177,7 @@ type Props = {
   ) => void;
   onCreationPublicationChanged?: (versionId: number, collective: boolean) => void;
   onResultVisibilityChange?: (visible: boolean) => void;
+  onWorkspaceChange?: (active: boolean) => void;
   onOpenVersionHistory?: () => void;
   onApprovalBusinessChange?: (business: { username: string; name: string } | null) => void;
   initialCreation?: BusinessStudioCreation | null;
@@ -254,6 +251,7 @@ export default function BusinessAIStudio({
   onCollectiveUpdated,
   onCreationPublicationChanged,
   onResultVisibilityChange,
+  onWorkspaceChange,
   onOpenVersionHistory,
   onApprovalBusinessChange,
   initialCreation,
@@ -277,6 +275,7 @@ export default function BusinessAIStudio({
   const [products, setProducts] = useState<CatalogItem[]>([]);
   const [catalogPage, setCatalogPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [emptyProductCatalog, setEmptyProductCatalog] = useState(false);
   const [selectedService, setSelectedService] = useState<any | null>(null);
   const [config, setConfig] = useState<Record<string, PieceConfig>>({});
   const [options, setOptions] = useState<Record<string, string | number | string[]>>({});
@@ -343,6 +342,11 @@ export default function BusinessAIStudio({
   >([]);
   const [expandedOrderItem, setExpandedOrderItem] = useState(false);
   const [focusedProductId, setFocusedProductId] = useState<string | null>(null);
+  const [materialAttempted, setMaterialAttempted] = useState(false);
+
+  useEffect(() => {
+    setMaterialAttempted(false);
+  }, [focusedProductId]);
   const [productSearch, setProductSearch] = useState('');
   const [productCategory, setProductCategory] = useState('all');
 
@@ -442,6 +446,12 @@ export default function BusinessAIStudio({
 
     return () => onResultVisibilityChange?.(false);
   }, [step, selectedService, onResultVisibilityChange]);
+
+  useEffect(() => {
+    onWorkspaceChange?.(step >= 2 && step < 5);
+
+    return () => onWorkspaceChange?.(false);
+  }, [step, onWorkspaceChange]);
 
   const creationKey = initialCreation
     ? `${initialCreation.username}:${initialCreation.serviceId}:${initialCreation.imageUrl}`
@@ -586,21 +596,27 @@ export default function BusinessAIStudio({
         product.categoryName ||
         'Other'
     );
-  const categories = Array.from(new Set(products.map(productCategoryName))).sort();
-  const filteredProducts = products.filter(
+  const materialSearch = useStudioMaterialSearch(step === 3 ? username : '', productSearch);
+  const materialRows = productSearch.trim() ? materialSearch.items : products;
+  const categories = Array.from(
+    new Set([...products, ...materialRows].map(productCategoryName))
+  ).sort();
+  const filteredProducts = materialRows.filter(
     (product) =>
       (productCategory === 'all' || productCategoryName(product) === productCategory) &&
       (!productSearch.trim() ||
         nameOf(product).toLowerCase().includes(productSearch.trim().toLowerCase()))
   );
   const focusedProduct =
-    products.find((item) => String(item.id) === focusedProductId) ||
     chosenMaterials[focusedProductId || '']?.product ||
+    materialRows.find((item) => String(item.id) === focusedProductId) ||
+    products.find((item) => String(item.id) === focusedProductId) ||
     null;
   const focusedChoice = focusedProductId ? chosenMaterials[focusedProductId] : null;
+  const skipEmptyMaterials = emptyProductCatalog && selectedProducts.length === 0;
 
   const goToStep = (next: BusinessStudioStep) => {
-    setStep(next);
+    setStep(skipEmptyMaterials && next === 3 ? (step === 4 ? 2 : 4) : next);
     window.requestAnimationFrame(
       () =>
         studioScrollRef.current?.scrollTo({
@@ -645,6 +661,13 @@ export default function BusinessAIStudio({
         commerceApiPaths.customerCatalog(handle, page, 24, 'COLLECTIVE')
       );
       const entries = normalizeCommerceCatalogResponse(response.data) as CatalogItem[];
+
+      if (reset && page === 1) {
+        const productPage = (response.data?.data || response.data)?.products;
+        setEmptyProductCatalog(
+          productPage?.totalElements === 0 && !entries.some((item) => item.type === 'product')
+        );
+      }
       const pages = Math.max(
         Number(response.data?.products?.totalPages || 1),
         Number(response.data?.services?.totalPages || 1)
@@ -731,6 +754,7 @@ export default function BusinessAIStudio({
       resetDesign();
       setProducts([]);
       setServices([]);
+      setEmptyProductCatalog(false);
       catalogLoadedForRef.current = '';
 
       if (!creation && !discoveredService) {
@@ -1196,8 +1220,12 @@ export default function BusinessAIStudio({
             ...normalizeMaterialChoice({
               id: key,
               mode,
-              pieceId: previous?.pieceId || null,
-              pieceIds: previous?.pieceIds || [],
+              pieceId: previous?.pieceId || (pieces.length === 1 ? pieces[0].id : null),
+              pieceIds: previous
+                ? materialPieceIds(previous)
+                : pieces.length === 1
+                  ? [pieces[0].id]
+                  : [],
               variantId: variants.some((v) => Number(v.id) === preferred)
                 ? preferred
                 : variants.length === 1
@@ -1362,7 +1390,10 @@ export default function BusinessAIStudio({
       referenceProducts: referenceProducts.map((choice) => ({
         id: Number(choice.product.id),
         name: nameOf(choice.product),
-        imageUrl: photoOf(choice.product),
+        imageUrl: studioVariantPhoto(
+          selectedSellableVariant(choice.product, choice.variantId),
+          photoOf(choice.product)
+        ),
         pieceId: choice.pieceId,
         pieceIds: materialPieceIds(choice),
         pieceNames: materialPieceIds(choice).map(
@@ -1377,7 +1408,10 @@ export default function BusinessAIStudio({
       orderProducts: orderProducts.map((choice) => ({
         id: Number(choice.product.id),
         name: nameOf(choice.product),
-        imageUrl: photoOf(choice.product),
+        imageUrl: studioVariantPhoto(
+          selectedSellableVariant(choice.product, choice.variantId),
+          photoOf(choice.product)
+        ),
         pieceId: choice.pieceId,
         pieceIds: materialPieceIds(choice),
         pieceNames: materialPieceIds(choice).map(
@@ -1994,8 +2028,8 @@ export default function BusinessAIStudio({
                   ? 'Review updated quotation'
                   : 'Review quotation'
               : activeAiApproval?.status === 'PENDING'
-                ? 'Awaiting business review'
-                : 'Request business approval';
+                ? 'Awaiting approval'
+                : 'Request approval';
 
   const studioOrderOptions = {
     options,
@@ -2066,30 +2100,6 @@ export default function BusinessAIStudio({
               : 'max-w-5xl'
         }`}
       >
-        {step === 5 && (
-          <div className="-mx-4 -mt-5 mb-5 flex items-center justify-between border-b border-[#E9E0EA] bg-white px-4 py-3 md:hidden">
-            <button
-              type="button"
-              onClick={onOpenVersionHistory}
-              aria-label="Open version history"
-              className="grid h-10 w-10 place-items-center rounded-xl border border-[#E8DDEB] text-[#5F3055]"
-            >
-              <FaHistory />
-            </button>
-            <span className="flex items-center gap-2 text-base font-extrabold text-[#241A29]">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#5F3055] text-white">
-                <FaMagic size={15} />
-              </span>
-              Fiza AI
-            </span>
-            <span
-              aria-label={`${generationCredits} Fiza Coins`}
-              className="flex items-center gap-1.5 rounded-full border border-[#F0E3A6] bg-[#FFF7CD] px-3 py-2 text-xs font-extrabold text-[#7A6600]"
-            >
-              <FaCoins /> {generationCredits}
-            </span>
-          </div>
-        )}
         {step !== 5 &&
           (step !== 1 ||
             Boolean(initialCreation) ||
@@ -2326,6 +2336,7 @@ export default function BusinessAIStudio({
                     setBusinessName('');
                     setServices([]);
                     setProducts([]);
+                    setEmptyProductCatalog(false);
                     resetDesign();
                   }}
                   className="shrink-0 rounded-xl border border-[#E0D5E3] px-3 py-2 text-xs font-bold text-[#5F3055]"
@@ -2596,11 +2607,10 @@ export default function BusinessAIStudio({
 
         {step === 3 && selectedService && (
           <section className="mt-4 rounded-[26px] border border-[#EEE4EE] bg-white p-4 md:p-6">
-            <h2 className="text-base font-extrabold">3. Choose catalog products</h2>
+            <h2 className="text-base font-extrabold">Choose materials (optional)</h2>
             <p className="mt-1 text-xs leading-5 text-[#817588]">
-              Select real merchant products as inspiration or include them in the order. Assign one
-              product to several pieces, or several products to the same piece. Explain their
-              intended use in each piece&apos;s instructions.
+              Add materials from this business, or create a design using your own ideas and
+              reference photos. Materials are not required.
             </p>
             <div className="mt-3 flex gap-2">
               <input
@@ -2628,7 +2638,7 @@ export default function BusinessAIStudio({
             {selectedProducts.length > 0 && (
               <div className="mt-4 rounded-2xl border border-[#E9DFEA] bg-[#F9F5FA] p-3">
                 <p className="text-xs font-bold text-[#5F3055]">
-                  Selected products · {selectedProducts.length}
+                  Selected materials · {selectedProducts.length}
                 </p>
                 <div className="fiza-option-strip mt-2 flex gap-2 overflow-x-auto px-1 pb-3 pt-1">
                   {selectedProducts.map((choice) => (
@@ -2711,24 +2721,48 @@ export default function BusinessAIStudio({
                 );
               })}
             </div>
-            {products.length > 0 && filteredProducts.length === 0 && (
-              <p className="mt-4 text-sm text-[#827588]">
-                No products match your search or category.
+            {productSearch.trim() && materialSearch.loading && (
+              <p role="status" className="mt-3 text-xs">
+                Searching materials…
               </p>
             )}
-            {!products.length && (
+            {productSearch.trim() && materialSearch.error && (
+              <p role="alert" className="mt-3 text-xs text-red-700">
+                Unable to search materials.{' '}
+                <button type="button" onClick={materialSearch.retry} className="underline">
+                  Retry
+                </button>
+              </p>
+            )}
+            {!materialSearch.loading &&
+              !materialSearch.error &&
+              (materialRows.length > 0 || Boolean(productSearch.trim())) &&
+              filteredProducts.length === 0 && (
+                <p className="mt-4 text-sm text-[#827588]">
+                  No matching materials on the loaded pages.
+                </p>
+              )}
+            {!products.length && !productSearch.trim() && (
               <p className="mt-3 text-xs text-[#817588]">
-                This business has no public catalog products. Product references are optional.
+                {emptyProductCatalog
+                  ? 'This business has no materials listed. Continue with your own design.'
+                  : 'No materials loaded yet. You can continue without them.'}
               </p>
             )}
-            {hasMore && (
+            {(productSearch.trim() ? materialSearch.hasMore : hasMore) && (
               <button
                 type="button"
-                disabled={Boolean(busy)}
-                onClick={() => void loadCatalog(username, catalogPage + 1, false)}
+                disabled={Boolean(busy) || materialSearch.loading}
+                onClick={() => {
+                  if (productSearch.trim()) {
+                    materialSearch.loadMore();
+                  } else {
+                    void loadCatalog(username, catalogPage + 1, false);
+                  }
+                }}
                 className="mt-4 w-full rounded-xl border border-[#DDD5DF] px-4 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40"
               >
-                Load more merchant products
+                Load more materials
               </button>
             )}
             <p className="mt-3 text-xs text-[#82788A]">
@@ -2914,66 +2948,68 @@ export default function BusinessAIStudio({
                     </p>
                   )}
                 </div>
-                <section className="mt-3 rounded-2xl border border-[#E7DDE8] bg-white p-3">
-                  <h3 className="text-sm font-extrabold text-[#3F3044]">
-                    Optional dimensions from this business
-                  </h3>
-                  <p className="mt-2 text-xs leading-5 text-[#766B7B]">
-                    Only fields configured for this service&apos;s pieces are shown. Dimensions are
-                    for visual proportions, never labels on the generated image.
-                  </p>
-                  {pieces.map((piece) => (
-                    <div key={piece.id} className="mt-3 border-t border-[#EEE7EE] pt-3">
-                      <p className="text-xs font-bold">{piece.name}</p>
-                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {(config[piece.id]?.measurements || []).map(
-                          (measurement: any, index: number) => {
-                            const id = String(measurement?.id || measurement?.name || index);
-                            const key = `${piece.id}:${id}`;
+                {pieces.some((piece) => config[piece.id]?.measurements?.length) && (
+                  <details className="mt-3 rounded-2xl border border-[#E7DDE8] bg-white p-3">
+                    <summary className="cursor-pointer text-sm font-extrabold text-[#3F3044]">
+                      Measurements &amp; dimensions (optional)
+                    </summary>
+                    <p className="mt-2 text-xs leading-5 text-[#766B7B]">
+                      Only fields configured for this service&apos;s pieces are shown. Dimensions
+                      are for visual proportions, never labels on the generated image.
+                    </p>
+                    {pieces.map((piece) => (
+                      <div key={piece.id} className="mt-3 border-t border-[#EEE7EE] pt-3">
+                        <p className="text-xs font-bold">{piece.name}</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          {(config[piece.id]?.measurements || []).map(
+                            (measurement: any, index: number) => {
+                              const id = String(measurement?.id || measurement?.name || index);
+                              const key = `${piece.id}:${id}`;
 
-                            return (
-                              <label key={key} className="text-xs text-[#635769]">
-                                {measurement?.name ||
-                                  measurement?.label ||
-                                  `Dimension ${index + 1}`}
-                                <span className="ml-1 text-[#928694]">
-                                  {measurement?.unit || ''}
-                                </span>
-                                <input
-                                  value={visualMeasurements[key] || ''}
-                                  inputMode="decimal"
-                                  onChange={(event) =>
-                                    setVisualMeasurements((current) => ({
-                                      ...current,
-                                      [key]: event.target.value,
-                                    }))
-                                  }
-                                  placeholder="Optional"
-                                  className="mt-1 w-full rounded-xl border border-[#DFD3E0] px-3 py-2 text-sm"
-                                />
-                              </label>
-                            );
-                          }
-                        )}
-                        {!config[piece.id]?.measurements?.length && (
-                          <p className="col-span-2 text-xs text-[#8B7D8B]">
-                            No public measurement fields configured for this piece.
-                          </p>
-                        )}
+                              return (
+                                <label key={key} className="text-xs text-[#635769]">
+                                  {measurement?.name ||
+                                    measurement?.label ||
+                                    `Dimension ${index + 1}`}
+                                  <span className="ml-1 text-[#928694]">
+                                    {measurement?.unit || ''}
+                                  </span>
+                                  <input
+                                    value={visualMeasurements[key] || ''}
+                                    inputMode="decimal"
+                                    onChange={(event) =>
+                                      setVisualMeasurements((current) => ({
+                                        ...current,
+                                        [key]: event.target.value,
+                                      }))
+                                    }
+                                    placeholder="Optional"
+                                    className="mt-1 w-full rounded-xl border border-[#DFD3E0] px-3 py-2 text-sm"
+                                  />
+                                </label>
+                              );
+                            }
+                          )}
+                          {!config[piece.id]?.measurements?.length && (
+                            <p className="col-span-2 text-xs text-[#8B7D8B]">
+                              No public measurement fields configured for this piece.
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                  <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#67596B]">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={useVisualMeasurements}
-                      onChange={(event) => setUseVisualMeasurements(event.target.checked)}
-                    />
-                    Include these dimensions in the AI generation request. They may be retained in
-                    image history; don&apos;t share sensitive measurements.
-                  </label>
-                </section>
+                    ))}
+                    <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#67596B]">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={useVisualMeasurements}
+                        onChange={(event) => setUseVisualMeasurements(event.target.checked)}
+                      />
+                      Include these dimensions in the AI generation request. They may be retained in
+                      image history; don&apos;t share sensitive measurements.
+                    </label>
+                  </details>
+                )}
                 <label className="mt-3 block text-xs font-bold text-[#6E5E70]">
                   Anything else you want to create?
                 </label>
@@ -3020,21 +3056,6 @@ export default function BusinessAIStudio({
                   merchant-approved designs or Darzee order attachments. Balance:{' '}
                   {generationCredits} coins.
                 </p>
-                <button
-                  type="button"
-                  disabled={
-                    Boolean(busy) ||
-                    generationCredits < mainImageCount * generatingCost ||
-                    orderProducts.some((choice) => !materialReadyForReview(choice.product, choice))
-                  }
-                  onClick={() => void generate()}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#5F3055] px-4 py-3.5 text-sm font-extrabold text-white disabled:opacity-50"
-                >
-                  <FaMagic />{' '}
-                  {`Generate ${mainImageCount} Design ${
-                    mainImageCount === 1 ? 'Version' : 'Versions'
-                  } · up to ${mainImageCount * generatingCost} coins`}
-                </button>
               </>
             )}
           </section>
@@ -3226,8 +3247,7 @@ export default function BusinessAIStudio({
                     </p>
                   )}
                   <p className="mt-2 px-1 text-[11px] leading-4 text-[#817384]">
-                    AI visual reference, not a merchant-approved specification. Swipe to see
-                    generated views; the merchant must confirm the design.
+                    Swipe to see your views. The business must confirm the design.
                   </p>
                 </div>
               )}
@@ -3238,14 +3258,14 @@ export default function BusinessAIStudio({
             >
               {/* Primary CTA first; merchant checkout checks stay intact. */}
               <section className="rounded-[20px] border border-[#E7D9E7] bg-[#FCF8FC] p-4">
-                <h2 className="text-base font-extrabold">Order through Darzee</h2>
+                <h2 className="text-base font-extrabold">Bring your design to life</h2>
                 {savedAiDesignRequiresApproval && (
                   <div className="mt-3 rounded-xl border border-[#E7D9E7] bg-white p-3">
                     <p className="text-[11px] font-semibold text-[#776578]">
                       {activeQuote
                         ? 'Business quotation'
                         : submittedQuote
-                          ? 'Darzee-calculated request price'
+                          ? 'Submitted estimate'
                           : 'Estimated service price'}
                     </p>
                     <p className="mt-1 text-base font-extrabold text-[#39233A]">
@@ -3293,7 +3313,7 @@ export default function BusinessAIStudio({
                         ? 'Review the business proposal before accepting. No payment yet.'
                         : submittedQuote?.ready
                           ? 'Final terms are confirmed by the business. Delivery may be additional.'
-                          : 'Service and purchased fabric estimates included when available. Product taxes, delivery and final terms require business confirmation.'}
+                          : 'The business will confirm final pricing, materials and delivery.'}
                     </p>
                   </div>
                 )}
@@ -3341,14 +3361,13 @@ export default function BusinessAIStudio({
                 )}
                 {FIZA_AI_APPROVAL_ENABLED && (
                   <p className="mt-2 text-[11px] text-[#867A88]">
-                    The business confirms the proposal before checkout. No payment is taken when you
-                    submit a design.
+                    No payment is required to submit your design.
                   </p>
                 )}
                 <p className="mt-1 text-xs text-[#887B89]">
                   {reviewingCollectiveDesign
                     ? 'Review this merchant’s current service with the creator’s fixed public options. Your own measurements and quantity are entered separately; this is not a guaranteed exact-design fulfillment.'
-                    : 'Review the real service and your selected options in the existing Fiza shopping sheet. Measurements may be added later.'}
+                    : 'Review your service and selected options. Measurements can be added later.'}
                 </p>
                 {orderProducts.length > 0 && (
                   <p className="mt-2 rounded-xl bg-[#FFF8E9] p-3 text-xs text-[#866638]">
@@ -3407,8 +3426,7 @@ export default function BusinessAIStudio({
                   </div>
                 )}
                 <p className="mt-3 text-xs text-[#7B6E7E]">
-                  This service order belongs to @{merchant.username}. A design created for a
-                  specific business cannot be purchased from another merchant.
+                  Your selected business: @{merchant.username}.
                 </p>
                 {!collectiveShopReady && reviewingCollectiveDesign && (
                   <p className="mt-2 text-xs text-[#965C4B]">
@@ -3683,7 +3701,7 @@ export default function BusinessAIStudio({
         )}
 
         {step < 5 && (step > 1 || Boolean(selectedService)) && (
-          <div className="relative mt-5 mb-6 rounded-2xl border border-[#EAE0EA] bg-white px-3 py-3 md:px-5">
+          <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-[#EAE0EA] bg-white px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:sticky md:mt-5 md:rounded-2xl md:border md:px-5">
             <div className="mx-auto flex max-w-5xl items-center gap-3">
               {step > 1 && (
                 <button
@@ -3698,6 +3716,19 @@ export default function BusinessAIStudio({
               {step === 1 && !selectedService && (
                 <p className="text-xs text-[#8E7E91]">Select a service to continue.</p>
               )}
+              {step === 3 && selectedProducts.length > 0 && (
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => {
+                    setChosenMaterials({});
+                    goToStep(4);
+                  }}
+                  className="rounded-xl border border-[#DDD2E0] px-3 py-3 text-xs font-bold text-[#5F3055] disabled:opacity-40"
+                >
+                  Remove all &amp; skip
+                </button>
+              )}
               {step < 4 && selectedService && (
                 <button
                   type="button"
@@ -3705,7 +3736,31 @@ export default function BusinessAIStudio({
                   onClick={() => goToStep((step + 1) as BusinessStudioStep)}
                   className="min-w-0 flex-1 rounded-xl bg-[#5F3055] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-40"
                 >
-                  Continue · {STEP_TITLES[step]}
+                  {step === 3 && selectedProducts.length === 0
+                    ? 'Continue without materials'
+                    : step === 2 && skipEmptyMaterials
+                      ? 'Continue · Review & generate'
+                      : `Continue · ${STEP_TITLES[step]}`}
+                </button>
+              )}
+              {step === 4 && (
+                <button
+                  type="button"
+                  disabled={
+                    Boolean(busy) ||
+                    generationCredits < mainImageCount * generatingCost ||
+                    orderProducts.some((choice) => !materialReadyForReview(choice.product, choice))
+                  }
+                  onClick={() => void generate()}
+                  className="min-w-0 flex-1 rounded-xl bg-[#5F3055] px-3 py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {busy === 'generate'
+                    ? 'Generating…'
+                    : `Generate ${mainImageCount} ${
+                        mainImageCount === 1 ? 'design' : 'designs'
+                      } · ${mainImageCount * generatingCost} ${
+                        mainImageCount * generatingCost === 1 ? 'coin' : 'coins'
+                      }`}
                 </button>
               )}
               {step === 4 && (generatedImage || originalFreeImage) && (
@@ -3759,10 +3814,16 @@ export default function BusinessAIStudio({
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <div className="flex gap-3">
                 <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#F8F5F8]">
-                  {photoOf(focusedProduct) ? (
+                  {studioVariantPhoto(
+                    selectedSellableVariant(focusedProduct, focusedChoice?.variantId),
+                    photoOf(focusedProduct)
+                  ) ? (
                     <img
                       decoding="async"
-                      src={photoOf(focusedProduct)}
+                      src={studioVariantPhoto(
+                        selectedSellableVariant(focusedProduct, focusedChoice?.variantId),
+                        photoOf(focusedProduct)
+                      )}
                       alt=""
                       className="h-full w-full object-contain"
                     />
@@ -3819,7 +3880,7 @@ export default function BusinessAIStudio({
               {focusedChoice && (
                 <>
                   <fieldset>
-                    <legend className="text-sm font-bold">Assign to service pieces</legend>
+                    <legend className="text-sm font-bold">Apply to</legend>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {pieces.map((piece) => (
                         <label
@@ -3835,6 +3896,14 @@ export default function BusinessAIStudio({
                         </label>
                       ))}
                     </div>
+                    {materialAttempted &&
+                      focusedChoice.mode === 'order' &&
+                      pieces.length > 0 &&
+                      materialPieceIds(focusedChoice).length === 0 && (
+                        <p role="alert" className="mt-2 text-xs font-bold text-red-700">
+                          Select at least one piece for this material.
+                        </p>
+                      )}
                     <p className="mt-2 text-xs text-[#857889]">
                       Use one product for multiple pieces, or several products on the same piece.
                       Describe specific placement in the piece&apos;s instructions.
@@ -3853,39 +3922,36 @@ export default function BusinessAIStudio({
                     return (
                       <div className="space-y-3">
                         <div>
-                          <label className="text-sm font-bold" htmlFor="studio-product-variant">
-                            {focusedChoice.mode === 'order'
-                              ? 'Available variant · required'
-                              : 'Available variant · optional'}
-                          </label>
-                          <select
-                            id="studio-product-variant"
-                            value={focusedChoice.variantId || ''}
-                            onChange={(event) =>
-                              setChosenMaterials((current) => ({
-                                ...current,
-                                [focusedProductId]: {
-                                  ...current[focusedProductId],
-                                  variantId: Number(event.target.value) || null,
-                                  quantity: 1,
-                                },
-                              }))
+                          <div
+                            aria-invalid={
+                              materialAttempted && focusedChoice.mode === 'order' && !variant
                             }
-                            className="mt-2 w-full rounded-xl border border-[#DED4E0] p-3 text-sm"
+                            className={
+                              materialAttempted && focusedChoice.mode === 'order' && !variant
+                                ? 'rounded-xl border border-red-600 p-2'
+                                : undefined
+                            }
                           >
-                            <option value="">Choose available variant</option>
-                            {variants.map((item) => (
-                              <option value={item.id} key={item.id}>
-                                {variantDescription(item)} ·{' '}
-                                {productUnitPriceLabel(focusedChoice.product, item, (amount) =>
-                                  merchantMoney(amount, currency)
-                                )}{' '}
-                                · {publicVariantStock(item)}{' '}
-                                {merchantProductUnit(focusedChoice.product, item) || 'units'}{' '}
-                                available
-                              </option>
-                            ))}
-                          </select>
+                            <StudioVariantPicker
+                              key={focusedProductId}
+                              variants={variants}
+                              selectedId={focusedChoice.variantId || null}
+                              required={focusedChoice.mode === 'order'}
+                              onSelect={(variantId) =>
+                                setChosenMaterials((current) => ({
+                                  ...current,
+                                  [focusedProductId]: {
+                                    ...current[focusedProductId],
+                                    variantId,
+                                    quantity:
+                                      current[focusedProductId].variantId === variantId
+                                        ? current[focusedProductId].quantity
+                                        : 1,
+                                  },
+                                }))
+                              }
+                            />
+                          </div>
                           {!variants.length && (
                             <p className="mt-2 text-xs text-[#955B4E]">
                               No confirmed in-stock variants. This can be a visual reference, but it
@@ -3975,8 +4041,23 @@ export default function BusinessAIStudio({
               )}
               <button
                 type="button"
-                onClick={() => setFocusedProductId(null)}
-                className="flex-1 rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white"
+                disabled={!focusedChoice || Boolean(variantLoading[focusedProductId])}
+                onClick={() => {
+                  if (!focusedChoice) {
+                    return;
+                  }
+                  setMaterialAttempted(true);
+
+                  if (
+                    focusedChoice.mode === 'order' &&
+                    ((pieces.length > 0 && materialPieceIds(focusedChoice).length === 0) ||
+                      !materialReadyForReview(focusedChoice.product, focusedChoice))
+                  ) {
+                    return;
+                  }
+                  setFocusedProductId(null);
+                }}
+                className="flex-1 rounded-xl bg-[#5F3055] px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
               >
                 Done
               </button>

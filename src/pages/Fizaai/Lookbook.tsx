@@ -70,9 +70,8 @@ type PageInfo = {
   lastPage?: boolean;
 };
 
-const FizaCommerceItemSheet = React.lazy(
-  () => import('../../features/commerce/item/FizaCommerceItemSheet')
-);
+const loadCommerceItemSheet = () => import('../../features/commerce/item/FizaCommerceItemSheet');
+const FizaCommerceItemSheet = React.lazy(loadCommerceItemSheet);
 
 const businessProfileCache = new Map<string, any>();
 const businessFilterCache = new Map<string, any>();
@@ -152,6 +151,16 @@ export default function Lookbook({
 
   const [viewStage, setViewStage] = useState<'INFO' | 'PORTFOLIO' | 'REVIEWS'>('PORTFOLIO');
   const [selectedShopItem, setSelectedShopItem] = useState<any | null>(null);
+  const commerceItemRequestRef = useRef(0);
+
+  // docs/fiza-direct-item-navigation-v1.md: never reopen an old merchant's item.
+  useLayoutEffect(() => {
+    setSelectedShopItem(null);
+
+    return () => {
+      commerceItemRequestRef.current += 1;
+    };
+  }, [selected?.userName]);
 
   // filters / store data state
   const [filtersData, setFiltersData] = useState<any | null>(null);
@@ -922,11 +931,21 @@ export default function Lookbook({
   };
 
   const openCommerceItem = async (commerceItem: any, mode: 'details' | 'customize') => {
+    const request = ++commerceItemRequestRef.current;
+
     if (!customerSafeCommerceEligible && !commercePreviewEnabled) {
       toast.error('Shop is waiting for the customer-safe commerce API.');
 
       return;
     }
+
+    if (!commercePreviewEnabled && commerceBusiness.username !== selected?.userName) {
+      toast.error('Business profile is still loading. Please try again.');
+
+      return;
+    }
+
+    void loadCommerceItemSheet().catch(() => undefined);
 
     if (commercePreviewEnabled && commerceItem?.previewOnly) {
       setSelectedShopItem({
@@ -973,6 +992,9 @@ export default function Lookbook({
 
       // getPublicCommerce throws on request failure and always returns data
       // on success; a null-response check is unreachable under its contract.
+      if (request !== commerceItemRequestRef.current) {
+        return;
+      }
       const payload = res.data;
       const normalized = normalizeCustomerCommerceDetail(
         commerceItem,
@@ -985,9 +1007,11 @@ export default function Lookbook({
         mode,
       });
     } catch (err: any) {
-      toast.error(err?.message || 'Unable to load item details');
-      // Never open a stripped-down item that skips real options or variants.
-      setSelectedShopItem(null);
+      if (request === commerceItemRequestRef.current) {
+        toast.error(err?.message || 'Unable to load item details');
+        // Never open a stripped-down item that skips real options or variants.
+        setSelectedShopItem(null);
+      }
     }
   };
 
@@ -2935,7 +2959,10 @@ export default function Lookbook({
               username: commerceBusiness.username,
               customerSafe: customerSafeCommerceEligible,
             }}
-            onClose={() => setSelectedShopItem(null)}
+            onClose={() => {
+              commerceItemRequestRef.current += 1;
+              setSelectedShopItem(null);
+            }}
           />
         </React.Suspense>
       )}

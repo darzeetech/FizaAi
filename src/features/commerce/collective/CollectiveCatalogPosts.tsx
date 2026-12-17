@@ -29,8 +29,10 @@ import {
 import { normalizeCommerceCatalogResponse } from '../catalog/normalizeCatalogResponse';
 import { normalizeCustomerCommerceDetail } from '../item/normalizeCustomerCommerceDetail';
 import { catalogPriceLabel } from '../pricing/catalogPrice';
+import { readCollectiveItemSources } from './readCollectiveItemSources';
 
-const CommerceItemSheet = React.lazy(() => import('../item/FizaCommerceItemSheet'));
+const loadCommerceItemSheet = () => import('../item/FizaCommerceItemSheet');
+const CommerceItemSheet = React.lazy(loadCommerceItemSheet);
 import type { CollectiveFeedSort } from '../../fiza-data/collectiveFeedUtils';
 import { canAutoPageCollective } from '../../fiza-data/collectiveAutoPaging';
 import { publishedHasMorePages } from './publishedCatalogPaging';
@@ -681,11 +683,13 @@ export default function CollectiveCatalogPosts({
     setOpening(row.key);
     setError('');
     try {
-      const profile = await getProfile(row.username);
-      const response = await getPublicCommerce(
-        row.type === 'product'
-          ? commerceApiPaths.customerProductDetails(row.username, row.itemId, 'COLLECTIVE')
-          : commerceApiPaths.customerServiceDetails(row.username, row.itemId, 'COLLECTIVE')
+      // docs/fiza-direct-item-navigation-v1.md: preload the sheet while both public reads run.
+      void loadCommerceItemSheet().catch(() => undefined);
+      const [profile, response] = await readCollectiveItemSources(
+        row.username,
+        row.itemId,
+        row.type,
+        getProfile
       );
       const raw = response.data;
       const normalized = normalizeCustomerCommerceDetail(

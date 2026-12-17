@@ -399,6 +399,7 @@ export default function FizaAI() {
     'shop'
   );
   const [businessResultVisible, setBusinessResultVisible] = useState(false);
+  const [studioWorkspaceActive, setStudioWorkspaceActive] = useState(false);
   const [authHydrated, setAuthHydrated] = useState(false);
   const [outfitOptions, setOutfitOptions] = useState<OutfitOption[]>([]);
   const [stitchOptionGroups, setStitchOptionGroups] = useState<StitchOptionGroup[]>([]);
@@ -3388,11 +3389,13 @@ export default function FizaAI() {
           </div>
         )}
 
-        <MobileBottomNav
-          activeKey={mobileNavKey}
-          onNavigate={navigateMobile}
-          onWarmNavigate={warmMobileDestination}
-        />
+        {!(selectedTab === 'studio' && studioMode === 'business' && studioWorkspaceActive) && (
+          <MobileBottomNav
+            activeKey={mobileNavKey}
+            onNavigate={navigateMobile}
+            onWarmNavigate={warmMobileDestination}
+          />
+        )}
         {selectedTab === 'studio' && studioMode === 'free' && (
           <button
             type="button"
@@ -3413,6 +3416,7 @@ export default function FizaAI() {
                 initialFreeReference={freeDesignToFindBusiness}
                 visualProfile={formDataSection1}
                 onResultVisibilityChange={setBusinessResultVisible}
+                onWorkspaceChange={setStudioWorkspaceActive}
                 onOpenVersionHistory={handleShowStudio}
                 onApprovalBusinessChange={updateApprovalBusiness}
                 onCollectiveUpdated={() => {

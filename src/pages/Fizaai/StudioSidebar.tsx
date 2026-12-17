@@ -18,6 +18,7 @@ import {
 } from '../../features/studio/business/studioGeneratedViews';
 import { splitStudioHistoryChildren } from '../../features/studio/business/studioHistoryGroups';
 import type { StudioViewVersion } from '../../features/studio/business/studioViewVersionModel';
+import { useStudioHistoryApprovals } from '../../features/studio/versionHistory/useStudioHistoryApprovals';
 
 interface StudioSidebarProps {
   setShowStudio: (val: boolean) => void;
@@ -117,6 +118,7 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
   const historyScrollRef = useRef<HTMLDivElement>(null);
 
   const groupedItems = useMemo(() => groupVersionsByDateAndParent(items), [items]);
+  const approvalStatuses = useStudioHistoryApprovals(items);
 
   const openMainVersion = (parent: VersionData) => {
     onVersionSelect(parent);
@@ -358,6 +360,7 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
                       group.slice(1)
                     );
                     const selectedImages = readStudioExtraViews(parent.id);
+                    const approval = approvalStatuses[parent.id];
 
                     return (
                       <div
@@ -411,6 +414,25 @@ const StudioSidebar: React.FC<StudioSidebarProps> = ({
                             Original image
                           </span>
                         </button>
+                        {approval && (
+                          <div className="mt-2 rounded-xl border border-[#E7DCE8] bg-[#FAF7FA] p-3">
+                            <p className="text-xs font-bold text-[#5F3055]">{approval.label}</p>
+                            {approval.requestId && (
+                              <p className="mt-1 text-[11px] text-[#776578]">
+                                Request #{approval.requestId}
+                              </p>
+                            )}
+                            {approval.action && (
+                              <button
+                                type="button"
+                                onClick={() => openMainVersion(parent)}
+                                className="mt-2 text-xs font-bold text-[#5F3055] underline"
+                              >
+                                {approval.action}
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {viewGroups.map((viewGroup) => {
                           const expandKey = parent.id + ':' + viewGroup.key;
                           const expanded = expandedHistory[expandKey] ?? true;

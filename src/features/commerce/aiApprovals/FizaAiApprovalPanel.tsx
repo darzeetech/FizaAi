@@ -4,6 +4,7 @@ import {
   confirmCustomerCheckout,
   cancelCustomerCheckout,
   getCheckoutCapabilities,
+  isOnlineOrderingPaused,
   loadDeliveryAddresses,
   createDeliveryAddress,
   ensureMerchantCustomer,
@@ -231,6 +232,32 @@ export default function FizaAiApprovalPanel({
   }, [draft?.serviceId, draft?.imageVersionId, username]);
 
   const selectedId = selected?.id;
+
+  // docs/fiza-online-order-credit-availability-20261214.md: disclose availability
+  // for a fresh draft too. Existing selected-request loading and recovery stay intact.
+  useEffect(() => {
+    if (selectedId || !draft) {
+      return;
+    }
+
+    let alive = true;
+    getCheckoutCapabilities(username)
+      .then((cap) => {
+        if (alive && ownerOnOpen.current === readFizaCheckoutOwner()) {
+          setCapabilities(cap);
+        }
+      })
+      .catch(() => {
+        if (alive && ownerOnOpen.current === readFizaCheckoutOwner()) {
+          setCapabilities(null);
+        }
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [selectedId, draft, username]);
+
   useEffect(() => {
     if (!selectedId) {
       return;
@@ -1076,6 +1103,7 @@ export default function FizaAiApprovalPanel({
     };
   }, []);
 
+  const onlineOrderingPaused = isOnlineOrderingPaused(capabilities);
   const canRequest = Boolean(
     draft &&
       historyLoaded &&
@@ -1144,6 +1172,18 @@ export default function FizaAiApprovalPanel({
           </div>
         )}
         <main className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#F9F7FA] p-4 md:p-5">
+          {onlineOrderingPaused && !orderId && selected?.status !== 'CHECKED_OUT' && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+            >
+              <strong>Online ordering temporarily unavailable</strong>
+              <p className="mt-1">
+                This business is temporarily not accepting new online orders or design requests. You
+                can still view existing requests and check previous payments.
+              </p>
+            </div>
+          )}
           {error && (
             <p
               className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"

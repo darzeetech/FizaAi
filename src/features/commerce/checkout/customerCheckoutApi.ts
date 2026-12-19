@@ -13,7 +13,16 @@ export type CustomerCheckoutCapabilities = {
   razorpay_connected?: boolean;
   stripe_connected?: boolean;
   pay_later_available?: boolean;
+  online_ordering_available?: boolean;
+  onlineOrderingAvailable?: boolean;
 };
+
+/** docs/fiza-online-order-credit-availability-20261214.md: absent capability is backward compatible. */
+export function isOnlineOrderingPaused(capabilities: CustomerCheckoutCapabilities | null): boolean {
+  return (
+    (capabilities?.online_ordering_available ?? capabilities?.onlineOrderingAvailable) === false
+  );
+}
 
 export type PreparedCustomerCheckout = {
   checkout_session_id: string;

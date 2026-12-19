@@ -1409,7 +1409,10 @@ const Collective: React.FC<CollectiveProps> = ({
           </div>
         )}
         {activeFilter === 'All' && reviewsReady && verifiedReviewError && (
-          <div role="alert" className="mx-3 my-2 rounded-xl bg-[#FFF7F8] p-3 text-xs text-[#9D4C5C]">
+          <div
+            role="alert"
+            className="mx-3 my-2 rounded-xl bg-[#FFF7F8] p-3 text-xs text-[#9D4C5C]"
+          >
             {verifiedReviewError}
             <button
               type="button"
